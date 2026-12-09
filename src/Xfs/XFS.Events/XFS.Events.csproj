@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Xfs.Events</RootNamespace>
+    <AssemblyName>XFS.Events</AssemblyName>
+    <Description>XFS event model, prioritised bounded queue and observer dispatcher.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\XFS.Contracts\XFS.Contracts.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+</Project>

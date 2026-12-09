@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Xfs.Native</RootNamespace>
+    <AssemblyName>XFS.Native</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Description>CEN/XFS native layer: P/Invoke, structures, safe handles, Win32 message pump. Windows only at run time.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\XFS.Contracts\XFS.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="XFS.Core.Tests" />
+  </ItemGroup>
+</Project>
