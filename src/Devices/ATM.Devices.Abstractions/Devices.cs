@@ -60,6 +60,9 @@ public sealed record DeviceNotification
 
     public string? Detail { get; init; }
 
+    /// <summary>Timestamp written by the service provider, in ATM local time, unconverted. Null when the provider gave none.</summary>
+    public DateTime? DeviceTimestampLocal { get; init; }
+
     /// <summary>True for kinds that must reach the alert engine even under load (mirrors the critical queue in XFS.Events).</summary>
     public bool IsCritical => Kind is not (DeviceNotificationKind.UserEvent or DeviceNotificationKind.ExecuteEvent);
 }
@@ -104,3 +107,12 @@ public interface IPrinter : IATMDevice<PrinterStatus>;
 public interface IPINPad : IATMDevice<PinPadStatus>;
 
 public interface ISIUDevice : IATMDevice<SiuStatus>;
+
+/// <summary>
+/// Receives every translated device notification together with the device it came from. Implemented by the event processing engine;
+/// the monitoring engine forwards to all registered sinks. A sink must not block and must not throw.
+/// </summary>
+public interface IDeviceNotificationSink
+{
+    void OnNotification(DeviceDescriptor device, DeviceNotification notification);
+}

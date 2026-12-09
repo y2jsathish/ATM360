@@ -17,6 +17,7 @@ internal sealed class DeviceSupervisor : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly Func<double> _random;
+    private readonly IReadOnlyList<IDeviceNotificationSink> _sinks;
     private readonly BackoffPolicy _backoff;
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _refresh = new(0, 1);
@@ -24,7 +25,7 @@ internal sealed class DeviceSupervisor : IAsyncDisposable
     private volatile bool _forceRecreate;
     private int _disposed;
 
-    public DeviceSupervisor(DeviceDescriptor descriptor, IDeviceFactory factory, DeviceStateCache cache, MonitoringOptions options, TimeProvider time, ILogger logger, Func<double>? random = null)
+    public DeviceSupervisor(DeviceDescriptor descriptor, IDeviceFactory factory, DeviceStateCache cache, MonitoringOptions options, TimeProvider time, ILogger logger, Func<double>? random = null, IReadOnlyList<IDeviceNotificationSink>? sinks = null)
     {
         _descriptor = descriptor;
         _factory = factory;
@@ -33,6 +34,7 @@ internal sealed class DeviceSupervisor : IAsyncDisposable
         _time = time;
         _logger = logger;
         _random = random ?? Random.Shared.NextDouble;
+        _sinks = sinks ?? [];
         _backoff = BackoffPolicy.From(options);
     }
 
@@ -227,6 +229,18 @@ internal sealed class DeviceSupervisor : IAsyncDisposable
 
         public void OnNext(DeviceNotification value)
         {
+            foreach (var sink in owner._sinks)
+            {
+                try
+                {
+                    sink.OnNotification(owner._descriptor, value);
+                }
+                catch (Exception ex)
+                {
+                    owner._logger.LogWarning(ex, "A notification sink failed for device {DeviceId}; continuing.", owner.DeviceId);
+                }
+            }
+
             if (value.Kind == DeviceNotificationKind.ApplicationDisconnected)
             {
                 owner._forceRecreate = true;

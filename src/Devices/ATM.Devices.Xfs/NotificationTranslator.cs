@@ -29,6 +29,7 @@ public static class NotificationTranslator
             ObservedUtc = e.ReceivedUtc,
             Sequence = e.Sequence,
             Detail = detail,
+            DeviceTimestampLocal = e.DeviceTimestampLocal,
         };
     }
 

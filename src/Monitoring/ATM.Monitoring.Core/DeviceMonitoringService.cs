@@ -48,6 +48,7 @@ public sealed class DeviceMonitoringService : BackgroundService, IDeviceMonitori
     private readonly MonitoringOptions _options;
     private readonly TimeProvider _time;
     private readonly ILogger<DeviceMonitoringService> _logger;
+    private readonly IReadOnlyList<IDeviceNotificationSink> _sinks;
     private readonly object _gate = new();
     private readonly Dictionary<string, DeviceSupervisor> _supervisors = new(StringComparer.Ordinal);
     private bool _stopping;
@@ -59,8 +60,10 @@ public sealed class DeviceMonitoringService : BackgroundService, IDeviceMonitori
         IDeviceInventory inventory,
         IOptions<MonitoringOptions> options,
         TimeProvider? time = null,
-        ILogger<DeviceMonitoringService>? logger = null)
+        ILogger<DeviceMonitoringService>? logger = null,
+        IEnumerable<IDeviceNotificationSink>? sinks = null)
     {
+        _sinks = [.. sinks ?? []];
         _factory = factory;
         _cache = cache;
         _atms = atms;
@@ -90,7 +93,7 @@ public sealed class DeviceMonitoringService : BackgroundService, IDeviceMonitori
             }
 
             _cache.Register(descriptor);
-            var supervisor = new DeviceSupervisor(descriptor, _factory, _cache, _options, _time, _logger);
+            var supervisor = new DeviceSupervisor(descriptor, _factory, _cache, _options, _time, _logger, null, _sinks);
             _supervisors[descriptor.DeviceId] = supervisor;
             supervisor.Start();
         }

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.EventProcessing</RootNamespace>
+    <AssemblyName>ATM.EventProcessing.Core</AssemblyName>
+    <Description>Event processing engine: ingestion, bounded priority queue, deduplication, filtering, correlation, durable journal, replay and a real-time event bus.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Devices\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Monitoring\ATM.Monitoring.Core\ATM.Monitoring.Core.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM.EventProcessing.Tests" />
+  </ItemGroup>
+</Project>
