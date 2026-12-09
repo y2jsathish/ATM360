@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Monitoring</RootNamespace>
+    <AssemblyName>ATM.Monitoring.Core</AssemblyName>
+    <Description>Device monitoring engine: condition evaluation, device health, state cache, ATM operational state, polling workers and recovery logic.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Devices\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Devices\ATM.Devices.Vendors\ATM.Devices.Vendors.csproj" />
+    <ProjectReference Include="..\..\Xfs\XFS.Contracts\XFS.Contracts.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM.Monitoring.Tests" />
+  </ItemGroup>
+</Project>
