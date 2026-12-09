@@ -1,0 +1,179 @@
+using Atm360.Devices.Vendors;
+using Atm360.EventProcessing;
+using Atm360.Monitoring;
+using Atm360.Xfs.Core;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Serilog;
+
+namespace Atm360.Agent;
+
+public static class AgentComposition
+{
+    public const string ServiceName = "ATM360Agent";
+
+    /// <summary>
+    /// Layers: appsettings.json next to the executable, then the machine's override file, then ATM360_ environment variables, then the command
+    /// line. Later layers win. The override file keeps site settings out of the deployed package, so an upgrade never overwrites them.
+    /// </summary>
+    public static IConfigurationRoot BuildConfiguration(string[] args, string? baseDirectory = null, string? localOverridePath = null)
+    {
+        var local = localOverridePath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ATM360", "appsettings.Local.json");
+        return new ConfigurationBuilder()
+            .SetBasePath(baseDirectory ?? AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
+            .AddJsonFile(local, optional: true, reloadOnChange: false)
+            .AddEnvironmentVariables("ATM360_")
+            .AddCommandLine(args)
+            .Build();
+    }
+
+    public static AgentOptions BindAgent(IConfiguration configuration)
+    {
+        var a = new AgentOptions();
+        configuration.GetSection(AgentOptions.SectionName).Bind(a);
+        return a;
+    }
+
+    public static EventProcessingOptions BindEventProcessing(IConfiguration configuration, AgentOptions agent)
+    {
+        var o = new EventProcessingOptions();
+        ApplyEventProcessing(o, configuration, agent);
+        return o;
+    }
+
+    public static void ApplyEventProcessing(EventProcessingOptions o, IConfiguration configuration, AgentOptions agent)
+    {
+        o.AgentId = agent.EffectiveAgentId;
+        var section = configuration.GetSection("EventProcessing");
+        // a list given in configuration replaces the built-in default instead of being appended to it
+        if (section.GetSection(nameof(EventProcessingOptions.FilterRules)).Exists())
+        {
+            o.FilterRules.Clear();
+        }
+
+        section.Bind(o);
+        if (string.IsNullOrWhiteSpace(o.JournalDirectory))
+        {
+            o.JournalDirectory = agent.JournalDirectory;
+        }
+    }
+
+    public static MonitoringOptions BindMonitoring(IConfiguration configuration)
+    {
+        var o = new MonitoringOptions();
+        ApplyMonitoring(o, configuration);
+        return o;
+    }
+
+    public static void ApplyMonitoring(MonitoringOptions o, IConfiguration configuration)
+    {
+        var section = configuration.GetSection("Monitoring");
+        if (section.GetSection(nameof(MonitoringOptions.CriticalDeviceClasses)).Exists())
+        {
+            o.CriticalDeviceClasses.Clear();
+        }
+
+        section.Bind(o);
+    }
+
+    /// <summary>
+    /// Registers everything. Order is the start order of the hosted services, and the reverse of it is the stop order: lifecycle first (so it stops last),
+    /// then the event engine, then device monitoring, then health and heartbeat. On shutdown monitoring therefore stops producing before the engine
+    /// drains its queue and flushes the journal, and the Stopped marker is written after both.
+    /// </summary>
+    public static IServiceCollection AddAtm360Agent(this IServiceCollection services, IConfiguration configuration, Action<IServiceCollection>? preRegister = null)
+    {
+        var agent = BindAgent(configuration);
+        services.AddSingleton(agent);
+        services.TryAddTimeProvider();
+        services.Configure<HostOptions>(o => o.ShutdownTimeout = agent.ShutdownTimeout);
+
+        preRegister?.Invoke(services); // lets tests and special sites substitute the device factory, inventory and so on
+
+        services.AddSingleton<AgentRuntimeInfo>();
+        services.AddSingleton<HeartbeatFile>();
+        services.AddSingleton<IFreeSpaceProvider, DriveFreeSpaceProvider>();
+
+        // 1. lifecycle (starts first, stops last)
+        services.AddSingleton<AgentLifecycleService>();
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<AgentLifecycleService>());
+
+        // 2. event engine, 3. monitoring
+        services.AddAtm360Xfs(
+            o => ApplyXfs(o, configuration),
+            n =>
+            {
+                var path = configuration["Xfs:LibraryPath"];
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    n.LibraryPath = path;
+                }
+            });
+        services.AddAtm360DeviceAdapters();
+        services.AddAtm360EventProcessing(o => ApplyEventProcessing(o, configuration, agent));
+        services.AddAtm360Monitoring(o => ApplyMonitoring(o, configuration));
+
+        // 4. health and heartbeat
+        services.AddSingleton<IAgentStatusProvider, AgentStatusProvider>();
+        services.AddSingleton<AgentHealthMonitor>();
+        services.AddSingleton<IAgentHealthState>(sp => sp.GetRequiredService<AgentHealthMonitor>());
+        services.AddHealthChecks()
+            .AddCheck<EventEngineHealthCheck>("event-engine", tags: ["agent"])
+            .AddCheck<DevicesHealthCheck>("devices", tags: ["agent"])
+            .AddCheck<XfsHealthCheck>("xfs", tags: ["agent"])
+            .AddCheck<JournalStorageHealthCheck>("journal-storage", tags: ["agent"]);
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<AgentHealthMonitor>());
+        services.AddSingleton<AgentHeartbeatService>();
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<AgentHeartbeatService>());
+        return services;
+    }
+
+    private static void TryAddTimeProvider(this IServiceCollection services) =>
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, TimeProvider.System);
+
+    /// <summary>
+    /// Only plain settings are bound. EnableExecute and the execute policy are deliberately not configurable: this agent monitors, and a setting
+    /// in a text file must not be able to make it command hardware (Phase 4 decision).
+    /// </summary>
+    private static void ApplyXfs(Atm360.Xfs.Core.XfsOptions o, IConfiguration configuration)
+    {
+        var s = configuration.GetSection("Xfs");
+        if (!string.IsNullOrWhiteSpace(s["AppId"]))
+        {
+            o.AppId = s["AppId"]!;
+        }
+
+        o.DefaultCallTimeout = s.GetValue("DefaultCallTimeout", o.DefaultCallTimeout);
+        o.WatchdogGrace = s.GetValue("WatchdogGrace", o.WatchdogGrace);
+        o.CancelGrace = s.GetValue("CancelGrace", o.CancelGrace);
+        o.CloseTimeout = s.GetValue("CloseTimeout", o.CloseTimeout);
+        o.TraceLevel = s.GetValue("TraceLevel", o.TraceLevel);
+    }
+
+    /// <summary>Builds the host. The caller runs it.</summary>
+    public static IHost Build(string[] args, Action<IServiceCollection>? preRegister = null, IConfiguration? configuration = null, bool useEventLog = true, bool useSerilog = true)
+    {
+        configuration ??= BuildConfiguration(args);
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { Args = args, ContentRootPath = AppContext.BaseDirectory, DisableDefaults = true });
+        builder.Configuration.AddConfiguration(configuration);
+        builder.Services.AddWindowsService(o => o.ServiceName = ServiceName);
+        builder.Services.AddLogging();
+        var agent = BindAgent(configuration);
+        if (useSerilog)
+        {
+            builder.Services.AddSerilog(lc => AgentLogging.Configure(lc, configuration, agent, useEventLog), writeToProviders: false);
+        }
+
+        if (Environment.UserInteractive && !Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService())
+        {
+            builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
+        }
+
+        builder.Services.AddAtm360Agent(configuration, preRegister);
+        return builder.Build();
+    }
+}

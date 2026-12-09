@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Agent</RootNamespace>
+    <AssemblyName>ATM.Agent.Hosting</AssemblyName>
+    <Description>Agent host composition: configuration, logging, health checks, heartbeat, lifecycle and Windows Service integration. AnyCPU so it can be tested anywhere; the 32-bit executable is ATM360.Agent.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Xfs\XFS.Core\XFS.Core.csproj" />
+    <ProjectReference Include="..\..\Devices\ATM.Devices.Vendors\ATM.Devices.Vendors.csproj" />
+    <ProjectReference Include="..\..\Monitoring\ATM.Monitoring.Core\ATM.Monitoring.Core.csproj" />
+    <ProjectReference Include="..\..\Events\ATM.EventProcessing.Core\ATM.EventProcessing.Core.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Settings.Configuration" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="Serilog.Sinks.EventLog" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM.Agent.Tests" />
+  </ItemGroup>
+</Project>

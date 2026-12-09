@@ -52,6 +52,9 @@ public sealed class EventCatalogEntry
 
 public sealed class EventProcessingOptions
 {
+    /// <summary>Identifies this agent in events that are about the agent itself rather than a device (drops, heartbeat, health).</summary>
+    public string AgentId { get; set; } = Environment.MachineName;
+
     // ---- queue ----
     public int NormalQueueCapacity { get; set; } = 10_000;
 
@@ -90,6 +93,7 @@ public sealed class EventProcessingOptions
         "detail", "condition", "previous", "current", "link", "state", "reason", "health", "episode",
         "suppressed_count", "window_seconds", "original_type", "raw_event_id", "count", "window_minutes",
         "root_device", "devices", "affected_devices", "dropped_normal", "dropped_critical", "atm_state", "stale", "version",
+        "uptime_seconds", "previous_heartbeat_utc", "status", "entries", "pid",
     };
 
     /// <summary>Attribute keys containing any of these fragments are always dropped, even if allow-listed.</summary>
