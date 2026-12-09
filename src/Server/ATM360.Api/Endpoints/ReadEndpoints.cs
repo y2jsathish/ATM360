@@ -1,0 +1,292 @@
+using Atm360.Api.Contracts;
+using Atm360.Api.Security;
+using Atm360.Server.Data;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
+
+namespace Atm360.Api.Endpoints;
+
+public static class ReadEndpoints
+{
+    public static void MapReadEndpoints(this IEndpointRouteBuilder api)
+    {
+        api.MapGet("/reference", () => TypedResults.Ok(new ReferenceDto(RefNames.All))).WithName("GetReference").WithTags("Reference");
+
+        api.MapGet("/fleet/summary", FleetSummary).WithName("GetFleetSummary").WithTags("Fleet");
+        api.MapGet("/fleet/cash-attention", CashAttention).WithName("GetCashAttention").WithTags("Fleet");
+
+        var atms = api.MapGroup("/atms").WithTags("ATMs");
+        atms.MapGet("/", ListAtms).WithName("ListAtms");
+        atms.MapGet("/{terminalId}", GetAtm).WithName("GetAtm");
+        atms.MapGet("/{terminalId}/events", GetEvents).WithName("GetAtmEvents");
+        atms.MapGet("/{terminalId}/health-history", GetHealthHistory).WithName("GetAtmHealthHistory");
+        atms.MapGet("/{terminalId}/cash-history", GetCashHistory).WithName("GetAtmCashHistory");
+    }
+
+    private static ScopeContext Scope(HttpContext http, IOptions<ApiOptions> o) => ScopeContext.From(http.User, o.Value.Auth);
+
+    private static async Task<FleetSummaryDto> FleetSummary(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, IMemoryCache cache, TimeProvider time, CancellationToken ct)
+    {
+        var scope = Scope(http, o);
+        var ttl = o.Value.FleetSummaryCacheSeconds;
+        var key = "fleet:" + scope.Signature;
+        if (ttl > 0 && cache.TryGetValue(key, out FleetSummaryDto? hit) && hit is not null)
+        {
+            return hit;
+        }
+
+        var visible = scope.VisibleAtmIds(db);
+        var states = await db.AtmCurrentStates.AsNoTracking().Where(s => visible.Contains(s.AtmId))
+            .Select(s => new { s.Operational, s.Connectivity, s.HealthState, s.Region, s.VendorType, s.InMaintenance }).ToListAsync(ct);
+        var alerts = await db.Alerts.AsNoTracking().Where(a => a.State <= Ref.AlertState.Suppressed && visible.Contains(a.AtmId))
+            .GroupBy(a => a.Severity).Select(g => new { Severity = g.Key, Count = g.Count() }).ToListAsync(ct);
+
+        static List<FleetCount> Count<T>(IEnumerable<T> src, Func<T, string> name) =>
+            src.GroupBy(name).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => new FleetCount(g.Key, g.Count())).ToList();
+
+        var dto = new FleetSummaryDto(
+            states.Count,
+            Count(states, s => RefNames.OperationalState.Name(s.Operational)),
+            Count(states, s => RefNames.ConnectivityState.Name(s.Connectivity)),
+            Count(states, s => RefNames.HealthState.Name(s.HealthState) ?? "Unknown"),
+            Count(states, s => s.Region),
+            Count(states, s => RefNames.VendorType.Name(s.VendorType)),
+            alerts.Sum(a => a.Count),
+            alerts.Where(a => a.Severity == Ref.Severity.Critical).Sum(a => a.Count),
+            states.Count(s => s.InMaintenance),
+            time.GetUtcNow());
+        if (ttl > 0)
+        {
+            cache.Set(key, dto, TimeSpan.FromSeconds(ttl));
+        }
+
+        return dto;
+    }
+
+    private static async Task<IReadOnlyList<CashAttentionDto>> CashAttention(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, CancellationToken ct)
+    {
+        var visible = Scope(http, o).VisibleAtmIds(db);
+        var rows = await db.CashAttention.AsNoTracking().Where(r => visible.Contains(r.AtmId))
+            .OrderBy(r => r.CashState).ThenBy(r => r.PercentFull).ThenBy(r => r.TerminalId).Take(500).ToListAsync(ct);
+        return rows.Select(r => new CashAttentionDto(r.TerminalId, r.Region, r.LogicalName, r.UnitNumber, RefNames.CassetteType.Name(r.CassetteType), r.CurrencyCode, r.FaceValue,
+            r.NoteCount, r.Capacity, r.PercentFull, RefNames.CashState.Name(r.CashState), r.DataQualityFlag, Mapping.Utc(r.ObservedUtc))).ToList();
+    }
+
+    private static async Task<IResult> ListAtms(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, CancellationToken ct,
+        string? region = null, string? vendor = null, string? operational = null, string? connectivity = null, string? health = null, string? search = null,
+        int? page = null, int? pageSize = null)
+    {
+        var q = db.AtmCurrentStates.AsNoTracking().Where(s => Scope(http, o).VisibleAtmIds(db).Contains(s.AtmId));
+        if (!string.IsNullOrWhiteSpace(region))
+        {
+            q = q.Where(s => s.Region == region);
+        }
+
+        if (vendor is not null)
+        {
+            if (!RefNames.VendorType.TryParse(vendor, out var v) && !ScopeContext.VendorNames.TryGetValue(vendor, out v))
+            {
+                return Problem(400, "Unknown vendor.");
+            }
+
+            q = q.Where(s => s.VendorType == v);
+        }
+
+        if (operational is not null)
+        {
+            if (!RefNames.OperationalState.TryParse(operational, out var v))
+            {
+                return Problem(400, "Unknown operational state.");
+            }
+
+            q = q.Where(s => s.Operational == v);
+        }
+
+        if (connectivity is not null)
+        {
+            if (!RefNames.ConnectivityState.TryParse(connectivity, out var v))
+            {
+                return Problem(400, "Unknown connectivity state.");
+            }
+
+            q = q.Where(s => s.Connectivity == v);
+        }
+
+        if (health is not null)
+        {
+            if (!RefNames.HealthState.TryParse(health, out var v))
+            {
+                return Problem(400, "Unknown health state.");
+            }
+
+            q = q.Where(s => s.HealthState == v);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            if (term.Length > 64)
+            {
+                return Problem(400, "Search text is too long.");
+            }
+
+            q = q.Where(s => s.TerminalId.Contains(term) || (s.Branch != null && s.Branch.Contains(term)) || (s.City != null && s.City.Contains(term)));
+        }
+
+        var (p, size) = Mapping.Page(page, pageSize, o.Value.Paging);
+        var total = await q.CountAsync(ct);
+        var rows = await q.OrderBy(s => s.TerminalId).Skip((p - 1) * size).Take(size).ToListAsync(ct);
+        return TypedResults.Ok(new PagedResult<AtmSummaryDto>(rows.Select(Mapping.ToSummary).ToList(), total, p, size));
+    }
+
+    private static async Task<IResult> GetAtm(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, CancellationToken ct)
+    {
+        var atm = await db.Atms.AsNoTracking().AsSplitQuery()
+            .Include(a => a.Vendor).Include(a => a.Health).Include(a => a.Heartbeat)
+            .Include(a => a.Devices.Where(d => d.IsActive)).ThenInclude(d => d.Status)
+            .Include(a => a.Devices).ThenInclude(d => d.Cassettes)
+            .FirstOrDefaultAsync(a => a.TerminalId == terminalId && a.IsActive, ct);
+        if (atm is null || !Scope(http, o).Allows(atm.Region, atm.Vendor.VendorType))
+        {
+            return NotFound();
+        }
+
+        var summary = new AtmSummaryDto(atm.TerminalId, RefNames.VendorType.Name(atm.Vendor.VendorType), atm.Model, atm.Branch, atm.City, atm.Region,
+            RefNames.SiteCriticality.Name(atm.SiteCriticality), RefNames.ConnectivityState.Name(atm.Connectivity), RefNames.OperationalState.Name(atm.Operational),
+            Mapping.Utc(atm.StatusSinceUtc), atm.MaintenanceStartUtc is not null && (atm.MaintenanceEndUtc is null || atm.MaintenanceEndUtc > DateTime.UtcNow),
+            atm.Health?.OverallScore, atm.Health is null ? null : RefNames.HealthState.Name(atm.Health.HealthState), Mapping.Utc(atm.Heartbeat?.LastSeenUtc),
+            atm.Heartbeat?.BufferedEventCount);
+        return TypedResults.Ok(new AtmDetailDto(summary, atm.Country, atm.Latitude, atm.Longitude, atm.OperatingSystem, atm.XfsVersion, atm.AgentVersion, atm.StatusReason,
+            atm.Health is null ? null : Mapping.ToDto(atm.Health), atm.Devices.Where(d => d.IsActive).OrderBy(d => d.LogicalName).Select(Mapping.ToDto).ToList(),
+            Mapping.Utc(atm.MaintenanceStartUtc), Mapping.Utc(atm.MaintenanceEndUtc), atm.MaintenanceReason));
+    }
+
+    private static async Task<IResult> GetEvents(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, TimeProvider time, CancellationToken ct,
+        DateTimeOffset? from = null, DateTimeOffset? to = null, string? minSeverity = null, string? type = null, int? limit = null, string? cursor = null)
+    {
+        var atm = await db.Atms.AsNoTracking().Include(a => a.Vendor).Include(a => a.Devices).FirstOrDefaultAsync(a => a.TerminalId == terminalId && a.IsActive, ct);
+        if (atm is null || !Scope(http, o).Allows(atm.Region, atm.Vendor.VendorType))
+        {
+            return NotFound();
+        }
+
+        var paging = o.Value.Paging;
+        var now = time.GetUtcNow();
+        var end = (to ?? now).UtcDateTime;
+        var start = (from ?? (to ?? now).AddHours(-paging.DefaultEventWindowHours)).UtcDateTime;
+        if (start >= end)
+        {
+            return Problem(400, "'from' must be before 'to'.");
+        }
+
+        if (end - start > TimeSpan.FromDays(paging.MaxEventWindowDays))
+        {
+            return Problem(400, $"The time window can be at most {paging.MaxEventWindowDays} days.");
+        }
+
+        var q = db.Events.AsNoTracking().Where(e => e.AtmId == atm.AtmId && e.OccurredUtc >= start && e.OccurredUtc < end);
+        if (minSeverity is not null)
+        {
+            if (!RefNames.SeverityLevel.TryParse(minSeverity, out var sev))
+            {
+                return Problem(400, "Unknown severity.");
+            }
+
+            q = q.Where(e => e.Severity >= sev);
+        }
+
+        if (!string.IsNullOrWhiteSpace(type))
+        {
+            q = q.Where(e => e.EventType == type);
+        }
+
+        if (cursor is not null)
+        {
+            if (!Mapping.TryDecodeCursor(cursor, out var cAt, out var cSeq))
+            {
+                return Problem(400, "The cursor is not valid.");
+            }
+
+            q = q.Where(e => e.OccurredUtc < cAt || (e.OccurredUtc == cAt && e.AgentSequence < cSeq));
+        }
+
+        var take = Math.Clamp(limit ?? paging.DefaultPageSize, 1, paging.MaxPageSize);
+        var rows = await q.OrderByDescending(e => e.OccurredUtc).ThenByDescending(e => e.AgentSequence).Take(take + 1).ToListAsync(ct);
+        var more = rows.Count > take;
+        if (more)
+        {
+            rows.RemoveAt(rows.Count - 1);
+        }
+
+        var devs = atm.Devices.ToDictionary(d => d.DeviceId);
+        var items = rows.Select(e =>
+        {
+            devs.TryGetValue(e.DeviceId ?? -1, out var d);
+            return new EventDto(e.EventId, atm.TerminalId, d?.LogicalName, d is null ? null : RefNames.DeviceClass.Name(d.DeviceClass), RefNames.VendorType.Name(e.VendorType),
+                RefNames.EventClass.Name(e.EventClass), e.EventType, RefNames.SeverityLevel.Name(e.Severity), RefNames.DeviceState.Name(e.DeviceState),
+                Mapping.Utc(e.OccurredUtc), e.AgentSequence, e.Replayed, e.CorrelationKey, e.Attributes);
+        }).ToList();
+        var next = more && rows.Count > 0 ? Mapping.EncodeCursor(rows[^1].OccurredUtc, rows[^1].AgentSequence) : null;
+        return TypedResults.Ok(new CursorPage<EventDto>(items, next));
+    }
+
+    private static async Task<IResult> GetHealthHistory(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, TimeProvider time, CancellationToken ct,
+        DateTimeOffset? from = null, DateTimeOffset? to = null)
+    {
+        var atm = await db.Atms.AsNoTracking().Include(a => a.Vendor).FirstOrDefaultAsync(a => a.TerminalId == terminalId && a.IsActive, ct);
+        if (atm is null || !Scope(http, o).Allows(atm.Region, atm.Vendor.VendorType))
+        {
+            return NotFound();
+        }
+
+        var (start, end, error) = Window(from, to, time, o.Value.Paging, TimeSpan.FromDays(7));
+        if (error is not null)
+        {
+            return Problem(400, error);
+        }
+
+        var rows = await db.HealthHistory.AsNoTracking().Where(h => h.AtmId == atm.AtmId && h.CalculatedUtc >= start && h.CalculatedUtc < end)
+            .OrderBy(h => h.CalculatedUtc).Take(5000).ToListAsync(ct);
+        return TypedResults.Ok(rows.Select(h => new HealthPointDto(Mapping.Utc(h.CalculatedUtc), h.OverallScore, RefNames.HealthState.Name(h.HealthState))).ToList());
+    }
+
+    private static async Task<IResult> GetCashHistory(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, TimeProvider time, CancellationToken ct,
+        DateTimeOffset? from = null, DateTimeOffset? to = null)
+    {
+        var atm = await db.Atms.AsNoTracking().Include(a => a.Vendor).FirstOrDefaultAsync(a => a.TerminalId == terminalId && a.IsActive, ct);
+        if (atm is null || !Scope(http, o).Allows(atm.Region, atm.Vendor.VendorType))
+        {
+            return NotFound();
+        }
+
+        var (start, end, error) = Window(from, to, time, o.Value.Paging, TimeSpan.FromDays(7));
+        if (error is not null)
+        {
+            return Problem(400, error);
+        }
+
+        var rows = await db.CashHistory.AsNoTracking().Where(h => h.AtmId == atm.AtmId && h.ObservedUtc >= start && h.ObservedUtc < end)
+            .OrderBy(h => h.ObservedUtc).Take(5000).ToListAsync(ct);
+        return TypedResults.Ok(rows.Select(h => new CashPointDto(Mapping.Utc(h.ObservedUtc), h.CassetteId, h.NoteCount, h.Capacity, RefNames.CashState.Name(h.CashState), h.Replenished)).ToList());
+    }
+
+    private static (DateTime Start, DateTime End, string? Error) Window(DateTimeOffset? from, DateTimeOffset? to, TimeProvider time, PagingOptions p, TimeSpan defaultSpan)
+    {
+        var now = time.GetUtcNow();
+        var end = (to ?? now).UtcDateTime;
+        var start = (from ?? (to ?? now) - defaultSpan).UtcDateTime;
+        if (start >= end)
+        {
+            return (start, end, "'from' must be before 'to'.");
+        }
+
+        return end - start > TimeSpan.FromDays(p.MaxEventWindowDays) ? (start, end, $"The time window can be at most {p.MaxEventWindowDays} days.") : (start, end, null);
+    }
+
+    internal static IResult NotFound() => Problem(404, "Not found.");
+
+    internal static IResult Problem(int status, string detail) => TypedResults.Problem(detail: detail, statusCode: status);
+}

@@ -1,0 +1,254 @@
+using System.Security.Claims;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.RateLimiting;
+using Atm360.Api;
+using Atm360.Api.Endpoints;
+using Atm360.Api.Hubs;
+using Atm360.Api.Security;
+using Atm360.Api.Services;
+using Atm360.Server.Data;
+using Microsoft.AspNetCore.Authentication.Certificate;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+var apiOptions = builder.Configuration.GetSection(ApiOptions.SectionName).Get<ApiOptions>() ?? new ApiOptions();
+builder.Services.Configure<ApiOptions>(builder.Configuration.GetSection(ApiOptions.SectionName));
+ValidateOptions(apiOptions, builder.Environment);
+
+if (!string.IsNullOrWhiteSpace(apiOptions.LogDirectory))
+{
+    var logger = new LoggerConfiguration()
+        .MinimumLevel.Information()
+        .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
+        .Enrich.FromLogContext()
+        .WriteTo.File(Path.Combine(apiOptions.LogDirectory, "atm360-api-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 30)
+        .CreateLogger();
+    builder.Logging.AddSerilog(logger, dispose: true);
+}
+
+var services = builder.Services;
+services.AddSingleton(TimeProvider.System);
+services.AddMemoryCache();
+services.AddDbContext<Atm360DbContext>(o =>
+    o.UseSqlServer(builder.Configuration.GetConnectionString("Atm360") ?? throw new InvalidOperationException("ConnectionStrings:Atm360 is not configured.")));
+services.AddScoped<AlertService>();
+services.AddScoped<EventIngestService>();
+services.AddSingleton<EventValidator>();
+services.AddProblemDetails();
+services.AddSignalR();
+if (apiOptions.Features.DashboardHub)
+{
+    services.AddSingleton<IDashboardNotifier, HubDashboardNotifier>();
+}
+else
+{
+    services.AddSingleton<IDashboardNotifier, NullDashboardNotifier>();
+}
+
+services.AddSingleton<IAuthorizationHandler, MinimumRoleHandler>();
+services.AddAuthentication(Policies.UserScheme)
+    .AddJwtBearer(Policies.UserScheme, o =>
+    {
+        o.MapInboundClaims = false;
+        o.RequireHttpsMetadata = apiOptions.Auth.RequireHttpsMetadata;
+        o.TokenValidationParameters.NameClaimType = apiOptions.Auth.UserNameClaim;
+        o.TokenValidationParameters.ClockSkew = TimeSpan.FromMinutes(1);
+        if (!string.IsNullOrWhiteSpace(apiOptions.Auth.DevelopmentSigningKey))
+        {
+            o.TokenValidationParameters.IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(apiOptions.Auth.DevelopmentSigningKey));
+            o.TokenValidationParameters.ValidateIssuer = false;
+            o.TokenValidationParameters.ValidateAudience = false;
+        }
+        else
+        {
+            o.Authority = apiOptions.Auth.Authority;
+            o.Audience = apiOptions.Auth.Audience;
+        }
+
+        // Browsers cannot set headers on a WebSocket, so SignalR sends the token in the query string. Accept it on the hub path only.
+        o.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = ctx =>
+            {
+                var token = ctx.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                {
+                    ctx.Token = token;
+                }
+
+                return Task.CompletedTask;
+            },
+        };
+    })
+    .AddCertificate(Policies.AgentScheme, o =>
+    {
+        o.AllowedCertificateTypes = CertificateTypes.Chained;
+        o.RevocationMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.Online;
+        o.Events = new CertificateAuthenticationEvents
+        {
+            OnCertificateValidated = ctx =>
+            {
+                var auth = ctx.HttpContext.RequestServices.GetRequiredService<IOptions<ApiOptions>>().Value.Auth;
+                var m = Regex.Match(ctx.ClientCertificate.Subject, auth.AgentSubjectPattern, RegexOptions.None, TimeSpan.FromMilliseconds(100));
+                if (!m.Success || m.Groups.Count < 2 || string.IsNullOrWhiteSpace(m.Groups[1].Value))
+                {
+                    ctx.Fail("The certificate subject does not name a terminal.");
+                    return Task.CompletedTask;
+                }
+
+                ctx.Principal = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(IngestEndpoints.TerminalClaim, m.Groups[1].Value.Trim()), new Claim(ClaimTypes.Name, m.Groups[1].Value.Trim())], Policies.AgentScheme));
+                ctx.Success();
+                return Task.CompletedTask;
+            },
+        };
+    });
+
+services.AddAuthorizationBuilder()
+    .AddPolicy(Policies.Viewer, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Viewer))))
+    .AddPolicy(Policies.Operator, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Operator))))
+    .AddPolicy(Policies.Supervisor, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Supervisor))))
+    .AddPolicy(Policies.Agent, p => p.AddAuthenticationSchemes(Policies.AgentScheme).RequireAuthenticatedUser().RequireClaim(IngestEndpoints.TerminalClaim))
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder(Policies.UserScheme).RequireAuthenticatedUser().Build());
+
+services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(ctx.User.Identity?.Name ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = apiOptions.RequestsPerMinutePerUser, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.AddPolicy("ingest", ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.ClientCertificate?.Thumbprint ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = apiOptions.Ingest.RequestsPerMinutePerTerminal, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+});
+
+services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
+services.AddOpenApi("v1", o => o.AddDocumentTransformer((doc, _, _) =>
+{
+    doc.Info.Title = "ATM360 API";
+    doc.Info.Version = "v1";
+    doc.Components ??= new OpenApiComponents();
+    doc.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+    doc.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" };
+    return Task.CompletedTask;
+}));
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.Use(async (ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["X-Content-Type-Options"] = "nosniff";
+    h["X-Frame-Options"] = "DENY";
+    h["Referrer-Policy"] = "no-referrer";
+    h["Cache-Control"] = "no-store";
+    await next();
+});
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseAuthorization();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = r => r.Tags.Contains("ready") }).AllowAnonymous();
+
+var v1 = app.MapGroup("/api/v1");
+if (apiOptions.Features.Api)
+{
+    var read = v1.MapGroup(string.Empty).RequireAuthorization(Policies.Viewer);
+    read.MapReadEndpoints();
+    read.MapAlertEndpoints();
+}
+
+if (apiOptions.Features.Ingest)
+{
+    v1.MapIngestEndpoints();
+}
+
+if (apiOptions.Features.DashboardHub)
+{
+    app.MapHub<DashboardHub>("/hubs/dashboard");
+}
+
+if (apiOptions.Features.OpenApi || app.Environment.IsDevelopment())
+{
+    app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
+}
+
+app.Run();
+
+static void ValidateOptions(ApiOptions o, IHostEnvironment env)
+{
+    var errors = new List<string>();
+    if (!string.IsNullOrWhiteSpace(o.Auth.DevelopmentSigningKey))
+    {
+        if (!env.IsDevelopment())
+        {
+            errors.Add("Api:Auth:DevelopmentSigningKey is only allowed in the Development environment.");
+        }
+        else if (Encoding.UTF8.GetByteCount(o.Auth.DevelopmentSigningKey) < 32)
+        {
+            errors.Add("Api:Auth:DevelopmentSigningKey must be at least 32 bytes.");
+        }
+    }
+    else if (o.Features.Api || o.Features.DashboardHub)
+    {
+        if (string.IsNullOrWhiteSpace(o.Auth.Authority))
+        {
+            errors.Add("Api:Auth:Authority is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(o.Auth.Audience))
+        {
+            errors.Add("Api:Auth:Audience is required.");
+        }
+    }
+
+    if (o.Paging.MaxPageSize < 1 || o.Paging.DefaultPageSize < 1 || o.Paging.DefaultPageSize > o.Paging.MaxPageSize)
+    {
+        errors.Add("Api:Paging sizes are invalid.");
+    }
+
+    if (o.Ingest.MaxBatchSize is < 1 or > 10000)
+    {
+        errors.Add("Api:Ingest:MaxBatchSize must be between 1 and 10000.");
+    }
+
+    if (errors.Count > 0)
+    {
+        throw new InvalidOperationException("Invalid API configuration: " + string.Join(" ", errors));
+    }
+}
+
+/// <summary>Entry point class for the integration tests.</summary>
+public partial class Program;
+
+internal sealed class DatabaseHealthCheck(IServiceScopeFactory scopes) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Atm360DbContext>();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            return await db.Database.CanConnectAsync(cts.Token) ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy("The database is not reachable.");
+        }
+        catch (OperationCanceledException)
+        {
+            return HealthCheckResult.Unhealthy("The database did not answer within 3 seconds.");
+        }
+    }
+}
