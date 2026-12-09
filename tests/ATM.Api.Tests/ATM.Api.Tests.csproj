@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Server\ATM360.Api\ATM360.Api.csproj" />
+    <ProjectReference Include="..\..\src\Dashboard\ATM.Dashboard.Core\ATM.Dashboard.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

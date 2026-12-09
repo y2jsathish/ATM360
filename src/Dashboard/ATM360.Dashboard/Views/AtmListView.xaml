@@ -1,0 +1,47 @@
+<UserControl x:Class="Atm360.Dashboard.Views.AtmListView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="ATMs" Style="{StaticResource Heading}"/>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBox Width="220" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search terminal, branch or city" Margin="0,0,8,0" VerticalContentAlignment="Center">
+                <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding ApplyFiltersCommand}"/></TextBox.InputBindings>
+            </TextBox>
+            <ComboBox Width="130" Margin="0,0,8,0" IsEditable="False" SelectedValue="{Binding Operational}" SelectedValuePath="Tag" AutomationProperties.Name="Operational state filter">
+                <ComboBoxItem Content="Any state" Tag="{x:Null}"/><ComboBoxItem Content="InService" Tag="InService"/><ComboBoxItem Content="Degraded" Tag="Degraded"/><ComboBoxItem Content="OutOfService" Tag="OutOfService"/><ComboBoxItem Content="Maintenance" Tag="Maintenance"/>
+            </ComboBox>
+            <ComboBox Width="130" Margin="0,0,8,0" SelectedValue="{Binding Connectivity}" SelectedValuePath="Tag" AutomationProperties.Name="Connectivity filter">
+                <ComboBoxItem Content="Any connectivity" Tag="{x:Null}"/><ComboBoxItem Content="Connected" Tag="Connected"/><ComboBoxItem Content="Silent" Tag="Silent"/><ComboBoxItem Content="Disconnected" Tag="Disconnected"/>
+            </ComboBox>
+            <ComboBox Width="110" Margin="0,0,8,0" SelectedValue="{Binding Health}" SelectedValuePath="Tag" AutomationProperties.Name="Health filter">
+                <ComboBoxItem Content="Any health" Tag="{x:Null}"/><ComboBoxItem Content="Healthy" Tag="Healthy"/><ComboBoxItem Content="Degraded" Tag="Degraded"/><ComboBoxItem Content="Critical" Tag="Critical"/>
+            </ComboBox>
+            <ComboBox Width="130" Margin="0,0,8,0" SelectedValue="{Binding Vendor}" SelectedValuePath="Tag" AutomationProperties.Name="Vendor filter">
+                <ComboBoxItem Content="Any vendor" Tag="{x:Null}"/><ComboBoxItem Content="DieboldNixdorf" Tag="DieboldNixdorf"/><ComboBoxItem Content="NCR" Tag="NCR"/><ComboBoxItem Content="Hyosung" Tag="Hyosung"/><ComboBoxItem Content="GRG" Tag="GRG"/><ComboBoxItem Content="OKI" Tag="OKI"/>
+            </ComboBox>
+            <Button Content="Apply" Command="{Binding ApplyFiltersCommand}" IsDefault="False"/>
+            <Button Content="Clear" Command="{Binding ClearFiltersCommand}"/>
+        </StackPanel>
+        <Border DockPanel.Dock="Top"><Border Background="#FDECEA" Padding="10,6" Margin="0,0,0,8" Visibility="{Binding ErrorMessage, Converter={StaticResource NullToCollapsed}}"><TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" AutomationProperties.Name="Error"/></Border></Border>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Previous" Command="{Binding PreviousPageCommand}"/>
+            <Button Content="Next" Command="{Binding NextPageCommand}"/>
+            <TextBlock Style="{StaticResource Caption}"><Run Text="Page "/><Run Text="{Binding Page, Mode=OneWay}"/><Run Text=" of "/><Run Text="{Binding PageCount, Mode=OneWay}"/><Run Text=" ("/><Run Text="{Binding Total, Mode=OneWay}"/><Run Text=" ATMs)"/></TextBlock>
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" AutomationProperties.Name="ATM list">
+            <DataGrid.InputBindings><KeyBinding Key="Enter" Command="{Binding OpenCommand}" CommandParameter="{Binding Selected}"/></DataGrid.InputBindings>
+            <DataGrid.RowStyle><Style TargetType="DataGridRow"><EventSetter Event="MouseDoubleClick" Handler="OnRowDoubleClick"/></Style></DataGrid.RowStyle>
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Terminal" Binding="{Binding TerminalId}"/>
+                <DataGridTextColumn Header="Vendor" Binding="{Binding Vendor}"/>
+                <DataGridTextColumn Header="Model" Binding="{Binding Model}"/>
+                <DataGridTextColumn Header="Branch" Binding="{Binding Branch}"/>
+                <DataGridTextColumn Header="City" Binding="{Binding City}"/>
+                <DataGridTextColumn Header="Region" Binding="{Binding Region}"/>
+                <DataGridTemplateColumn Header="State"><DataGridTemplateColumn.CellTemplate><DataTemplate><ContentControl Content="{Binding Operational}" ContentTemplate="{StaticResource StatusChip}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Connectivity"><DataGridTemplateColumn.CellTemplate><DataTemplate><ContentControl Content="{Binding Connectivity}" ContentTemplate="{StaticResource StatusChip}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Health"><DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Content="{Binding HealthState}" ContentTemplate="{StaticResource StatusChip}"/><TextBlock Text="{Binding HealthScore, Converter={StaticResource NumberOrDash}}" Margin="6,0,0,0"/></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                <DataGridTextColumn Header="Last seen" Binding="{Binding LastSeenUtc, Converter={StaticResource LocalTime}}"/>
+                <DataGridTextColumn Header="Buffered" Binding="{Binding BufferedEventCount}"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>
