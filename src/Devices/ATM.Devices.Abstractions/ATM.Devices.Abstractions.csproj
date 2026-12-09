@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Devices</RootNamespace>
+    <AssemblyName>ATM.Devices.Abstractions</AssemblyName>
+    <Description>Vendor-neutral device interfaces and business objects. No XFS, no native, no vendor dependencies.</Description>
+  </PropertyGroup>
+</Project>

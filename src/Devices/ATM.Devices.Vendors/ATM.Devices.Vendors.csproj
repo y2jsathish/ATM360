@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Devices.Vendors</RootNamespace>
+    <AssemblyName>ATM.Devices.Vendors</AssemblyName>
+    <Description>Vendor adapters (DN, NCR, Hyosung, GRG, OKI, generic XFS), adapter factory, device factory and DI registration.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
+    <ProjectReference Include="..\ATM.Devices.Xfs\ATM.Devices.Xfs.csproj" />
+    <ProjectReference Include="..\..\Xfs\XFS.Contracts\XFS.Contracts.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM.Devices.Tests" />
+  </ItemGroup>
+</Project>
