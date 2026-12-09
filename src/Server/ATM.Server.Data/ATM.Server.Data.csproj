@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    
+    <AssemblyName>ATM.Server.Data</AssemblyName>
+    <Description>EF Core model over the Phase 3 SQL Server schema (read model, alert commands, event ingestion).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+</Project>
