@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Atm360.Agent.Exe</RootNamespace>
+    <AssemblyName>ATM360.Agent</AssemblyName>
+    <!-- CEN/XFS service providers and msxfs.dll are 32-bit on the great majority of ATM images, and the Phase 4 structure layouts are 32-bit. -->
+    <PlatformTarget>x86</PlatformTarget>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM.Agent.Hosting\ATM.Agent.Hosting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

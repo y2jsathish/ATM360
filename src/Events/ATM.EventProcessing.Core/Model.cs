@@ -37,6 +37,13 @@ public static class EventTypes
     public const string HealthBandChanged = "HealthBandChanged";
     public const string AtmStateChanged = "AtmStateChanged";
 
+    // produced by the agent host (Phase 8)
+    public const string AgentStarted = "AgentStarted";
+    public const string AgentStopping = "AgentStopping";
+    public const string AgentHeartbeat = "AgentHeartbeat";
+    public const string UncleanShutdownDetected = "UncleanShutdownDetected";
+    public const string AgentHealthChanged = "AgentHealthChanged";
+
     // produced by the pipeline itself
     public const string EventsSuppressed = "EventsSuppressed";
     public const string EventsDropped = "EventsDropped";

@@ -137,11 +137,22 @@ public sealed class EventProcessor(
     private DateTimeOffset _lastFlush = DateTimeOffset.MinValue;
     private long _flushedSequence;
 
-    public string AgentId { get; set; } = Environment.MachineName;
+    public string AgentId { get; set; } = options.AgentId;
+
+    /// <summary>When the loop last ran a round (our clock). A health check treats a long silence as a stalled engine.</summary>
+    public DateTimeOffset LastActivityUtc => new(Interlocked.Read(ref _activityTicks), TimeSpan.Zero);
+
+    /// <summary>True from the start of the loop until it ends.</summary>
+    public bool IsRunning => Volatile.Read(ref _running);
+
+    private long _activityTicks = DateTimeOffset.UtcNow.UtcTicks;
+    private bool _running;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         metrics.QueueDepthProvider = () => queue.Depth;
+        Volatile.Write(ref _running, true);
+        Interlocked.Exchange(ref _activityTicks, time.GetUtcNow().UtcTicks);
         try
         {
             while (!stoppingToken.IsCancellationRequested)
@@ -160,6 +171,7 @@ public sealed class EventProcessor(
         }
         finally
         {
+            Volatile.Write(ref _running, false);
             Finish();
         }
     }
@@ -199,6 +211,7 @@ public sealed class EventProcessor(
         }
 
         var now = time.GetUtcNow();
+        Interlocked.Exchange(ref _activityTicks, now.UtcTicks);
         var (dn, dc) = queue.TakeDropped();
         if (dn > 0 || dc > 0)
         {

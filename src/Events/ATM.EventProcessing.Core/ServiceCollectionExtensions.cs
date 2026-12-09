@@ -40,7 +40,8 @@ public static class EventProcessingServiceCollectionExtensions
         services.TryAddSingleton<EventPipeline>();
         services.TryAddSingleton<EventIngestor>();
         services.AddSingleton<IDeviceNotificationSink>(sp => sp.GetRequiredService<EventIngestor>());
-        services.AddSingleton<IHostedService, EventProcessor>();
+        services.TryAddSingleton<EventProcessor>();
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<EventProcessor>());
         services.AddSingleton<IHostedService, MonitoringEventSource>();
         return services;
     }
