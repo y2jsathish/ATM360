@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Xfs</RootNamespace>
+    <AssemblyName>XFS.Contracts</AssemblyName>
+    <Description>Vendor-neutral CEN/XFS contracts: versions, result codes, exceptions, result view. No native dependencies.</Description>
+  </PropertyGroup>
+</Project>

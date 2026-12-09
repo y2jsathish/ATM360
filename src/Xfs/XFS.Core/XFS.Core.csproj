@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Xfs.Core</RootNamespace>
+    <AssemblyName>XFS.Core</AssemblyName>
+    <Description>XFS manager and session orchestration: lifecycle, thread safety, watchdog, error translation.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\XFS.Contracts\XFS.Contracts.csproj" />
+    <ProjectReference Include="..\XFS.Native\XFS.Native.csproj" />
+    <ProjectReference Include="..\XFS.Events\XFS.Events.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="XFS.Core.Tests" />
+  </ItemGroup>
+</Project>
