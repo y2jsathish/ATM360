@@ -6,6 +6,9 @@ public sealed record DeviceDescriptor
     /// <summary>Stable id used in events and alerts (not the XFS service handle, which changes per session).</summary>
     public required string DeviceId { get; init; }
 
+    /// <summary>The ATM this device belongs to (Phase 3 ATM natural key). Used to group devices into an ATM-level state; defaults to the device id when absent.</summary>
+    public string? AtmId { get; init; }
+
     public required DeviceClass DeviceClass { get; init; }
 
     /// <summary>The XFS logical service name configured on the ATM (for example the CDM logical name).</summary>
