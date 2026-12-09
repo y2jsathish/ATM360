@@ -212,6 +212,50 @@ public class ServiceTests
         await service.RemoveDeviceAsync("card");
     }
 
+    private sealed class CaptureSink : IDeviceNotificationSink
+    {
+        public List<(DeviceDescriptor Device, DeviceNotification Notification)> Seen { get; } = [];
+
+        public bool Throw { get; set; }
+
+        public void OnNotification(DeviceDescriptor device, DeviceNotification notification)
+        {
+            lock (Seen)
+            {
+                Seen.Add((device, notification));
+            }
+
+            if (Throw)
+            {
+                throw new InvalidOperationException("sink failure");
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Every_notification_reaches_the_sinks_including_non_critical_ones_and_a_failing_sink_changes_nothing()
+    {
+        var options = FastOptions.Create();
+        options.DefaultPollInterval = TimeSpan.FromSeconds(30);
+        var factory = FakeFactory.Healthy(_ => S.Card());
+        var good = new CaptureSink();
+        var bad = new CaptureSink { Throw = true };
+        var cache = new DeviceStateCache(new DeviceHealthCalculator(), options.StaleAfterFor);
+        var tracker = new AtmStateTracker(cache, new AtmStateAggregator(options));
+        var service = new DeviceMonitoringService(factory, cache, tracker, new OptionsDeviceInventory(Options.Create(options)), Options.Create(options), sinks: [bad, good]);
+        await service.AddDeviceAsync(S.Desc("card", DeviceClass.CardReader));
+        Assert.True(await Wait.UntilAsync(() => factory.Devices.Count > 0 && factory.Devices[0].Reads == 1));
+
+        factory.Devices[0].Raise(DeviceNotificationKind.UserEvent);
+        factory.Devices[0].Raise(DeviceNotificationKind.HardwareError);
+
+        Assert.True(await Wait.UntilAsync(() => good.Seen.Count == 2, 2000));
+        Assert.Equal([DeviceNotificationKind.UserEvent, DeviceNotificationKind.HardwareError], good.Seen.Select(x => x.Notification.Kind));
+        Assert.All(good.Seen, x => Assert.Equal("card", x.Device.DeviceId));
+        Assert.True(await Wait.UntilAsync(() => factory.Devices[0].Reads >= 2, 2000)); // the critical one still refreshed
+        await service.RemoveDeviceAsync("card");
+    }
+
     [Fact]
     public async Task User_events_do_not_trigger_reads()
     {
