@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Devices.Xfs</RootNamespace>
+    <AssemblyName>ATM.Devices.Xfs</AssemblyName>
+    <Description>CEN/XFS status and event translators and the XFS-backed implementations of the device interfaces. Runs anywhere; talks to hardware only through IXfsSession.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Xfs\XFS.Contracts\XFS.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM.Devices.Tests" />
+  </ItemGroup>
+</Project>
