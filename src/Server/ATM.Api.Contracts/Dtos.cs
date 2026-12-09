@@ -153,6 +153,9 @@ public sealed class IngestEventsRequest
 
 public sealed record IngestEventsResult(int Accepted, int Duplicates, int Quarantined, long LastAcceptedSequence);
 
+/// <summary>Returned to the agent so it can measure its clock offset to millisecond precision (an HTTP Date header has one-second resolution).</summary>
+public sealed record HeartbeatResult(DateTimeOffset ServerUtc);
+
 public sealed class HeartbeatRequest
 {
     public string TerminalId { get; set; } = string.Empty;

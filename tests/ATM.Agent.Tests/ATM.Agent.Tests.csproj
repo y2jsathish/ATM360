@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Host\ATM.Agent.Hosting\ATM.Agent.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\Host\ATM.Agent.Transport\ATM.Agent.Transport.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

@@ -21,6 +21,12 @@ public static class ConfigurationValidator
         var events = AgentComposition.BindEventProcessing(configuration, agent);
         ValidateEvents(events, agent, errors);
         CheckListsBound(configuration, events, errors);
+        var transport = Bind<Atm360.Agent.Transport.TransportOptions>(configuration, Atm360.Agent.Transport.TransportOptions.SectionName, errors);
+        if (transport is not null)
+        {
+            errors.AddRange(transport.Validate());
+        }
+
         return errors;
     }
 

@@ -37,7 +37,7 @@ public static class IngestEndpoints
         return outcome.Found ? TypedResults.Ok(outcome.Result) : ReadEndpoints.NotFound();
     }
 
-    private static async Task<IResult> Heartbeat(HeartbeatRequest body, HttpContext http, Atm360DbContext db, CancellationToken ct)
+    private static async Task<IResult> Heartbeat(HeartbeatRequest body, HttpContext http, Atm360DbContext db, TimeProvider time, CancellationToken ct)
     {
         var bad = Check(body.TerminalId, http.User);
         if (bad is not null)
@@ -58,7 +58,7 @@ public static class IngestEndpoints
 
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"EXEC core.usp_UpsertHeartbeat @AtmId={id}, @AgentSequence={body.Sequence}, @SessionId={body.SessionId}, @AgentUptimeSeconds={body.UptimeSeconds}, @BufferedEventCount={body.BufferedEventCount}, @ClockOffsetMs={body.ClockOffsetMs}", ct);
-        return TypedResults.NoContent();
+        return TypedResults.Ok(new HeartbeatResult(time.GetUtcNow()));
     }
 
     /// <summary>An agent may only write for the terminal its certificate names.</summary>

@@ -687,7 +687,8 @@ public class IngestTests(ApiFactory f) : IClassFixture<ApiFactory>
         var atm = Db.SeedAtm(Db.Unique("R"));
         Db.Exec("UPDATE core.Heartbeat SET LastSeenUtc = DATEADD(HOUR, -3, SYSUTCDATETIME()), LastAgentSequence = 1 WHERE AtmId = @a", ("@a", atm.AtmId));
         var r = await f.AgentClient(atm.TerminalId).PostJsonAsync("/api/v1/ingest/heartbeat", new { terminalId = atm.TerminalId, sequence = 99, sessionId = Guid.NewGuid(), uptimeSeconds = 1234, bufferedEventCount = 7, clockOffsetMs = -40 });
-        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.InRange(Math.Abs((DateTimeOffset.UtcNow - (await r.ReadAsync<HeartbeatResult>()).ServerUtc).TotalSeconds), 0, 30);
         Assert.Equal(99, Db.Scalar<long>("SELECT LastAgentSequence FROM core.Heartbeat WHERE AtmId = @a", ("@a", atm.AtmId)));
         Assert.Equal(7, Db.Scalar<int>("SELECT BufferedEventCount FROM core.Heartbeat WHERE AtmId = @a", ("@a", atm.AtmId)));
         Assert.InRange(Db.Scalar<int>("SELECT DATEDIFF(SECOND, LastSeenUtc, SYSUTCDATETIME()) FROM core.Heartbeat WHERE AtmId = @a", ("@a", atm.AtmId)), 0, 60);
