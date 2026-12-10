@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM.Alerting.Engine</AssemblyName>
+    <RootNamespace>Atm360.Alerting.Engine</RootNamespace>
+    <Description>Alert engine, notification dispatcher and senders over the Phase 3 SQL Server schema. Runs as the atm360_worker role.</Description>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM.Alerting.Core\ATM.Alerting.Core.csproj" />
+    <ProjectReference Include="..\..\Server\ATM.Server.Data\ATM.Server.Data.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM.Alerting.Tests" />
+  </ItemGroup>
+</Project>

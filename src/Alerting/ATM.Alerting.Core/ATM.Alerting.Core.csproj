@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM.Alerting.Core</AssemblyName>
+    <RootNamespace>Atm360.Alerting</RootNamespace>
+    <Description>Alerting rules and decisions with no I/O: matching, severity matrix, deduplication, suppression, flap damping, escalation, routing and retry.</Description>
+  </PropertyGroup>
+</Project>
