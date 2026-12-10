@@ -38,8 +38,23 @@ public static class TransportServiceCollectionExtensions
         services.AddSingleton<IHostedService>(sp => new HeartbeatSender(
             sp.GetRequiredService<ClientHolder>().Get, sp.GetRequiredService<IEventJournal>(), sp.GetRequiredService<IOptions<TransportOptions>>(),
             sp.GetRequiredService<TransportStatus>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<HeartbeatSender>>()));
+        // Host snapshots (Phase 13) are sent only when something supplies them; without a host monitor this does nothing.
+        services.AddSingleton<IHostedService>(sp => new HostSnapshotSender(
+            sp.GetRequiredService<ClientHolder>().Get, sp.GetService<IHostSnapshotSource>() ?? NoHostSnapshots.Instance, sp.GetRequiredService<IOptions<TransportOptions>>(),
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<HostSnapshotSender>>()));
         services.AddHealthChecks().AddCheck<TransportHealthCheck>("transport", tags: ["agent"]);
         return true;
+    }
+
+    private sealed class NoHostSnapshots : IHostSnapshotSource
+    {
+        public static readonly NoHostSnapshots Instance = new();
+
+        public HostReport? NextReport(DateTimeOffset now) => null;
+
+        public void Delivered(HostReport report)
+        {
+        }
     }
 
     /// <summary>

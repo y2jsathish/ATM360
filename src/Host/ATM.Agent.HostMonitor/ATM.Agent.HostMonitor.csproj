@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Agent.HostMonitor</RootNamespace>
+    <AssemblyName>ATM.Agent.HostMonitor</AssemblyName>
+    <Description>Reads the state of the computer inside the ATM (CPU, memory, disks, network, services, applications, XFS manager, BIOS, firmware, Intel AMT, operating system), raises conditions with hysteresis and hands the report to the transport. Read-only. AnyCPU.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Events\ATM.EventProcessing.Core\ATM.EventProcessing.Core.csproj" />
+    <ProjectReference Include="..\ATM.Agent.Transport\ATM.Agent.Transport.csproj" />
+    <ProjectReference Include="..\..\Server\ATM.Api.Contracts\ATM.Api.Contracts.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM.Agent.Tests" />
+    <InternalsVisibleTo Include="ATM.Api.Tests" />
+  </ItemGroup>
+</Project>

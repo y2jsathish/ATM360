@@ -27,6 +27,12 @@ public static class ConfigurationValidator
             errors.AddRange(transport.Validate());
         }
 
+        var host = Bind<Atm360.Agent.HostMonitor.HostMonitorOptions>(configuration, Atm360.Agent.HostMonitor.HostMonitorOptions.SectionName, errors);
+        if (host is { Enabled: true })
+        {
+            errors.AddRange(host.Validate());
+        }
+
         return errors;
     }
 

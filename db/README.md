@@ -19,6 +19,7 @@ sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 08_Seed_Reference_Data.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 09_Agent_Jobs.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 11_Alerting.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 12_HealthScoring.sql
+sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 13_HostOperations.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 99_Validate.sql
 ```
 

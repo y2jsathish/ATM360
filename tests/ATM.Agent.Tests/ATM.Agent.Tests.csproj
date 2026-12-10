@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Host\ATM.Agent.Hosting\ATM.Agent.Hosting.csproj" />
     <ProjectReference Include="..\..\src\Host\ATM.Agent.Transport\ATM.Agent.Transport.csproj" />
+    <ProjectReference Include="..\..\src\Host\ATM.Agent.HostMonitor\ATM.Agent.HostMonitor.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

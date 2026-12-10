@@ -30,7 +30,7 @@ public interface IIngestClient
     Task<HeartbeatSendResult> SendHeartbeatAsync(HeartbeatRequest request, CancellationToken ct);
 }
 
-public sealed class HttpIngestClient(HttpClient http) : IIngestClient
+public sealed class HttpIngestClient(HttpClient http) : IIngestClient, IHostSnapshotClient
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -76,6 +76,25 @@ public sealed class HttpIngestClient(HttpClient http) : IIngestClient
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or JsonException or NotSupportedException && !ct.IsCancellationRequested)
         {
             return new HeartbeatSendResult(false, null, ex.GetBaseException().Message);
+        }
+    }
+
+    public async Task<HostSnapshotSendResult> SendHostSnapshotAsync(string terminalId, HostSnapshotDto snapshot, CancellationToken ct)
+    {
+        try
+        {
+            using var res = await http.PostAsJsonAsync("api/v1/ingest/host", new HostSnapshotRequest { TerminalId = terminalId, Snapshot = snapshot }, Json, ct);
+            if (res.IsSuccessStatusCode)
+            {
+                return new HostSnapshotSendResult(true);
+            }
+
+            var message = $"{(int)res.StatusCode} {res.ReasonPhrase}";
+            return new HostSnapshotSendResult(false, Permanent: res.StatusCode == HttpStatusCode.BadRequest, Message: message);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or NotSupportedException && !ct.IsCancellationRequested)
+        {
+            return new HostSnapshotSendResult(false, Message: ex.GetBaseException().Message);
         }
     }
 
