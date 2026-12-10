@@ -1,0 +1,67 @@
+using System.IO;
+using System.Windows;
+using Atm360.XfsExplorer.Core;
+using Atm360.XfsExplorer.Diagnostics;
+using Atm360.XfsExplorer.Storage;
+using Atm360.XfsExplorer.UI.ViewModels;
+using Atm360.XfsExplorer.XFS;
+using Serilog;
+
+namespace Atm360.XfsExplorer.UI;
+
+public partial class App : Application
+{
+    private ExplorerSession? _session;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ATM360", "XfsExplorer");
+        var paths = new ExplorerPaths(root, Path.Combine(root, "explorer.db"), Path.Combine(root, "logs"));
+        _ = Directory.CreateDirectory(paths.Logs);
+
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .WriteTo.File(Path.Combine(paths.Logs, "xfsexplorer-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 14)
+            .CreateLogger();
+        Log.Information("ATM360 XFS Explorer {Version} starting (read-only), {Bitness}-bit process", ExplorerSession.ToolVersion, Environment.Is64BitProcess ? 64 : 32);
+
+        DispatcherUnhandledException += (_, args) =>
+        {
+            Log.Error(args.Exception, "Unhandled UI exception");
+            _ = MessageBox.Show(args.Exception.Message, "ATM360 XFS Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
+            args.Handled = true;
+        };
+
+        try
+        {
+            var loggers = new Serilog.Extensions.Logging.SerilogLoggerFactory(Log.Logger);
+            var host = ExplorerXfsHost.CreateForWindows(null, new SafetyAuditLog(), loggers);
+            var store = new ExplorerStore(paths.Database);
+            _ = store.ApplyRetention(RetentionPolicy.Default, DateTimeOffset.UtcNow);
+            _session = new ExplorerSession(host, new WindowsRegistryReader(), new PhysicalFileProbe(), new ProcessModuleLister(), store);
+            var window = new MainWindow { DataContext = new MainViewModel(_session, paths) };
+            window.Show();
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, "Startup failed");
+            _ = MessageBox.Show($"The Explorer could not start: {ex.Message}", "ATM360 XFS Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try
+        {
+            _session?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(15));
+        }
+        finally
+        {
+            Log.CloseAndFlush();
+        }
+
+        base.OnExit(e);
+    }
+}

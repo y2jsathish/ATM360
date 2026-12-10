@@ -1,0 +1,268 @@
+using System.Text;
+using Atm360.Xfs;
+using Atm360.XfsExplorer.Core;
+using Atm360.XfsExplorer.Diagnostics.Certification;
+using Atm360.XfsExplorer.Reporting;
+using Atm360.XfsExplorer.Storage;
+using Atm360.XfsExplorer.XFS;
+
+namespace Atm360.XfsExplorer.Diagnostics;
+
+public sealed record ExportedFile(string Path, string Kind);
+
+/// <summary>
+/// The application service behind every tab. Owns the XFS host, connectivity, event monitor, trace and storage for one visit to an ATM,
+/// so the WPF layer is only bindings and the whole workflow can be tested without a UI.
+/// </summary>
+public sealed class ExplorerSession : IAsyncDisposable
+{
+    public const string ToolVersion = "1.0.0";
+
+    private readonly IRegistryReader _registry;
+    private readonly IFileProbe _files;
+    private readonly IModuleLister _modules;
+    private readonly MachineFacts _machine;
+    private readonly TimeProvider _time;
+    private readonly Lock _gate = new();
+    private readonly List<StatusCapture> _statuses = [];
+    private readonly List<LogicalServiceInfo> _services = [];
+
+    public ExplorerSession(ExplorerXfsHost host, IRegistryReader registry, IFileProbe files, IModuleLister modules, ExplorerStore store,
+        MachineFacts? machine = null, TimeProvider? time = null, IMemoryProbe? probe = null)
+    {
+        Host = host;
+        _registry = registry;
+        _files = files;
+        _modules = modules;
+        Store = store;
+        _machine = machine ?? MachineFacts.Current();
+        _time = time ?? TimeProvider.System;
+        Connectivity = new ConnectivityService(host, _time);
+        Trace = new TraceRecorder(_time);
+        Reader = new StatusReader(probe, null, _time);
+        Events = new EventMonitor(host.Dispatcher, ResolveHandle, _time);
+        SessionId = store.StartSession(_machine.MachineName, ToolVersion, _time.GetUtcNow());
+        Trace.Attach(Connectivity);
+        Trace.Attach(Events);
+        Connectivity.StateChanged += (_, c) =>
+        {
+            if (c.State != ConnectionState.Busy)
+            {
+                Store.SaveConnection(SessionId, c);
+            }
+        };
+        Trace.EntryRecorded += t => Store.SaveTrace(SessionId, t);
+        Events.EventReceived += e => Store.SaveEvent(SessionId, e);
+        Events.Start();
+    }
+
+    public ExplorerXfsHost Host { get; }
+
+    public ExplorerStore Store { get; }
+
+    public ConnectivityService Connectivity { get; }
+
+    public TraceRecorder Trace { get; }
+
+    public StatusReader Reader { get; }
+
+    public EventMonitor Events { get; }
+
+    public long SessionId { get; }
+
+    public EnvironmentSnapshot? Environment { get; private set; }
+
+    public LabEnvironmentInput Lab { get; set; } = new(null, null, null, null);
+
+    public string Tester { get; set; } = System.Environment.UserName;
+
+    public EnvironmentDiscoveryOptions DiscoveryOptions { get; } = new();
+
+    public CertificationRun? LastCertification { get; private set; }
+
+    public IReadOnlyList<LogicalServiceInfo> Services
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _services];
+            }
+        }
+    }
+
+    public IReadOnlyList<StatusCapture> Statuses
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _statuses];
+            }
+        }
+    }
+
+    public EnvironmentSnapshot CaptureEnvironment()
+    {
+        var snap = new EnvironmentDiscovery(_registry, _files, _modules, _machine, _time, () => Host is not null && XfsLoadable()).Capture(DiscoveryOptions, Host.Manager.ManagerVersion?.Version.ToString());
+        Environment = snap;
+        lock (_gate)
+        {
+            _services.Clear();
+            _services.AddRange(EnvironmentDiscovery.LogicalServices(snap));
+        }
+
+        Store.SaveSnapshot(SessionId, snap);
+        Trace.Record(TraceKind.Note, null, $"Environment captured: {snap.Warnings.Count} warning(s), {Services.Count} logical service(s).");
+        return snap;
+    }
+
+    private static bool XfsLoadable() => OperatingSystem.IsWindows() && Atm360.Xfs.Native.XfsLibraryResolver.IsAvailable();
+
+    public Task<ConnectionInfo> ConnectAsync(string logicalName, TimeSpan? timeout = null, CancellationToken ct = default) =>
+        Connectivity.ConnectAsync(Find(logicalName), timeout, ct);
+
+    public async Task ConnectAllAsync(TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        foreach (var s in Services.Where(s => s.DeviceClass != DeviceClassId.Unknown))
+        {
+            _ = await Connectivity.ConnectAsync(s, timeout, ct).ConfigureAwait(false);
+        }
+    }
+
+    public Task<ConnectionInfo> ReconnectAsync(string logicalName, TimeSpan? timeout = null, CancellationToken ct = default) =>
+        Connectivity.ReconnectAsync(Find(logicalName), timeout, ct);
+
+    public Task<ConnectionInfo?> DisconnectAsync(string logicalName, CancellationToken ct = default) => Connectivity.DisconnectAsync(logicalName, ct);
+
+    /// <summary>WFSGetInfo status of one connected service (and the cash unit list for a CDM). Stored and traced.</summary>
+    public async Task<IReadOnlyList<StatusCapture>> ReadStatusAsync(string logicalName, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        var session = Connectivity.GetSession(logicalName) ?? throw new InvalidOperationException($"{logicalName} is not connected.");
+        var cls = Find(logicalName).DeviceClass;
+        var captures = new List<StatusCapture> { await Reader.ReadStatusAsync(session, cls, timeout, ct).ConfigureAwait(false) };
+        if (cls == DeviceClassId.Cdm)
+        {
+            captures.Add(await Reader.ReadCashUnitsAsync(session, timeout, ct).ConfigureAwait(false));
+        }
+
+        foreach (var c in captures)
+        {
+            lock (_gate)
+            {
+                _statuses.Add(c);
+            }
+
+            Trace.RecordStatus(c);
+            _ = Store.SaveStatus(SessionId, c);
+        }
+
+        return captures;
+    }
+
+    public async Task ReadAllStatusAsync(TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        foreach (var c in Connectivity.Connections.Where(c => c.State == ConnectionState.Connected))
+        {
+            _ = await ReadStatusAsync(c.LogicalName, timeout, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>WFSRegister for all event classes on a connected service (read-only).</summary>
+    public async Task StartEventsAsync(string logicalName, CancellationToken ct = default)
+    {
+        var session = Connectivity.GetSession(logicalName) ?? throw new InvalidOperationException($"{logicalName} is not connected.");
+        await EventMonitor.RegisterAsync(session, Atm360.Xfs.XfsEventClass.All, ct).ConfigureAwait(false);
+        Trace.Record(TraceKind.Note, logicalName, "Registered for events (system, service, execute, user).");
+    }
+
+    public CertificationInput BuildCertificationInput() => new(
+        Environment ?? CaptureEnvironment(), Connectivity.Connections, Statuses, Lab, Tester);
+
+    public CertificationRun RunCertification()
+    {
+        var run = new CertificationEngine(_time).Run(BuildCertificationInput());
+        LastCertification = run;
+        foreach (var r in run.Results)
+        {
+            Store.SaveCertResult(SessionId, run.At, r.CaseId, null, r.Outcome.ToString(), r.Detail);
+        }
+
+        Trace.Record(TraceKind.Note, null, $"Certification checks: {run.Passed} pass, {run.Failed} fail, {run.Manual} manual.");
+        return run;
+    }
+
+    public ReportInput BuildReportInput() => new(Environment ?? CaptureEnvironment(), Connectivity.Connections, Statuses, Events.Snapshot(), Host.Audit.Snapshot(), ToolVersion);
+
+    public IReadOnlyList<ChecklistItem> RunDnChecklist() => new DnProBaseValidator(_registry).Validate(Environment ?? CaptureEnvironment(), Connectivity.Connections, Statuses);
+
+    public CompatibilityReport CheckCompatibility() => CompatibilityChecker.Check(Statuses, Events.Snapshot());
+
+    /// <summary>Writes the full evidence set into <paramref name="folder"/> and returns what was written.</summary>
+    public IReadOnlyList<ExportedFile> Export(string folder, string vendorFolder = "DN")
+    {
+        _ = Directory.CreateDirectory(folder);
+        var written = new List<ExportedFile>();
+        var input = BuildReportInput();
+
+        void Put(string name, string kind, string text)
+        {
+            var path = Path.Combine(folder, name);
+            File.WriteAllText(path, text, new UTF8Encoding(false));
+            written.Add(new ExportedFile(path, kind));
+        }
+
+        var trace = Trace.Snapshot();
+        var package = ReportBuilder.Package(input, trace);
+        var pkgPath = Path.Combine(folder, "XfsExplorerPackage.zip");
+        File.WriteAllBytes(pkgPath, package);
+        written.Add(new ExportedFile(pkgPath, "package"));
+        var tracePath = Path.Combine(folder, "XfsTrace.zip");
+        File.WriteAllBytes(tracePath, TraceExporter.TraceZip(trace, input.Events, input.SafetyAudit));
+        written.Add(new ExportedFile(tracePath, "XfsTrace"));
+
+        var run = LastCertification ?? RunCertification();
+        var cin = BuildCertificationInput();
+        Put("CertificationReport.md", "report", CertificationEngine.ReportMarkdown(run, cin));
+        Put("CertificationReport.json", "report", CertificationEngine.ReportJson(run, cin));
+        Put("CertificationReport.csv", "report", CertificationEngine.ReportCsv(run));
+        Put("ResultsMatrix.csv", "report", CertificationEngine.ResultsMatrixCsv(run));
+        Put("DnProBaseChecklist.md", "report", DnProBaseValidator.Markdown(RunDnChecklist()));
+        Put("CompatibilityReport.md", "report", CompatibilityChecker.Markdown(CheckCompatibility()));
+        Put("CapabilityMatrix.csv", "report", ReportBuilder.CapabilityCsv(input));
+
+        var evidence = new List<EvidenceFile>
+        {
+            CertificationEngine.Hash("XfsTrace.zip", "XfsTrace", File.ReadAllBytes(tracePath)),
+            CertificationEngine.Hash("XfsExplorerPackage.zip", "DeviceSnapshot", package),
+        };
+        Put("LabFragment.json", "lab", CertificationEngine.LabFragmentJson(run, vendorFolder, evidence));
+        Trace.Record(TraceKind.Note, null, $"Exported {written.Count} file(s) to {folder}.");
+        return written;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Events.Dispose();
+        await Connectivity.DisposeAsync().ConfigureAwait(false);
+        Store.EndSession(SessionId, _time.GetUtcNow());
+        await Host.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private LogicalServiceInfo Find(string name) =>
+        Services.FirstOrDefault(s => string.Equals(s.LogicalName, name, StringComparison.OrdinalIgnoreCase))
+        ?? throw new InvalidOperationException($"Unknown logical service '{name}'. Capture the environment first.");
+
+    private (string Name, DeviceClassId Class) ResolveHandle(ushort handle)
+    {
+        foreach (var c in Connectivity.Connections)
+        {
+            if (c.ServiceHandle == handle)
+            {
+                return (c.LogicalName, c.DeviceClass);
+            }
+        }
+
+        return ($"h{handle}", DeviceClassId.Unknown);
+    }
+}

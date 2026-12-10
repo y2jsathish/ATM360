@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Lets the Linux SDK compile this project for Windows. Running it needs Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- The XFS manager (msxfs.dll) and the vendor service providers on a DN ProBase ATM are 32-bit; a 64-bit process cannot load them. -->
+    <PlatformTarget>x86</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <AssemblyName>ATM360.XfsExplorer</AssemblyName>
+    <RootNamespace>Atm360.XfsExplorer.UI</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Description>ATM360 XFS Explorer: read-only CEN/XFS diagnostic and certification tool.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="Serilog.Extensions.Logging" />
+    <ProjectReference Include="..\Core\ATM360.XfsExplorer.Core.csproj" />
+    <ProjectReference Include="..\XFS\ATM360.XfsExplorer.XFS.csproj" />
+    <ProjectReference Include="..\Diagnostics\ATM360.XfsExplorer.Diagnostics.csproj" />
+    <ProjectReference Include="..\Reporting\ATM360.XfsExplorer.Reporting.csproj" />
+    <ProjectReference Include="..\Storage\ATM360.XfsExplorer.Storage.csproj" />
+  </ItemGroup>
+</Project>

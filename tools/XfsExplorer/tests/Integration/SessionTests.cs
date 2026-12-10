@@ -1,0 +1,86 @@
+using System.IO.Compression;
+using Atm360.Xfs;
+using Atm360.XfsExplorer.Core;
+using Atm360.XfsExplorer.Diagnostics;
+using Atm360.XfsExplorer.Diagnostics.Certification;
+using Atm360.XfsExplorer.Storage;
+using Atm360.XfsExplorer.TestSupport;
+using Atm360.XfsExplorer.XFS;
+
+namespace Atm360.XfsExplorer.IntegrationTests;
+
+public class SessionTests
+{
+    private static (ExplorerSession Session, FakeXfsNative Fake) Make()
+    {
+        var registry = new InMemoryRegistry();
+        registry.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\LOGICAL_SERVICES\CDM30", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "DN_CDM" });
+        registry.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\LOGICAL_SERVICES\IDC30", new Dictionary<string, string> { ["class"] = "IDC", ["provider"] = "DN_IDC" });
+        registry.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\SERVICE_PROVIDERS\DN_CDM", new Dictionary<string, string> { ["dllname"] = "dn_cdm.dll", ["vendor_name"] = "Diebold Nixdorf", ["version"] = "3.30" });
+        var fake = new FakeXfsNative();
+        fake.Payloads[201] = Payloads.Words(0, 1, 0, 0, 0);
+        fake.Payloads[301] = Payloads.Words(0, 0, 0, 0, 0, 0, 0, 0);
+        var host = new ExplorerXfsHost(fake, new FakePump());
+        var session = new ExplorerSession(host, registry, new PhysicalFileProbe(), new ProcessModuleLister(), ExplorerStore.InMemory(),
+            new MachineFacts("ATM-9", "Windows", "10", true, false, "/sys", null), null, new AllReadableProbe());
+        return (session, fake);
+    }
+
+    [Fact]
+    public async Task WholeVisit_Capture_Connect_Read_Certify_Export()
+    {
+        var (session, fake) = Make();
+        await using var disposer = session;
+        session.Lab = new LabEnvironmentInput("DN 200", "1.0", "1.0.0", "DN");
+
+        var env = session.CaptureEnvironment();
+        Assert.Equal("Diebold Nixdorf (ProBase)", env.DetectedVendor);
+        await session.ConnectAllAsync();
+        await session.ReadAllStatusAsync();
+        await session.StartEventsAsync("CDM30");
+        var run = session.RunCertification();
+
+        Assert.Equal(2, session.Connectivity.Connections.Count(c => c.State == ConnectionState.Connected));
+        Assert.Equal(1, fake.Count("Register"));
+        Assert.True(session.Statuses.Count >= 2);
+        Assert.Equal(CheckOutcome.Pass, run.Results.Single(r => r.CaseId == "GEN-002").Outcome);
+        Assert.Equal(CheckOutcome.Pass, run.Results.Single(r => r.CaseId == "CR-001").Outcome);
+        Assert.True(session.Store.Count("status_captures", session.SessionId) >= 2);
+        Assert.True(session.Trace.Count > 5);
+        Assert.Equal(session.Trace.Count, session.Store.Count("trace_entries", session.SessionId));
+        Assert.Equal(run.Results.Count, session.Store.Count("cert_results", session.SessionId));
+
+        var folder = Path.Combine(Path.GetTempPath(), "xfsexp-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var files = session.Export(folder);
+            var names = files.Select(f => Path.GetFileName(f.Path)).ToHashSet();
+            foreach (var required in new[] { "XfsExplorerPackage.zip", "XfsTrace.zip", "CertificationReport.md", "CertificationReport.json", "CertificationReport.csv", "DnProBaseChecklist.md", "CompatibilityReport.md", "LabFragment.json", "CapabilityMatrix.csv" })
+            {
+                Assert.Contains(required, names);
+            }
+
+            using var zip = ZipFile.OpenRead(Path.Combine(folder, "XfsExplorerPackage.zip"));
+            Assert.Contains(zip.Entries, e => e.FullName == "device-status.json");
+            Assert.Contains("DN-CR-001", File.ReadAllText(Path.Combine(folder, "LabFragment.json")), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+
+        Assert.Equal(0, fake.ExecuteCalls);
+        Assert.Equal(0, session.Host.Audit.DeniedCount);
+    }
+
+    [Fact]
+    public async Task ReadingAnUnconnectedService_IsRefused()
+    {
+        var (session, _unused) = Make();
+        await using var disposer = session;
+        _ = session.CaptureEnvironment();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.ReadStatusAsync("CDM30"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.ConnectAsync("NOPE"));
+    }
+}
