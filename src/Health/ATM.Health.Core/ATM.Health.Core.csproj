@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM.Health.Core</AssemblyName>
+    <RootNamespace>Atm360.Health</RootNamespace>
+    <Description>ATM-level health scoring with no I/O: six capability-aware categories, weighted combination, ceilings, bands with hysteresis and reasons.</Description>
+  </PropertyGroup>
+</Project>
