@@ -26,6 +26,8 @@ public sealed class Atm360DbContext(DbContextOptions<Atm360DbContext> options) :
 
     public DbSet<AtmStatusHistory> StatusHistory => Set<AtmStatusHistory>();
 
+    public DbSet<DashboardSession> DashboardSessions => Set<DashboardSession>();
+
     public DbSet<Heartbeat> Heartbeats => Set<Heartbeat>();
 
     public DbSet<HostTelemetry> HostTelemetries => Set<HostTelemetry>();
@@ -105,6 +107,12 @@ public sealed class Atm360DbContext(DbContextOptions<Atm360DbContext> options) :
         {
             e.ToTable("ATMHealthHistory", "core");
             e.HasKey(x => new { x.CalculatedUtc, x.AtmId });
+        });
+
+        b.Entity<DashboardSession>(e =>
+        {
+            e.ToTable("DashboardSession", "core");
+            e.HasKey(x => new { x.NodeName, x.ConnectionId });
         });
 
         b.Entity<AtmStatusHistory>(e =>

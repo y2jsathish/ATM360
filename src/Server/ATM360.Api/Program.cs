@@ -7,6 +7,7 @@ using System.Threading.RateLimiting;
 using Atm360.Api;
 using Atm360.Api.Endpoints;
 using Atm360.Api.Hubs;
+using Atm360.Api.Live;
 using Atm360.Api.Security;
 using Atm360.Api.Services;
 using Atm360.Server.Data;
@@ -48,14 +49,55 @@ services.AddScoped<StatusProjector>();
 services.AddScoped<EventIngestService>();
 services.AddSingleton<EventValidator>();
 services.AddProblemDetails();
-services.AddSignalR();
-if (apiOptions.Features.DashboardHub)
+// Phase 15A: live delivery. With no backplane (the default) a process delivers to its own clients only. Redis and Azure SignalR make every node's
+// clients reachable from every node, including from the agent site, which holds no hub of its own. The RabbitMQ relay does the same with ATM360's own envelope.
+var live = builder.Configuration.GetSection(LiveOptions.SectionName).Get<LiveOptions>() ?? new LiveOptions();
+var liveErrors = live.Validate();
+if (liveErrors.Count > 0)
+{
+    throw new InvalidOperationException("Live configuration is invalid: " + string.Join(" ", liveErrors));
+}
+
+services.AddSingleton(Microsoft.Extensions.Options.Options.Create(live));
+services.AddSingleton<ConnectionRegistry>();
+var signalr = services.AddSignalR();
+switch (live.Backplane)
+{
+    case Backplane.Redis:
+        signalr.AddStackExchangeRedis(live.Redis.ConnectionString, o => o.Configuration.ChannelPrefix = StackExchange.Redis.RedisChannel.Literal(live.Redis.ChannelPrefix));
+        break;
+    case Backplane.AzureSignalR:
+        signalr.AddAzureSignalR(o => o.ConnectionString = live.Azure.ConnectionString);
+        break;
+}
+
+services.AddSingleton<HubDelivery>();
+if (live.Backplane == Backplane.RabbitMq)
+{
+    services.AddSingleton(sp => new RabbitMqRelay(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<LiveOptions>>(), sp.GetRequiredService<HubDelivery>(), apiOptions.Features.DashboardHub,
+        sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<RabbitMqRelay>>()));
+    services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<RabbitMqRelay>());
+    services.AddSingleton<IHubDelivery>(sp => new RelayingDelivery(sp.GetRequiredService<HubDelivery>(), sp.GetRequiredService<RabbitMqRelay>()));
+}
+else
+{
+    services.AddSingleton<IHubDelivery>(sp => sp.GetRequiredService<HubDelivery>());
+}
+
+if (apiOptions.Features.DashboardHub || live.Backplane != Backplane.None)
 {
     services.AddSingleton<IDashboardNotifier, HubDashboardNotifier>();
 }
 else
 {
     services.AddSingleton<IDashboardNotifier, NullDashboardNotifier>();
+}
+
+if (apiOptions.Features.DashboardHub)
+{
+    var presenceConnection = builder.Configuration.GetConnectionString("Atm360") ?? throw new InvalidOperationException("ConnectionStrings:Atm360 is not configured.");
+    services.AddSingleton<IHostedService>(sp => new PresenceReporter(presenceConnection, sp.GetRequiredService<ConnectionRegistry>(), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<LiveOptions>>(),
+        sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<PresenceReporter>>()));
 }
 
 services.AddSingleton<IAuthorizationHandler, MinimumRoleHandler>();

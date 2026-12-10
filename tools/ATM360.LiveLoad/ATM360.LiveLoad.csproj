@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ATM360.LiveLoad</AssemblyName>
+    <RootNamespace>Atm360.LiveLoad</RootNamespace>
+    <Description>Operator-connection load generator for the SignalR dashboard hub: connection ramp, join latency, steady-state delivery latency, reconnect storms.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM.Api.Tests" />
+  </ItemGroup>
+</Project>
