@@ -549,6 +549,45 @@
         }
       }
     },
+    "/api/v1/atms/{terminalId}/status-history": {
+      "get": {
+        "tags": [
+          "ATMs"
+        ],
+        "operationId": "GetAtmStatusHistory",
+        "parameters": [
+          {
+            "name": "terminalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/atms/{terminalId}/cash-history": {
       "get": {
         "tags": [

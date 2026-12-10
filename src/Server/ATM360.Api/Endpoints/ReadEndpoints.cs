@@ -23,6 +23,7 @@ public static class ReadEndpoints
         atms.MapGet("/{terminalId}", GetAtm).WithName("GetAtm");
         atms.MapGet("/{terminalId}/events", GetEvents).WithName("GetAtmEvents");
         atms.MapGet("/{terminalId}/health-history", GetHealthHistory).WithName("GetAtmHealthHistory");
+        atms.MapGet("/{terminalId}/status-history", GetStatusHistory).WithName("GetAtmStatusHistory");
         atms.MapGet("/{terminalId}/cash-history", GetCashHistory).WithName("GetAtmCashHistory");
     }
 
@@ -251,6 +252,27 @@ public static class ReadEndpoints
         var rows = await db.HealthHistory.AsNoTracking().Where(h => h.AtmId == atm.AtmId && h.CalculatedUtc >= start && h.CalculatedUtc < end)
             .OrderBy(h => h.CalculatedUtc).Take(5000).ToListAsync(ct);
         return TypedResults.Ok(rows.Select(h => new HealthPointDto(Mapping.Utc(h.CalculatedUtc), h.OverallScore, RefNames.HealthState.Name(h.HealthState))).ToList());
+    }
+
+    private static async Task<IResult> GetStatusHistory(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, TimeProvider time, CancellationToken ct,
+        DateTimeOffset? from = null, DateTimeOffset? to = null)
+    {
+        var atm = await db.Atms.AsNoTracking().Include(a => a.Vendor).FirstOrDefaultAsync(a => a.TerminalId == terminalId && a.IsActive, ct);
+        if (atm is null || !Scope(http, o).Allows(atm.Region, atm.Vendor.VendorType))
+        {
+            return NotFound();
+        }
+
+        var (start, end, error) = Window(from, to, time, o.Value.Paging, TimeSpan.FromDays(7));
+        if (error is not null)
+        {
+            return Problem(400, error);
+        }
+
+        var rows = await db.StatusHistory.AsNoTracking().Where(h => h.AtmId == atm.AtmId && h.ChangedUtc >= start && h.ChangedUtc < end)
+            .OrderByDescending(h => h.ChangedUtc).ThenByDescending(h => h.HistoryId).Take(1000).ToListAsync(ct);
+        return TypedResults.Ok(rows.Select(h => new StatusChangeDto(Mapping.Utc(h.ChangedUtc), RefNames.ConnectivityState.Name(h.PreviousConnectivity), RefNames.ConnectivityState.Name(h.Connectivity),
+            RefNames.OperationalState.Name(h.PreviousOperational), RefNames.OperationalState.Name(h.Operational), h.Reason)).ToList());
     }
 
     private static async Task<IResult> GetCashHistory(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, TimeProvider time, CancellationToken ct,

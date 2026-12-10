@@ -82,6 +82,10 @@ INSERT @r VALUES ('Fleet', N'Health scores calculated in the last 5 minutes', II
 SELECT @n = COUNT(*) FROM core.ATM a JOIN core.Heartbeat h ON h.AtmId = a.AtmId
 WHERE a.IsActive = 1 AND h.LastSeenUtc >= DATEADD(MINUTE, -2, SYSUTCDATETIME()) AND a.Connectivity = 0;
 INSERT @r VALUES ('Fleet', N'ATMs with a fresh heartbeat but Connectivity still Unknown', IIF(@n = 0, 'PASS', 'WARN'), IIF(@n = 0, N'none', CONCAT(@n, N' ATMs. The status derivation sweep is not running: enable StatusDerivation on the user site (it needs ConnectionStrings:Worker).')));
+SELECT @n = COUNT(*) FROM sys.objects WHERE name IN (N'usp_ApplyAtmStatusBatch', N'usp_PurgeAtmStatusHistory') AND type = 'P';
+INSERT @r VALUES ('Database', N'Status projection procedures exist (db/16)', IIF(@n = 2, 'PASS', 'WARN'), CONCAT(@n, N' of 2. Needed only when the status projection engine is used instead of the Phase 16 sweep.'));
+SELECT @n = COALESCE(TRY_CONVERT(INT, ConfigValue), 0) FROM cfg.Configuration WHERE Scope = 'Global' AND ConfigKey = 'Status.ProjectionEngine';
+INSERT @r VALUES ('Fleet', N'Status writer setting (cfg Status.ProjectionEngine)', 'PASS', IIF(@n = 1, N'1: the status projection engine owns status. StatusDerivation must be off.', N'0: the Phase 16 sweep owns status. StatusProjection must be off.'));
 SELECT @n = COUNT(*) FROM core.ATM WHERE IsActive = 1 AND ReportedOperational IS NULL AND Connectivity = 1;
 INSERT @r VALUES ('Fleet', N'Connected ATMs that have not yet reported an operational state', IIF(@n = 0, 'PASS', 'WARN'), IIF(@n = 0, N'none', CONCAT(@n, N' ATMs. Normal right after an agent installs, until it sends its first AtmStateChanged. If it persists, check that the agent has monitored devices configured and that their device names match core.ATMDevice.')));
 

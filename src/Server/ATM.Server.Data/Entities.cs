@@ -211,6 +211,25 @@ public sealed class AtmHealthHistory
     public byte HealthState { get; set; }
 }
 
+public sealed class AtmStatusHistory
+{
+    public long HistoryId { get; set; }
+
+    public int AtmId { get; set; }
+
+    public DateTime ChangedUtc { get; set; }
+
+    public byte PreviousConnectivity { get; set; }
+
+    public byte Connectivity { get; set; }
+
+    public byte PreviousOperational { get; set; }
+
+    public byte Operational { get; set; }
+
+    public string? Reason { get; set; }
+}
+
 public sealed class CashLevelHistory
 {
     public DateTime ObservedUtc { get; set; }

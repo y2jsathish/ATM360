@@ -26,6 +26,9 @@ public interface IDashboardLive : IAsyncDisposable
 
     event Action<IReadOnlyList<EventDto>>? EventsAccepted;
 
+    /// <summary>An ATM's connectivity or operational state changed.</summary>
+    event Action<AtmStatusChangedDto>? AtmStatusChanged;
+
     /// <summary>Raised after a reconnect. Deltas sent while the connection was down are lost, so views should reload.</summary>
     event Action? Resynchronise;
 
@@ -47,6 +50,7 @@ public sealed class DashboardLiveClient : IDashboardLive
         _hub = hub;
         _hub.On<AlertDto>("AlertChanged", a => AlertChanged?.Invoke(a));
         _hub.On<List<EventDto>>("EventsAccepted", e => EventsAccepted?.Invoke(e));
+        _hub.On<AtmStatusChangedDto>("AtmStatusChanged", c => AtmStatusChanged?.Invoke(c));
         _hub.Reconnecting += _ => { Set(LiveState.Reconnecting); return Task.CompletedTask; };
         _hub.Reconnected += async _ =>
         {
@@ -66,6 +70,8 @@ public sealed class DashboardLiveClient : IDashboardLive
     public event Action<AlertDto>? AlertChanged;
 
     public event Action<IReadOnlyList<EventDto>>? EventsAccepted;
+
+    public event Action<AtmStatusChangedDto>? AtmStatusChanged;
 
     public event Action? Resynchronise;
 
