@@ -88,6 +88,10 @@ SELECT @n = COALESCE(TRY_CONVERT(INT, ConfigValue), 0) FROM cfg.Configuration WH
 INSERT @r VALUES ('Fleet', N'Status writer setting (cfg Status.ProjectionEngine)', 'PASS', IIF(@n = 1, N'1: the status projection engine owns status. StatusDerivation must be off.', N'0: the Phase 16 sweep owns status. StatusProjection must be off.'));
 SELECT @n = COUNT(*) FROM core.ATM WHERE IsActive = 1 AND ReportedOperational IS NULL AND Connectivity = 1;
 INSERT @r VALUES ('Fleet', N'Connected ATMs that have not yet reported an operational state', IIF(@n = 0, 'PASS', 'WARN'), IIF(@n = 0, N'none', CONCAT(@n, N' ATMs. Normal right after an agent installs, until it sends its first AtmStateChanged. If it persists, check that the agent has monitored devices configured and that their device names match core.ATMDevice.')));
+SELECT @n = COUNT(*) FROM sys.objects WHERE name IN (N'DashboardSession', N'usp_ReportLiveSessions');
+INSERT @r VALUES ('Database', N'Live presence objects exist (db/17)', IIF(@n = 2, 'PASS', 'WARN'), CONCAT(@n, N' of 2. Needed by the dashboard hub presence reporter.'));
+SELECT @n = COUNT(*) FROM core.DashboardSession WHERE LastSeenUtc >= DATEADD(MINUTE, -2, SYSUTCDATETIME());
+INSERT @r VALUES ('Fleet', N'Dashboard sessions reported in the last 2 minutes', 'PASS', CONCAT(@n, N' connections. 0 is normal when no operator is signed in.'));
 
 SELECT Area, Check_ AS [Check], Status, Detail FROM @r ORDER BY Ord;
 IF EXISTS (SELECT 1 FROM @r WHERE Status = 'FAIL') RAISERROR('At least one check FAILED.', 11, 1);

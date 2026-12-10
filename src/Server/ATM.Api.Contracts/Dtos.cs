@@ -176,3 +176,8 @@ public sealed class HeartbeatRequest
 
     public int? ClockOffsetMs { get; set; }
 }
+
+/// <summary>Dashboard connections per node, as last reported by each node.</summary>
+public sealed record NodePresenceDto(string Node, int Connections, int Users, DateTimeOffset OldestConnectionUtc, DateTimeOffset LastReportUtc);
+
+public sealed record PresenceDto(int TotalConnections, int TotalUsers, IReadOnlyList<NodePresenceDto> Nodes, IReadOnlyList<string> Users);

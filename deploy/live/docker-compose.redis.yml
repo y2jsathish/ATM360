@@ -1,0 +1,7 @@
+# Lab / pilot Redis for the SignalR backplane. Not a production HA design.
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    ports: ["6379:6379"]
+    restart: unless-stopped

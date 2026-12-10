@@ -18,6 +18,8 @@ public static class ReadEndpoints
         api.MapGet("/fleet/summary", FleetSummary).WithName("GetFleetSummary").WithTags("Fleet");
         api.MapGet("/fleet/cash-attention", CashAttention).WithName("GetCashAttention").WithTags("Fleet");
 
+        api.MapGet("/live/presence", GetPresence).WithName("GetLivePresence").WithTags("Live").RequireAuthorization(Policies.Supervisor);
+
         var atms = api.MapGroup("/atms").WithTags("ATMs");
         atms.MapGet("/", ListAtms).WithName("ListAtms");
         atms.MapGet("/{terminalId}", GetAtm).WithName("GetAtm");
@@ -252,6 +254,17 @@ public static class ReadEndpoints
         var rows = await db.HealthHistory.AsNoTracking().Where(h => h.AtmId == atm.AtmId && h.CalculatedUtc >= start && h.CalculatedUtc < end)
             .OrderBy(h => h.CalculatedUtc).Take(5000).ToListAsync(ct);
         return TypedResults.Ok(rows.Select(h => new HealthPointDto(Mapping.Utc(h.CalculatedUtc), h.OverallScore, RefNames.HealthState.Name(h.HealthState))).ToList());
+    }
+
+    /// <summary>Who is connected to the live feed, per node. Rows older than two minutes are ignored, so a crashed node disappears by itself.</summary>
+    private static async Task<IResult> GetPresence(Atm360DbContext db, IOptions<Atm360.Api.Live.LiveOptions> live, TimeProvider time, CancellationToken ct)
+    {
+        var cutoff = time.GetUtcNow().UtcDateTime - live.Value.Presence.StaleAfter;
+        var rows = await db.DashboardSessions.AsNoTracking().Where(s => s.LastSeenUtc >= cutoff).ToListAsync(ct);
+        var nodes = rows.GroupBy(r => r.NodeName).OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => new NodePresenceDto(g.Key, g.Count(), g.Select(x => x.UserName).Distinct(StringComparer.OrdinalIgnoreCase).Count(), Mapping.Utc(g.Min(x => x.ConnectedUtc)), Mapping.Utc(g.Max(x => x.LastSeenUtc)))).ToList();
+        var users = rows.Select(r => r.UserName).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        return TypedResults.Ok(new PresenceDto(rows.Count, users.Count, nodes, users));
     }
 
     private static async Task<IResult> GetStatusHistory(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, TimeProvider time, CancellationToken ct,

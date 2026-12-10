@@ -1,5 +1,6 @@
 using Atm360.Api.Contracts;
 using Atm360.Api.Hubs;
+using Atm360.Api.Live;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Atm360.Api.Services;
@@ -23,18 +24,37 @@ public sealed class NullDashboardNotifier : IDashboardNotifier
     public Task AtmStatusChangedAsync(string terminalId, string region, byte vendorType, AtmStatusChangedDto change, CancellationToken ct) => Task.CompletedTask;
 }
 
-public sealed class HubDashboardNotifier(IHubContext<DashboardHub> hub) : IDashboardNotifier
+/// <summary>Sends to the clients this process (or, with a Redis or Azure backplane, the whole cluster) holds. The groups are decided in <see cref="LiveGroups"/>.</summary>
+public interface IHubDelivery
+{
+    Task SendAsync(IReadOnlyList<string> groups, string method, object payload, CancellationToken ct);
+}
+
+public sealed class HubDelivery(IHubContext<DashboardHub> hub) : IHubDelivery
+{
+    public Task SendAsync(IReadOnlyList<string> groups, string method, object payload, CancellationToken ct) =>
+        groups.Count == 0 ? Task.CompletedTask : hub.Clients.Groups(groups).SendAsync(method, payload, ct);
+}
+
+/// <summary>
+/// The default notifier: deliver through the hub. With no backplane that reaches this process's clients only; with Redis or Azure SignalR it reaches every
+/// node's clients, including from the agent site, which holds no hub of its own.
+/// </summary>
+public sealed class HubDashboardNotifier(IHubDelivery delivery) : IDashboardNotifier
 {
     public Task AlertChangedAsync(string terminalId, string region, byte vendorType, AlertDto alert, CancellationToken ct) =>
-        Task.WhenAll(Targets(terminalId, region).Select(g => hub.Clients.Group(g).SendAsync("AlertChanged", alert, ct)));
+        delivery.SendAsync(LiveGroups.ForAlert(terminalId, region, vendorType, string.Equals(alert.Severity, "Critical", StringComparison.Ordinal)), LiveMethods.AlertChanged, alert, ct);
 
     public Task EventsAcceptedAsync(string terminalId, string region, byte vendorType, IReadOnlyList<EventDto> events, CancellationToken ct) =>
-        events.Count == 0 ? Task.CompletedTask : Task.WhenAll(Targets(terminalId, region).Select(g => hub.Clients.Group(g).SendAsync("EventsAccepted", events, ct)));
+        events.Count == 0 ? Task.CompletedTask : delivery.SendAsync(LiveGroups.ForEvent(terminalId, region, vendorType), LiveMethods.EventsAccepted, events, ct);
 
     public Task AtmStatusChangedAsync(string terminalId, string region, byte vendorType, AtmStatusChangedDto change, CancellationToken ct) =>
-        Task.WhenAll(Targets(terminalId, region).Select(g => hub.Clients.Group(g).SendAsync("AtmStatusChanged", change, ct)));
+        delivery.SendAsync(LiveGroups.ForEvent(terminalId, region, vendorType), LiveMethods.AtmStatusChanged, change, ct);
+}
 
-    // Region groups carry no vendor filter, so only users without a vendor restriction may join them (see DashboardHub). Vendor-restricted users join per ATM.
-    private static IEnumerable<string> Targets(string terminalId, string region) =>
-        [DashboardHub.AtmGroup(terminalId), DashboardHub.RegionGroup(region), DashboardHub.FleetGroup];
+public static class LiveMethods
+{
+    public const string AlertChanged = "AlertChanged";
+    public const string EventsAccepted = "EventsAccepted";
+    public const string AtmStatusChanged = "AtmStatusChanged";
 }

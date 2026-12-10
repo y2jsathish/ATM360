@@ -73,6 +73,19 @@
         }
       }
     },
+    "/api/v1/live/presence": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "operationId": "GetLivePresence",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/atms/{terminalId}/host": {
       "get": {
         "tags": [
@@ -2016,6 +2029,9 @@
     },
     {
       "name": "Fleet"
+    },
+    {
+      "name": "Live"
     },
     {
       "name": "ATMs"

@@ -1,0 +1,9 @@
+# Lab / pilot RabbitMQ for the live relay. Set RABBITMQ_PASS in the environment; there is no default.
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: atm360
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?set RABBITMQ_PASS}
+    ports: ["5672:5672", "15672:15672"]
+    restart: unless-stopped

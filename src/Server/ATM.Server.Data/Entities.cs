@@ -230,6 +230,21 @@ public sealed class AtmStatusHistory
     public string? Reason { get; set; }
 }
 
+public sealed class DashboardSession
+{
+    public string NodeName { get; set; } = string.Empty;
+
+    public string ConnectionId { get; set; } = string.Empty;
+
+    public string UserName { get; set; } = string.Empty;
+
+    public DateTime ConnectedUtc { get; set; }
+
+    public DateTime LastSeenUtc { get; set; }
+
+    public int GroupCount { get; set; }
+}
+
 public sealed class CashLevelHistory
 {
     public DateTime ObservedUtc { get; set; }
