@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.XfsExplorer.Reporting</RootNamespace>
+    <AssemblyName>ATM360.XfsExplorer.Reporting</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\ATM360.XfsExplorer.Core.csproj" />
+  </ItemGroup>
+</Project>

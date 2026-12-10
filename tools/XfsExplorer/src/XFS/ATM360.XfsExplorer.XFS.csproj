@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.XfsExplorer.XFS</RootNamespace>
+    <AssemblyName>ATM360.XfsExplorer.XFS</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\ATM360.XfsExplorer.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Xfs\XFS.Core\XFS.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Xfs\XFS.Native\XFS.Native.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Devices\ATM.Devices.Xfs\ATM.Devices.Xfs.csproj" />
+  </ItemGroup>
+</Project>

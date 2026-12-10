@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.XfsExplorer.Diagnostics</RootNamespace>
+    <AssemblyName>ATM360.XfsExplorer.Diagnostics</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\ATM360.XfsExplorer.Core.csproj" />
+    <ProjectReference Include="..\XFS\ATM360.XfsExplorer.XFS.csproj" />
+  </ItemGroup>
+</Project>
