@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\Alerting\ATM.Alerting.Engine\ATM.Alerting.Engine.csproj" />
     <ProjectReference Include="..\..\Health\ATM.Health.Engine\ATM.Health.Engine.csproj" />
     <ProjectReference Include="..\ATM.Api.Contracts\ATM.Api.Contracts.csproj" />
+    <ProjectReference Include="..\..\Analytics\ATM.Analytics.Core\ATM.Analytics.Core.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Certificate" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

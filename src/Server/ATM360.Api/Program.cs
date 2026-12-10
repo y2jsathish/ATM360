@@ -62,6 +62,10 @@ services.AddSingleton<IAuthorizationHandler, MinimumRoleHandler>();
 services.AddAtm360Alerting<HubAlertSink>(builder.Configuration);
 // The ATM health scoring service runs the same way when HealthScoring:Enabled.
 services.AddAtm360HealthScoring(builder.Configuration);
+
+// Phase 14 analytics settings (thresholds for forecasts, failures and capacity); invalid values stop the API at startup.
+services.AddOptions<Atm360.Analytics.AnalyticsOptions>().Bind(builder.Configuration.GetSection(Atm360.Analytics.AnalyticsOptions.SectionName))
+    .Validate(o => o.Validate().Count == 0, "Analytics configuration is invalid.").ValidateOnStart();
 services.AddAuthentication(Policies.UserScheme)
     .AddJwtBearer(Policies.UserScheme, o =>
     {
@@ -176,6 +180,7 @@ if (apiOptions.Features.Api)
     read.MapReadEndpoints();
     read.MapAlertEndpoints();
     read.MapHostReadEndpoints();
+    read.MapAnalyticsReadEndpoints();
 }
 
 if (apiOptions.Features.Ingest)

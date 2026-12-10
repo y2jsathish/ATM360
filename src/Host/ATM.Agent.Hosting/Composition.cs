@@ -125,6 +125,9 @@ public static class AgentComposition
         // 3c. the computer inside the ATM (off unless HostMonitor:Enabled): conditions go into the event journal, snapshots go to the transport.
         services.AddAtm360HostMonitor(configuration, agent.EffectiveAgentId);
 
+        // 3d. cash levels for the forecasts (Phase 14): offered to the transport, which sends them only when it is enabled.
+        services.AddSingleton<Atm360.Agent.Transport.ICashLevelSource, CashLevelSource>();
+
         // 4. health and heartbeat
         services.AddSingleton<IAgentStatusProvider, AgentStatusProvider>();
         services.AddSingleton<AgentHealthMonitor>();
