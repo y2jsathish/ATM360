@@ -44,6 +44,7 @@ services.AddMemoryCache();
 services.AddDbContext<Atm360DbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Atm360") ?? throw new InvalidOperationException("ConnectionStrings:Atm360 is not configured.")));
 services.AddScoped<AlertService>();
+services.AddScoped<StatusProjector>();
 services.AddScoped<EventIngestService>();
 services.AddSingleton<EventValidator>();
 services.AddProblemDetails();
@@ -62,6 +63,7 @@ services.AddSingleton<IAuthorizationHandler, MinimumRoleHandler>();
 services.AddAtm360Alerting<HubAlertSink>(builder.Configuration);
 // The ATM health scoring service runs the same way when HealthScoring:Enabled.
 services.AddAtm360HealthScoring(builder.Configuration);
+services.AddAtm360StatusDerivation(builder.Configuration);
 
 // Phase 14 analytics settings (thresholds for forecasts, failures and capacity); invalid values stop the API at startup.
 services.AddOptions<Atm360.Analytics.AnalyticsOptions>().Bind(builder.Configuration.GetSection(Atm360.Analytics.AnalyticsOptions.SectionName))

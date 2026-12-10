@@ -61,6 +61,7 @@ public sealed class DeploymentConfigTests
         Assert.False(o.Features.Ingest);
         Assert.True(o.Features.DashboardHub);
         Assert.Equal("true", c["Alerting:Enabled"], ignoreCase: true);
+        Assert.Equal("true", c["StatusDerivation:Enabled"], ignoreCase: true);
         Assert.False(string.IsNullOrWhiteSpace(o.Auth.Authority));
     }
 
@@ -73,6 +74,7 @@ public sealed class DeploymentConfigTests
         Assert.False(o.Features.DashboardHub);
         Assert.Equal("false", c["Alerting:Enabled"], ignoreCase: true);
         Assert.Equal("false", c["HealthScoring:Enabled"], ignoreCase: true);
+        Assert.Equal("false", c["StatusDerivation:Enabled"], ignoreCase: true);
         Assert.True(AuthOptions.TryParseRevocationMode(o.Auth.AgentRevocationMode, out _));
     }
 

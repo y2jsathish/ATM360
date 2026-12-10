@@ -21,6 +21,7 @@ sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 11_Alerting.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 12_HealthScoring.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 13_HostOperations.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 14_Analytics.sql
+sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 15_StatusDerivation.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 99_Validate.sql
 ```
 
@@ -31,7 +32,7 @@ sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 10_Sample_Data_DEV_ONLY.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i tests/Smoke_Tests.sql
 ```
 
-Scripts 00 to 09 are first-install only (they create objects). Scripts 11 to 14 and 99 are safe to re-run, so an upgrade is "re-run 11 to 14, then 99".
+Scripts 00 to 09 are first-install only (they create objects). Scripts 11 to 15 and 99 are safe to re-run, so an upgrade is "re-run 11 to 15, then 99".
 
 `00_Create_Database.sql` pre-allocates about 46 GB of data files and a 4 GB log, and the file names are fixed, so a second ATM360 database on the same server needs the names edited. Edit sizes and paths before running it.
 
