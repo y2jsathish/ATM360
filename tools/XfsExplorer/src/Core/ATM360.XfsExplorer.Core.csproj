@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.XfsExplorer.Core</RootNamespace>
+    <AssemblyName>ATM360.XfsExplorer.Core</AssemblyName>
+  </PropertyGroup>
+</Project>

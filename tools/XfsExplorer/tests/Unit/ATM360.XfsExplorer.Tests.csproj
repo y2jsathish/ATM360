@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RootNamespace>Atm360.XfsExplorer.Unit</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <ProjectReference Include="..\..\src\Core\ATM360.XfsExplorer.Core.csproj" />
+    <ProjectReference Include="..\..\src\XFS\ATM360.XfsExplorer.XFS.csproj" />
+    <ProjectReference Include="..\..\src\Diagnostics\ATM360.XfsExplorer.Diagnostics.csproj" />
+    <ProjectReference Include="..\..\src\Storage\ATM360.XfsExplorer.Storage.csproj" />
+    <ProjectReference Include="..\..\src\Reporting\ATM360.XfsExplorer.Reporting.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

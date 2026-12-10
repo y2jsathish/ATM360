@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.XfsExplorer.Storage</RootNamespace>
+    <AssemblyName>ATM360.XfsExplorer.Storage</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <ProjectReference Include="..\Core\ATM360.XfsExplorer.Core.csproj" />
+  </ItemGroup>
+</Project>
