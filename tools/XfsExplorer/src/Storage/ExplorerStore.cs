@@ -105,6 +105,19 @@ public sealed class ExplorerStore : IDisposable
             ("$rc", c.ResultCode), ("$ms", c.ElapsedMs), ("$h", c.Health.ToString()), ("$hd", header), ("$gz", gz), ("$pj", c.ParsedJson), ("$e", c.ErrorText));
     }
 
+    public void SaveEvent(long sessionId, ExplorerEvent e) =>
+        Insert("INSERT INTO events(session_id,ts_utc,service,event_class,event_id,severity,summary,data_hex_gz) VALUES($s,$t,$sv,$c,$id,$sev,$sum,$d)",
+            ("$s", sessionId), ("$t", Iso(e.Timestamp)), ("$sv", e.Service), ("$c", e.EventClass.ToString()), ("$id", (long)e.EventCode), ("$sev", e.Severity.ToString()),
+            ("$sum", e.EventName), ("$d", e.Data.Length == 0 ? null : Compress(e.Data)));
+
+    public void SaveTrace(long sessionId, TraceEntry t) =>
+        Insert("INSERT INTO trace_entries(session_id,ts_utc,kind,service,summary,detail_gz) VALUES($s,$t,$k,$sv,$sum,$d)",
+            ("$s", sessionId), ("$t", Iso(t.Timestamp)), ("$k", t.Kind.ToString()), ("$sv", t.Service), ("$sum", t.Summary), ("$d", t.Detail is null ? null : Compress(t.Detail)));
+
+    public void SaveCertResult(long sessionId, DateTimeOffset at, string caseId, string? deviceClass, string outcome, string? detail) =>
+        Insert("INSERT INTO cert_results(session_id,ts_utc,case_id,device_class,outcome,detail) VALUES($s,$t,$c,$d,$o,$det)",
+            ("$s", sessionId), ("$t", Iso(at)), ("$c", caseId), ("$d", deviceClass), ("$o", outcome), ("$det", detail));
+
     public IReadOnlyList<StoredStatus> Statuses(long sessionId, string? logicalName = null)
     {
         lock (_gate)

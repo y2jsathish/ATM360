@@ -1,0 +1,18 @@
+<Application x:Class="Atm360.XfsExplorer.UI.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:Atm360.XfsExplorer.UI.Converters"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <conv:HealthBrushConverter x:Key="HealthBrush"/>
+        <conv:LocalTimeConverter x:Key="LocalTime"/>
+        <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+        <Style TargetType="Button"><Setter Property="Margin" Value="0,0,8,0"/><Setter Property="Padding" Value="12,4"/></Style>
+        <Style x:Key="Mono" TargetType="TextBox">
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+        </Style>
+    </Application.Resources>
+</Application>

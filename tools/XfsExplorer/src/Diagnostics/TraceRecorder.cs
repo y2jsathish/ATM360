@@ -17,6 +17,8 @@ public sealed class TraceRecorder(TimeProvider? time = null, int capacity = Trac
     private long _sequence;
     private long _discarded;
 
+    public event Action<TraceEntry>? EntryRecorded;
+
     public long Discarded => Interlocked.Read(ref _discarded);
 
     public int Count
@@ -42,6 +44,7 @@ public sealed class TraceRecorder(TimeProvider? time = null, int capacity = Trac
                 _discarded++;
             }
 
+            EntryRecorded?.Invoke(entry);
             return entry;
         }
     }

@@ -7,5 +7,6 @@
     <ProjectReference Include="..\Core\ATM360.XfsExplorer.Core.csproj" />
     <ProjectReference Include="..\XFS\ATM360.XfsExplorer.XFS.csproj" />
     <ProjectReference Include="..\Reporting\ATM360.XfsExplorer.Reporting.csproj" />
+    <ProjectReference Include="..\Storage\ATM360.XfsExplorer.Storage.csproj" />
   </ItemGroup>
 </Project>
