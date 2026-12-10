@@ -73,6 +73,59 @@
         }
       }
     },
+    "/api/v1/atms/{terminalId}/host": {
+      "get": {
+        "tags": [
+          "ATMs"
+        ],
+        "operationId": "GetAtmHost",
+        "parameters": [
+          {
+            "name": "terminalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/versions": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "operationId": "GetVersionInventory",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/atms": {
       "get": {
         "tags": [
@@ -635,6 +688,29 @@
           }
         }
       }
+    },
+    "/api/v1/ingest/host": {
+      "post": {
+        "tags": [
+          "Agent ingest"
+        ],
+        "operationId": "IngestHostSnapshot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostSnapshotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -646,6 +722,109 @@
         "type": "object",
         "properties": {
           "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AmtDto": {
+        "required": [
+          "present",
+          "firmwareVersion",
+          "provisioning",
+          "managementServiceRunning"
+        ],
+        "type": "object",
+        "properties": {
+          "present": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "firmwareVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provisioning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "managementServiceRunning": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "Intel Active Management Technology, read-only. Provisioning is \u0022Provisioned\u0022, \u0022NotProvisioned\u0022 or \u0022Unknown\u0022."
+      },
+      "ApplicationStateDto": {
+        "required": [
+          "name",
+          "running",
+          "processCount"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "processCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "BiosDto": {
+        "required": [
+          "vendor",
+          "version",
+          "releaseDate",
+          "systemManufacturer",
+          "systemProduct"
+        ],
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "releaseDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "systemManufacturer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "systemProduct": {
             "type": [
               "null",
               "string"
@@ -740,6 +919,79 @@
           "observedUtc": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CpuDto": {
+        "required": [
+          "percent",
+          "logicalCores"
+        ],
+        "type": "object",
+        "properties": {
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "logicalCores": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DiskDto": {
+        "required": [
+          "name",
+          "kind",
+          "totalMb",
+          "freeMb"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "totalMb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "freeMb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "FirmwareDto": {
+        "required": [
+          "component",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "component": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
           }
         }
       },
@@ -896,6 +1148,147 @@
           }
         }
       },
+      "HostSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "capturedUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cpu": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CpuDto"
+              }
+            ]
+          },
+          "memory": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemoryDto"
+              }
+            ]
+          },
+          "disks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DiskDto"
+            }
+          },
+          "network": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NetworkDto"
+              }
+            ]
+          },
+          "services": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ServiceStateDto"
+            }
+          },
+          "applications": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ApplicationStateDto"
+            }
+          },
+          "xfsManager": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/XfsManagerDto"
+              }
+            ]
+          },
+          "bios": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BiosDto"
+              }
+            ]
+          },
+          "amt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AmtDto"
+              }
+            ]
+          },
+          "os": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OsDto"
+              }
+            ]
+          },
+          "firmware": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FirmwareDto"
+            },
+            "description": "Component firmware and driver versions the agent knows: ME firmware, device firmware from the XFS inventory and so on."
+          },
+          "activeConditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Conditions the agent currently holds raised (names as in the alert rules), so a person can see why without reading events."
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnavailableDto"
+            }
+          }
+        },
+        "description": "What the agent reports about the computer it runs on (Phase 13). A section that is null could not be read on that machine; the reason is in\nList\u0026lt;UnavailableDto\u0026gt; HostSnapshotDto.Unavailable. Null is never \u0022fine\u0022: nothing reads a missing section as healthy."
+      },
+      "HostSnapshotRequest": {
+        "type": "object",
+        "properties": {
+          "terminalId": {
+            "type": "string"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/HostSnapshotDto"
+          }
+        }
+      },
       "IngestEventDto": {
         "type": "object",
         "properties": {
@@ -996,6 +1389,110 @@
           }
         }
       },
+      "MemoryDto": {
+        "required": [
+          "totalMb",
+          "availableMb"
+        ],
+        "type": "object",
+        "properties": {
+          "totalMb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "availableMb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "NetworkAdapterDto": {
+        "required": [
+          "name",
+          "up",
+          "speedMbps"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "up": {
+            "type": "boolean"
+          },
+          "speedMbps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "NetworkDto": {
+        "required": [
+          "adapters"
+        ],
+        "type": "object",
+        "properties": {
+          "adapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkAdapterDto"
+            }
+          }
+        }
+      },
+      "OsDto": {
+        "required": [
+          "name",
+          "version",
+          "build",
+          "lastBootUtc",
+          "pendingReboot"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "build": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastBootUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "pendingReboot": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "ReferenceDto": {
         "required": [
           "tables"
@@ -1038,6 +1535,28 @@
           }
         }
       },
+      "ServiceStateDto": {
+        "required": [
+          "name",
+          "state",
+          "startType"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "startType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SuppressRequest": {
         "required": [
           "until",
@@ -1051,6 +1570,46 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "UnavailableDto": {
+        "required": [
+          "section",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "XfsManagerDto": {
+        "required": [
+          "installed",
+          "version",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "installed": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       }

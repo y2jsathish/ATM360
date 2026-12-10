@@ -1,5 +1,6 @@
 using Atm360.Devices.Vendors;
 using Atm360.EventProcessing;
+using Atm360.Agent.HostMonitor;
 using Atm360.Agent.Transport;
 using Atm360.Monitoring;
 using Atm360.Xfs.Core;
@@ -120,6 +121,9 @@ public static class AgentComposition
 
         // 3b. transport to the server (off unless Transport:Enabled). Registered after the engine so it starts after it and stops before it.
         services.AddAtm360Transport(configuration, agent.EffectiveDataDirectory);
+
+        // 3c. the computer inside the ATM (off unless HostMonitor:Enabled): conditions go into the event journal, snapshots go to the transport.
+        services.AddAtm360HostMonitor(configuration, agent.EffectiveAgentId);
 
         // 4. health and heartbeat
         services.AddSingleton<IAgentStatusProvider, AgentStatusProvider>();

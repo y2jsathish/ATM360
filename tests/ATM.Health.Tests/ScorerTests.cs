@@ -265,7 +265,7 @@ public class ScorerTests
     public void Every_alert_type_Phase_11_seeds_has_a_category()
     {
         var map = new HealthOptions().CategoryByAlertType;
-        foreach (var t in new[] { "AtmOffline", "DeviceUnreachable", "CashEmpty", "CashLow", "PaperOut", "PaperLow", "HardwareError", "MechanicalError", "DeviceOutOfService", "Tamper", "SafeOpen", "DoorOpen", "FraudSuspected" })
+        foreach (var t in new[] { "AtmOffline", "DeviceUnreachable", "CashEmpty", "CashLow", "PaperOut", "PaperLow", "HardwareError", "MechanicalError", "DeviceOutOfService", "Tamper", "SafeOpen", "DoorOpen", "FraudSuspected", "CpuHigh", "MemoryLow", "DiskLow", "DiskCritical", "ServiceStopped", "ApplicationDown", "XfsManagerMissing", "NetworkDown", "PendingReboot", "FirmwareBelowBaseline", "RemoteManagementDown" })
         {
             Assert.True(map.ContainsKey(t), t);
         }

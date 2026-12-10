@@ -241,6 +241,39 @@ public sealed class Heartbeat
     public int? ClockOffsetMs { get; set; }
 }
 
+public sealed class HostTelemetry
+{
+    public int AtmId { get; set; }
+
+    public DateTime CapturedUtc { get; set; }
+
+    public DateTime ReceivedUtc { get; set; }
+
+    public byte? CpuPercent { get; set; }
+
+    public byte? MemoryAvailPercent { get; set; }
+
+    public byte? MinDiskFreePercent { get; set; }
+
+    public short? NetworkAdaptersUp { get; set; }
+
+    public bool? PendingReboot { get; set; }
+
+    public string? BiosVendor { get; set; }
+
+    public string? BiosVersion { get; set; }
+
+    public string? XfsManagerVersion { get; set; }
+
+    public string? AmtVersion { get; set; }
+
+    public string? AmtProvisioning { get; set; }
+
+    public string? OsName { get; set; }
+
+    public string SnapshotJson { get; set; } = "{}";
+}
+
 public sealed class HardwareEvent
 {
     public DateTime OccurredUtc { get; set; }

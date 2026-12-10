@@ -10,6 +10,7 @@
     <ProjectReference Include="..\..\Monitoring\ATM.Monitoring.Core\ATM.Monitoring.Core.csproj" />
     <ProjectReference Include="..\..\Events\ATM.EventProcessing.Core\ATM.EventProcessing.Core.csproj" />
     <ProjectReference Include="..\ATM.Agent.Transport\ATM.Agent.Transport.csproj" />
+    <ProjectReference Include="..\ATM.Agent.HostMonitor\ATM.Agent.HostMonitor.csproj" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />

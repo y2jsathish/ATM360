@@ -26,6 +26,8 @@ public sealed class Atm360DbContext(DbContextOptions<Atm360DbContext> options) :
 
     public DbSet<Heartbeat> Heartbeats => Set<Heartbeat>();
 
+    public DbSet<HostTelemetry> HostTelemetries => Set<HostTelemetry>();
+
     public DbSet<HardwareEvent> Events => Set<HardwareEvent>();
 
     public DbSet<Alert> Alerts => Set<Alert>();
@@ -113,6 +115,13 @@ public sealed class Atm360DbContext(DbContextOptions<Atm360DbContext> options) :
         {
             e.ToTable("Heartbeat", "core");
             e.HasKey(x => x.AtmId);
+        });
+
+        b.Entity<HostTelemetry>(e =>
+        {
+            e.ToTable("HostTelemetry", "core");
+            e.HasKey(x => x.AtmId);
+            e.Property(x => x.AmtProvisioning).HasColumnType("varchar(20)");
         });
 
         b.Entity<HardwareEvent>(e =>

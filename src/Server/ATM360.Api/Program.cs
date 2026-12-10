@@ -175,6 +175,7 @@ if (apiOptions.Features.Api)
     var read = v1.MapGroup(string.Empty).RequireAuthorization(Policies.Viewer);
     read.MapReadEndpoints();
     read.MapAlertEndpoints();
+    read.MapHostReadEndpoints();
 }
 
 if (apiOptions.Features.Ingest)

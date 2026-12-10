@@ -38,6 +38,19 @@ public sealed class HealthOptions
         ["SafeOpen"] = HealthCategory.Security,
         ["DoorOpen"] = HealthCategory.Security,
         ["FraudSuspected"] = HealthCategory.Security,
+
+        // Phase 13: conditions the agent raises about the computer itself.
+        ["CpuHigh"] = HealthCategory.Service,
+        ["MemoryLow"] = HealthCategory.Service,
+        ["DiskLow"] = HealthCategory.Service,
+        ["DiskCritical"] = HealthCategory.Service,
+        ["ServiceStopped"] = HealthCategory.Service,
+        ["ApplicationDown"] = HealthCategory.Service,
+        ["XfsManagerMissing"] = HealthCategory.Service,
+        ["RemoteManagementDown"] = HealthCategory.Service,
+        ["NetworkDown"] = HealthCategory.Network,
+        ["PendingReboot"] = HealthCategory.Os,
+        ["FirmwareBelowBaseline"] = HealthCategory.Os,
     };
 
     /// <summary>Lowest overall score of the Healthy band.</summary>
