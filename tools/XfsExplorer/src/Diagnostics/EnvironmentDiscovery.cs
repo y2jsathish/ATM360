@@ -48,7 +48,7 @@ public static class VendorDetector
 public sealed class EnvironmentDiscoveryOptions
 {
     /// <summary>Where the XFS manager DLL is looked for after the explicit override. Order matters. {SYS} and {WOW} expand to System32 and SysWOW64.</summary>
-    public List<string> XfsDllCandidates { get; } = ["{WOW}\\msxfs.dll", "{SYS}\\msxfs.dll"];
+    public List<string> XfsDllCandidates { get; } = ["{WOW}\\msxfs.dll", "{SYS}\\msxfs.dll", "C:\\ProBase\\bin\\msxfs.dll", "msxfs.dll"];
 
     public string? XfsDllOverride { get; set; }
 

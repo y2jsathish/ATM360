@@ -33,6 +33,22 @@ public class DiscoveryTests
     private static readonly MachineFacts Machine = new("ATM-0042", "Microsoft Windows 10 IoT", "10.0.19044", true, false, @"C:\Windows\System32", @"C:\Windows\SysWOW64");
 
     [Fact]
+    public void Locator_FindsMsxfsInProBaseBin_WhenNotInSystemFolders()
+    {
+        var found = XfsManagerLocator.Find(new Files(@"C:\ProBase\bin\msxfs.dll"), null, @"C:\Windows\System32", @"C:\Windows\SysWOW64");
+
+        Assert.Equal(@"C:\ProBase\bin\msxfs.dll", found);
+    }
+
+    [Fact]
+    public void Locator_PrefersExplicitPathOverOtherLocations()
+    {
+        var found = XfsManagerLocator.Find(new Files(@"D:\lab\msxfs.dll", @"C:\Windows\SysWOW64\msxfs.dll"), @"D:\lab\msxfs.dll", @"C:\Windows\System32", @"C:\Windows\SysWOW64");
+
+        Assert.Equal(@"D:\lab\msxfs.dll", found);
+    }
+
+    [Fact]
     public void Scanner_ReadsLogicalServicesAndProviders_PerRegistryView()
     {
         var views = new XfsRegistryScanner(Dn(), new Files("dn_cdm.dll")).Scan();

@@ -35,7 +35,20 @@ public partial class App : Application
         try
         {
             var loggers = new Serilog.Extensions.Logging.SerilogLoggerFactory(Log.Logger);
-            var host = ExplorerXfsHost.CreateForWindows(null, new SafetyAuditLog(), loggers);
+            var facts = MachineFacts.Current();
+            var xfsDll = XfsManagerLocator.Find(new PhysicalFileProbe(), null, facts.SystemDirectory, facts.SysWow64Directory);
+            if (xfsDll is not null && Path.IsPathRooted(xfsDll))
+            {
+                // vendor DLLs that sit beside msxfs.dll (for example C:\ProBase\bin) must be resolvable too
+                var dir = Path.GetDirectoryName(xfsDll);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Environment.SetEnvironmentVariable("PATH", dir + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"));
+                }
+            }
+
+            Log.Information("XFS manager DLL: {Dll}", xfsDll ?? "(not found, Windows search order will be used)");
+            var host = ExplorerXfsHost.CreateForWindows(xfsDll, new SafetyAuditLog(), loggers);
             var store = new ExplorerStore(paths.Database);
             _ = store.ApplyRetention(RetentionPolicy.Default, DateTimeOffset.UtcNow);
             _session = new ExplorerSession(host, new WindowsRegistryReader(), new PhysicalFileProbe(), new ProcessModuleLister(), store);
