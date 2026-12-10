@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>ATM360.XfsSimulator</AssemblyName>
+    <RootNamespace>Atm360.XfsSimulator</RootNamespace>
+    <Description>CEN/XFS ATM fleet simulator: device simulators, cash simulator, fault injection, scenario engine, synthetic fleet generator, ingest driver, REST control API and browser dashboard. Cross-platform; needs no ATM hardware.</Description>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Devices\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Monitoring\ATM.Monitoring.Core\ATM.Monitoring.Core.csproj" />
+    <ProjectReference Include="..\..\Events\ATM.EventProcessing.Core\ATM.EventProcessing.Core.csproj" />
+    <ProjectReference Include="..\..\Server\ATM.Api.Contracts\ATM.Api.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.XfsSimulator.Tests" />
+    <InternalsVisibleTo Include="ATM.Api.Tests" />
+  </ItemGroup>
+</Project>
