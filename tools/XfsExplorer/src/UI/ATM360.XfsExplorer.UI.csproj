@@ -11,6 +11,7 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <AssemblyName>ATM360.XfsExplorer</AssemblyName>
     <RootNamespace>Atm360.XfsExplorer.UI</RootNamespace>
+    <StartupObject>Atm360.XfsExplorer.UI.Program</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <Description>ATM360 XFS Explorer: read-only CEN/XFS diagnostic and certification tool.</Description>

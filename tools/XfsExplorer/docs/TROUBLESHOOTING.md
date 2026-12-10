@@ -2,6 +2,7 @@
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
+| Nothing happens when the exe is started (no window, no dialog, no log folder) | Died before startup finished: missing files next to the exe, blocked by application control or antivirus, or a runtime failure | Read `%TEMP%\ATM360-XfsExplorer-startup.log`; then Event Viewer > Windows Logs > Application; confirm the whole published folder (about 300 files) was copied, not just the exe |
 | The app does not start; message about a bad image or "BadImageFormat" | A 64-bit process tried to load a 32-bit `msxfs.dll` | Use the **x86** build (`-r win-x86`). The checklist item DN-V04 reports this |
 | "XFS manager DLL (msxfs.dll) was not found" | XFS manager not installed, or in a non-standard folder | Install the vendor XFS manager, or set the full path in Settings > XFS DLL override |
 | Every service is red with "WFSStartUp failed" | XFS manager present but not running or misconfigured | Check the vendor XFS service; read the code with the Tools tab error decoder |
@@ -17,7 +18,8 @@
 | "database is locked" | Two Explorer instances share the database | Close the other instance |
 
 ## Where to look
-- Logs: `C:\ProgramData\ATM360\XfsExplorer\logs\xfsexplorer-YYYYMMDD.log`
+- Early startup log (written before anything else): `%TEMP%\ATM360-XfsExplorer-startup.log`
+- Logs: `C:\ProgramData\ATM360\XfsExplorer\logs\xfsexplorer-YYYYMMDD.log` (falls back to `%LOCALAPPDATA%\ATM360\XfsExplorer` if ProgramData is not writable)
 - Database: `C:\ProgramData\ATM360\XfsExplorer\explorer.db` (see `SQLITE-SCHEMA.md`)
 - The Trace Viewer tab and the `XfsTrace.zip` export carry every call and result of the visit.
 

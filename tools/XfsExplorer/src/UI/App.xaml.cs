@@ -16,9 +16,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ATM360", "XfsExplorer");
-        var paths = new ExplorerPaths(root, Path.Combine(root, "explorer.db"), Path.Combine(root, "logs"));
-        _ = Directory.CreateDirectory(paths.Logs);
+        var paths = ResolvePaths();
+        Program.Write($"Data folder: {paths.Root}");
 
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Information()
@@ -49,6 +48,30 @@ public partial class App : Application
             _ = MessageBox.Show($"The Explorer could not start: {ex.Message}", "ATM360 XFS Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
+    }
+
+    /// <summary>ProgramData is the default; if it cannot be created or written (locked-down ATM), fall back to the user's profile.</summary>
+    private static ExplorerPaths ResolvePaths()
+    {
+        foreach (var baseFolder in new[] { Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData })
+        {
+            var root = Path.Combine(Environment.GetFolderPath(baseFolder), "ATM360", "XfsExplorer");
+            try
+            {
+                var logs = Path.Combine(root, "logs");
+                _ = Directory.CreateDirectory(logs);
+                var probe = Path.Combine(logs, ".write-test");
+                File.WriteAllText(probe, "x");
+                File.Delete(probe);
+                return new ExplorerPaths(root, Path.Combine(root, "explorer.db"), logs);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Program.Write($"Cannot use {root}: {ex.Message}");
+            }
+        }
+
+        throw new IOException("Neither ProgramData nor the user profile is writable.");
     }
 
     protected override void OnExit(ExitEventArgs e)
