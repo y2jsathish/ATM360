@@ -15,7 +15,7 @@ FROM sys.check_constraints WHERE is_not_trusted = 1 OR is_disabled = 1;
 
 SELECT 'FAIL: table without primary key' AS Check_, s.name + '.' + t.name AS TableName
 FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id
-WHERE s.name IN ('ref','core','evt','alr','cfg','aud') AND t.temporal_type <> 1
+WHERE s.name IN ('ref','core','evt','alr','cfg','aud','ops') AND t.temporal_type <> 1
   AND NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = t.object_id AND i.is_primary_key = 1)
   AND t.name <> 'HardwareEvents_Archive';
 
@@ -31,6 +31,14 @@ HAVING COUNT(*) < 3;
 DECLARE @bad TABLE (AuditId BIGINT, OccurredUtc DATETIME2(3), Problem VARCHAR(30));
 INSERT @bad EXEC aud.usp_VerifyAuditChain;
 SELECT 'FAIL: audit chain broken' AS Check_, * FROM @bad;
+
+/* Phase 17: the command audit chain must still link (the HMAC check is done by the application). Skipped when script 18 has not been run. */
+IF OBJECT_ID('ops.usp_VerifyCommandAuditLinks') IS NOT NULL
+BEGIN
+    DECLARE @opsBad TABLE (Seq BIGINT, Problem VARCHAR(30));
+    INSERT @opsBad EXEC ops.usp_VerifyCommandAuditLinks;
+    SELECT 'FAIL: remote operations audit chain broken' AS Check_, * FROM @opsBad;
+END;
 
 /* informational */
 SELECT 'INFO: row counts' AS Check_, 'core.ATM' AS TableName, COUNT(*) AS Rows_ FROM core.ATM

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.RemoteOperations</AssemblyName>
+    <RootNamespace>Atm360.RemoteOperations</RootNamespace>
+    <Description>Phase 17 remote operations control plane core: the command allow-list, the prohibited-capability guard, the command state machine, approvals, signed command envelopes, the dispatcher and the tamper-evident audit chain. No I/O.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.RemoteOperations.Tests" />
+  </ItemGroup>
+</Project>
