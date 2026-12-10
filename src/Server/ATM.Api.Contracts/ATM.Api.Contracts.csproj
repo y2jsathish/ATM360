@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Api.Contracts</RootNamespace>
+  </PropertyGroup>
+</Project>

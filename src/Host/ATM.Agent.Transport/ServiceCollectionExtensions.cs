@@ -1,0 +1,86 @@
+using Atm360.EventProcessing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Atm360.Agent.Transport;
+
+public static class TransportServiceCollectionExtensions
+{
+    /// <summary>Registers the sender and heartbeat when <c>Transport:Enabled</c> is true. Returns whether it did.</summary>
+    public static bool AddAtm360Transport(this IServiceCollection services, IConfiguration configuration, string dataDirectory)
+    {
+        var o = new TransportOptions();
+        configuration.GetSection(TransportOptions.SectionName).Bind(o);
+        if (!o.Enabled)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(o.CheckpointFile))
+        {
+            o.CheckpointFile = Path.Combine(dataDirectory, "transport.checkpoint");
+        }
+
+        services.AddSingleton(Options.Create(o));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<TransportStatus>();
+        services.AddSingleton<ITransportStatus>(sp => sp.GetRequiredService<TransportStatus>());
+        services.AddSingleton<ICheckpointStore>(sp => new FileCheckpointStore(o.CheckpointFile, sp.GetRequiredService<ILoggerFactory>().CreateLogger("Atm360.Agent.Transport.Checkpoint")));
+        services.AddSingleton<ClientHolder>();
+        services.AddSingleton<IHostedService>(sp => new OutboxService(
+            sp.GetRequiredService<IEventJournal>(), sp.GetRequiredService<ICheckpointStore>(), sp.GetRequiredService<ClientHolder>().Get,
+            sp.GetRequiredService<IOptions<TransportOptions>>(), sp.GetRequiredService<TransportStatus>(), sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<OutboxService>>()));
+        services.AddSingleton<IHostedService>(sp => new HeartbeatSender(
+            sp.GetRequiredService<ClientHolder>().Get, sp.GetRequiredService<IEventJournal>(), sp.GetRequiredService<IOptions<TransportOptions>>(),
+            sp.GetRequiredService<TransportStatus>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<HeartbeatSender>>()));
+        services.AddHealthChecks().AddCheck<TransportHealthCheck>("transport", tags: ["agent"]);
+        return true;
+    }
+
+    /// <summary>
+    /// Creates the HTTP client on first use and again after a failure, so an agent that starts before its certificate is installed (or whose
+    /// certificate is replaced) recovers without a restart, and a bad certificate never stops the rest of the agent from running.
+    /// </summary>
+    internal sealed class ClientHolder(IOptions<TransportOptions> options, TransportStatus status, TimeProvider time, ILogger<ClientHolder> log) : IDisposable
+    {
+        private IIngestClient? _client;
+        private HttpClient? _http;
+        private DateTimeOffset _retryAt = DateTimeOffset.MinValue;
+
+        public IIngestClient? Get()
+        {
+            if (_client is not null)
+            {
+                return _client;
+            }
+
+            if (time.GetUtcNow() < _retryAt)
+            {
+                return null;
+            }
+
+            try
+            {
+                var cert = ClientCertificate.Load(options.Value, time);
+                _http = ClientCertificate.CreateHttpClient(options.Value, cert);
+                _client = new HttpIngestClient(_http);
+                status.Update(s => s with { CertificateExpiresUtc = cert.NotAfter.ToUniversalTime(), LastError = null });
+                return _client;
+            }
+            catch (Exception ex) when (ex is CertificateProblem or System.Security.Cryptography.CryptographicException or ArgumentException)
+            {
+                log.LogError("The client certificate cannot be used: {Message}", ex.Message);
+                status.Update(s => s with { State = TransportState.CertificateProblem, LastError = ex.Message, ConsecutiveFailures = s.ConsecutiveFailures + 1 });
+                _retryAt = time.GetUtcNow().AddMinutes(1);
+                return null;
+            }
+        }
+
+        public void Dispose() => _http?.Dispose();
+    }
+}
