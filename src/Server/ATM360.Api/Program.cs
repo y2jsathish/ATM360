@@ -103,7 +103,8 @@ services.AddAuthentication(Policies.UserScheme)
     .AddCertificate(Policies.AgentScheme, o =>
     {
         o.AllowedCertificateTypes = CertificateTypes.Chained;
-        o.RevocationMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.Online;
+        AuthOptions.TryParseRevocationMode(apiOptions.Auth.AgentRevocationMode, out var revocation);   // validated at startup
+        o.RevocationMode = revocation;
         o.Events = new CertificateAuthenticationEvents
         {
             OnCertificateValidated = ctx =>
@@ -225,6 +226,11 @@ static void ValidateOptions(ApiOptions o, IHostEnvironment env)
         {
             errors.Add("Api:Auth:Audience is required.");
         }
+    }
+
+    if (!AuthOptions.TryParseRevocationMode(o.Auth.AgentRevocationMode, out _))
+    {
+        errors.Add("Api:Auth:AgentRevocationMode must be Online, Offline or NoCheck.");
     }
 
     if (o.Paging.MaxPageSize < 1 || o.Paging.DefaultPageSize < 1 || o.Paging.DefaultPageSize > o.Paging.MaxPageSize)

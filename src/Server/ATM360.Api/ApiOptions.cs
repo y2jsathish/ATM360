@@ -38,6 +38,31 @@ public sealed class AuthOptions
 
     /// <summary>Regular expression applied to the agent certificate subject; group 1 is the terminal id.</summary>
     public string AgentSubjectPattern { get; set; } = @"CN=([^,]+)";
+
+    /// <summary>
+    /// How the agent certificate's revocation is checked: <c>Online</c> (default: the server must reach the CRL or OCSP address in the certificate),
+    /// <c>Offline</c> (only a CRL already cached on the server) or <c>NoCheck</c>. A private CA whose certificates carry no revocation address, or a
+    /// server that cannot reach it, fails every agent under <c>Online</c>; choose the weaker mode only knowing what that gives up.
+    /// </summary>
+    public string AgentRevocationMode { get; set; } = "Online";
+
+    public static bool TryParseRevocationMode(string? value, out System.Security.Cryptography.X509Certificates.X509RevocationMode mode)
+    {
+        mode = System.Security.Cryptography.X509Certificates.X509RevocationMode.Online;
+        switch (value?.Trim().ToLowerInvariant())
+        {
+            case null or "" or "online":
+                return true;
+            case "offline":
+                mode = System.Security.Cryptography.X509Certificates.X509RevocationMode.Offline;
+                return true;
+            case "nocheck":
+                mode = System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck;
+                return true;
+            default:
+                return false;
+        }
+    }
 }
 
 public sealed class IngestOptions

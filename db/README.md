@@ -31,5 +31,9 @@ sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 10_Sample_Data_DEV_ONLY.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i tests/Smoke_Tests.sql
 ```
 
-Scripts are not re-runnable against an existing database (they create objects). Use a fresh database or drop and recreate in non-production.
+Scripts 00 to 09 are first-install only (they create objects). Scripts 11 to 14 and 99 are safe to re-run, so an upgrade is "re-run 11 to 14, then 99".
+
+`00_Create_Database.sql` pre-allocates about 46 GB of data files and a 4 GB log, and the file names are fixed, so a second ATM360 database on the same server needs the names edited. Edit sizes and paths before running it.
+
+After the scripts, use `deploy/sql` for logins and roles (`Create-DatabaseUsers.sql`), ATM registration (`Register-Atms.sql`) and checks (`Verify-Deployment.sql`). See `docs/architecture/PHASE-15-DEPLOYMENT-GUIDE.md`.
 Application connections must keep the default `QUOTED_IDENTIFIER ON` (all .NET drivers do).
