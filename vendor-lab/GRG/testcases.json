@@ -1,0 +1,1282 @@
+[
+  {
+    "id": "GRG-GEN-001",
+    "vendor": "GRG",
+    "category": "Mapping",
+    "title": "XFS constants match the vendor\u0027s SDK headers",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Open src/Devices/ATM.Devices.Xfs/XfsStatusCodes.cs.",
+      "For every constant, find the same value in the vendor\u0027s xfs*.h headers shipped with the SP.",
+      "Record each difference in the notes. Fix the constant, re-run the Phase 5 unit tests, rebuild the agent."
+    ],
+    "expected": "No difference remains between the constants and the vendor headers.",
+    "passCriteria": "Zero unresolved differences. If any were found and fixed, the commit hash is in the notes.",
+    "evidence": [
+      "DeviceSnapshot"
+    ]
+  },
+  {
+    "id": "GRG-GEN-002",
+    "vendor": "GRG",
+    "category": "Detection",
+    "title": "Vendor is recognised from the service provider description",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Start the agent with automatic vendor detection.",
+      "Read the detected vendor for each configured device from the API."
+    ],
+    "expected": "Each device carries the expected VendorType.",
+    "passCriteria": "Detected vendor equals the expected one for all devices; otherwise an explicit vendor override is configured and recorded.",
+    "evidence": [
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-GEN-003",
+    "vendor": "GRG",
+    "category": "Environment",
+    "title": "Software versions are recorded",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Record ATM model, firmware, XFS manager version, SP versions, Windows version and ATM360 build in results.json."
+    ],
+    "expected": "All six environment fields filled.",
+    "passCriteria": "No field blank.",
+    "evidence": [
+      "DeviceSnapshot"
+    ]
+  },
+  {
+    "id": "GRG-GEN-004",
+    "vendor": "GRG",
+    "category": "Resilience",
+    "title": "XFS manager stopped and restarted",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Stop the XFS manager service while the agent runs.",
+      "Wait three monitoring intervals.",
+      "Start the XFS manager again."
+    ],
+    "expected": "The agent reports the XFS manager as unavailable, does not crash or leak handles, and resumes normal monitoring on its own.",
+    "passCriteria": "Unavailable condition visible in ATM360 within three intervals. Normal status resumes within two minutes of restart without an agent restart.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-GEN-005",
+    "vendor": "GRG",
+    "category": "Resilience",
+    "title": "24-hour soak with the ATM application running",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Run the ATM application and monitoring together for 24 hours with normal test transactions."
+    ],
+    "expected": "No agent crash, no gaps in heartbeat longer than two intervals, memory growth under 10%.",
+    "passCriteria": "All three met, shown in the agent log and a process-memory capture.",
+    "evidence": [
+      "AgentLog",
+      "DeviceSnapshot"
+    ]
+  },
+  {
+    "id": "GRG-GEN-006",
+    "vendor": "GRG",
+    "category": "Interference",
+    "title": "Monitoring does not disturb transactions",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Run 200 transactions covering card, PIN, dispense and receipt with the agent monitoring at its normal interval."
+    ],
+    "expected": "No transaction failure or retry attributable to a monitoring session.",
+    "passCriteria": "Zero attributable failures, confirmed by the ATM application log.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog"
+    ]
+  },
+  {
+    "id": "GRG-GEN-007",
+    "vendor": "GRG",
+    "category": "Mapping",
+    "title": "Vendor extra status (lpszExtra) captured",
+    "mandatory": false,
+    "severity": "Minor",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Capture lpszExtra for each device in normal and one faulted state.",
+      "Add proposed ExtraSignalRules to the vendor profile."
+    ],
+    "expected": "Extra keys documented for the next release.",
+    "passCriteria": "Capture attached; rules proposed or \u0027none needed\u0027 stated.",
+    "evidence": [
+      "XfsTrace"
+    ]
+  },
+  {
+    "id": "GRG-CR-001",
+    "vendor": "GRG",
+    "device": "CardReader",
+    "category": "Status",
+    "title": "Healthy reader with no card",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Read the device status with no card inserted."
+    ],
+    "expected": "Online, media not present, retain bin OK. ATM360 (REST /api/v1/atms/{terminalId} and the dashboard) shows the same condition within two monitoring intervals, with no stale or contradictory value.",
+    "passCriteria": "State Online, no open alerts.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CR-002",
+    "vendor": "GRG",
+    "device": "CardReader",
+    "category": "Status",
+    "title": "Card inserted and held",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Insert a test card and leave it held."
+    ],
+    "expected": "Media reported present or entering, device not flagged as faulted.",
+    "passCriteria": "Media state matches the physical state; no false alert.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CR-003",
+    "vendor": "GRG",
+    "device": "CardReader",
+    "category": "Fault",
+    "title": "Card jam",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Create a card jam per the vendor\u0027s safe test procedure."
+    ],
+    "expected": "MediaJam signal raised; alert opened. ATM360 (REST /api/v1/atms/{terminalId} and the dashboard) shows the same condition within two monitoring intervals, with no stale or contradictory value.",
+    "passCriteria": "Alert opened within two intervals with the correct device and severity.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CR-004",
+    "vendor": "GRG",
+    "device": "CardReader",
+    "category": "Fault",
+    "title": "Retain bin high and full",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Fill the retain bin to the high threshold, then full (or use the vendor\u0027s simulation)."
+    ],
+    "expected": "RetainBinHigh then RetainBinFull signals. ATM360 (REST /api/v1/atms/{terminalId} and the dashboard) shows the same condition within two monitoring intervals, with no stale or contradictory value.",
+    "passCriteria": "Each level reported once, in order.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CR-005",
+    "vendor": "GRG",
+    "device": "CardReader",
+    "category": "Fault",
+    "title": "Reader disconnected or powered off",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Disconnect the reader (or power it off)."
+    ],
+    "expected": "Device state Offline, PoweredOff or NoDevice as the SP reports it; ATM becomes Degraded or OutOfService per the status policy.",
+    "passCriteria": "Condition visible; the exact SP code is recorded in the notes.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CR-006",
+    "vendor": "GRG",
+    "device": "CardReader",
+    "category": "Recovery",
+    "title": "Recovery after jam cleared",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Clear the jam and reconnect."
+    ],
+    "expected": "Device returns to Online and the alert resolves.",
+    "passCriteria": "Alert resolved within two intervals without a manual action in ATM360.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CR-007",
+    "vendor": "GRG",
+    "device": "CardReader",
+    "category": "Fault",
+    "title": "Anti-skimming or fraud status",
+    "mandatory": false,
+    "severity": "Minor",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Trigger the fraud or potential fraud state if the reader supports it."
+    ],
+    "expected": "FraudSuspected signal.",
+    "passCriteria": "Signal raised, or the vendor states the state is not supported.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CD-001",
+    "vendor": "GRG",
+    "device": "CashDispenser",
+    "category": "Status",
+    "title": "Baseline cassettes",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Load known note counts in each cassette."
+    ],
+    "expected": "Every cassette present, correct type, count equal to the physical count. ATM360 (REST /api/v1/atms/{terminalId} and the dashboard) shows the same condition within two monitoring intervals, with no stale or contradictory value.",
+    "passCriteria": "Counts exact, or the vendor\u0027s counting limitation is documented and accepted.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CD-002",
+    "vendor": "GRG",
+    "device": "CashDispenser",
+    "category": "Fault",
+    "title": "Cassette low",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Reduce a cassette to its low threshold."
+    ],
+    "expected": "CashLow signal; cassette state Low.",
+    "passCriteria": "Alert opened once at the configured threshold.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CD-003",
+    "vendor": "GRG",
+    "device": "CashDispenser",
+    "category": "Fault",
+    "title": "Cassette empty",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Empty a cassette."
+    ],
+    "expected": "CashEmpty signal; the dispenser is reported as having no usable cash for that denomination.",
+    "passCriteria": "Alert opened; ATM status reflects it per the policy.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CD-004",
+    "vendor": "GRG",
+    "device": "CashDispenser",
+    "category": "Fault",
+    "title": "Cassette removed",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Remove a cassette with the safe door open."
+    ],
+    "expected": "Cash unit state Missing.",
+    "passCriteria": "Missing reported for the right cassette.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CD-005",
+    "vendor": "GRG",
+    "device": "CashDispenser",
+    "category": "Fault",
+    "title": "Dispenser fault or stopped",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Induce a dispenser error (vendor safe procedure) or use the SP\u0027s test mode."
+    ],
+    "expected": "Module state Fault or Stopped; device state HardwareError.",
+    "passCriteria": "Condition visible and ATM status derived per policy.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CD-006",
+    "vendor": "GRG",
+    "device": "CashDispenser",
+    "category": "Fault",
+    "title": "Reject or retract bin high or full",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Fill the reject or retract bin to high, then full."
+    ],
+    "expected": "Bin states High then Full.",
+    "passCriteria": "Reported in order, no false Full.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CD-007",
+    "vendor": "GRG",
+    "device": "CashDispenser",
+    "category": "Recovery",
+    "title": "Counts after replenishment",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Replenish the cassettes and close the safe."
+    ],
+    "expected": "Counts update and low or empty alerts resolve.",
+    "passCriteria": "Counts equal the physical counts; alerts resolved within two intervals.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CD-008",
+    "vendor": "GRG",
+    "device": "CashDispenser",
+    "category": "Fault",
+    "title": "Safe door open",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Open the safe door."
+    ],
+    "expected": "SafeDoorOpen signal. ATM360 (REST /api/v1/atms/{terminalId} and the dashboard) shows the same condition within two monitoring intervals, with no stale or contradictory value.",
+    "passCriteria": "Raised on open, cleared on close.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-RC-001",
+    "vendor": "GRG",
+    "device": "Recycler",
+    "category": "Status",
+    "title": "Baseline recycling units",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Load known note counts in the recycling cassettes."
+    ],
+    "expected": "Units typed Recycle, counts equal the physical count.",
+    "passCriteria": "Types and counts correct.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-RC-002",
+    "vendor": "GRG",
+    "device": "Recycler",
+    "category": "Fault",
+    "title": "Acceptor stopped or needs attention",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Induce an acceptor fault or use the SP\u0027s test mode."
+    ],
+    "expected": "Acceptor module state Stopped or NeedsAttention.",
+    "passCriteria": "Visible and mapped; SP code recorded.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-RC-003",
+    "vendor": "GRG",
+    "device": "Recycler",
+    "category": "Fault",
+    "title": "Recycle unit full or high",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Deposit notes until the unit is high, then full."
+    ],
+    "expected": "Unit state High then Full.",
+    "passCriteria": "Reported in order.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-RC-004",
+    "vendor": "GRG",
+    "device": "Recycler",
+    "category": "Fault",
+    "title": "Recycle cassette missing",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Remove a recycling cassette."
+    ],
+    "expected": "Cash unit state Missing.",
+    "passCriteria": "Reported for the right unit.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-RC-005",
+    "vendor": "GRG",
+    "device": "Recycler",
+    "category": "Status",
+    "title": "Counts after deposit and dispense cycle",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Deposit 20 notes, dispense 10, compare counts."
+    ],
+    "expected": "Counts match the physical totals.",
+    "passCriteria": "Exact match.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-RC-006",
+    "vendor": "GRG",
+    "device": "Recycler",
+    "category": "Fault",
+    "title": "Acceptor door open",
+    "mandatory": false,
+    "severity": "Minor",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Open the acceptor door."
+    ],
+    "expected": "Door state Open.",
+    "passCriteria": "Reported open and closed.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-PR-001",
+    "vendor": "GRG",
+    "device": "Printer",
+    "category": "Status",
+    "title": "Baseline with paper",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Load a full roll."
+    ],
+    "expected": "Paper Ok, device Online.",
+    "passCriteria": "State matches.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-PR-002",
+    "vendor": "GRG",
+    "device": "Printer",
+    "category": "Fault",
+    "title": "Paper low",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Use a nearly empty roll or the SP\u0027s low-paper test."
+    ],
+    "expected": "PaperLow signal.",
+    "passCriteria": "Alert opened once.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-PR-003",
+    "vendor": "GRG",
+    "device": "Printer",
+    "category": "Fault",
+    "title": "Paper out",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Remove the roll."
+    ],
+    "expected": "PaperOut signal.",
+    "passCriteria": "Alert opened; receipt service impact reflected per policy.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-PR-004",
+    "vendor": "GRG",
+    "device": "Printer",
+    "category": "Fault",
+    "title": "Paper jam",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Create a paper jam per the vendor\u0027s safe procedure."
+    ],
+    "expected": "PaperJam or MediaJam signal.",
+    "passCriteria": "Alert opened.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-PR-005",
+    "vendor": "GRG",
+    "device": "Printer",
+    "category": "Fault",
+    "title": "Toner or ribbon low and out",
+    "mandatory": false,
+    "severity": "Minor",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Applicable only to printers with toner or ribbon; otherwise mark NotApplicable with the printer type in the notes."
+    ],
+    "expected": "TonerLow then TonerOut.",
+    "passCriteria": "Signals raised, or NotApplicable with a reason.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-PR-006",
+    "vendor": "GRG",
+    "device": "Printer",
+    "category": "Fault",
+    "title": "Printer disconnected",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Disconnect the printer."
+    ],
+    "expected": "Device state Offline, NoDevice or HardwareError.",
+    "passCriteria": "Visible, exact SP code recorded.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-PN-001",
+    "vendor": "GRG",
+    "device": "PinPad",
+    "category": "Status",
+    "title": "Encryptor ready",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Read status with keys loaded."
+    ],
+    "expected": "Encryptor Ready.",
+    "passCriteria": "State matches.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-PN-002",
+    "vendor": "GRG",
+    "device": "PinPad",
+    "category": "Fault",
+    "title": "Encryptor not initialised or not ready",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Use the test key-erase procedure on a lab unit only."
+    ],
+    "expected": "EncryptorNotReady signal.",
+    "passCriteria": "Alert opened.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-PN-003",
+    "vendor": "GRG",
+    "device": "PinPad",
+    "category": "Fault",
+    "title": "PIN pad disconnected",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Disconnect the PIN pad."
+    ],
+    "expected": "Device state Offline, NoDevice or HardwareError.",
+    "passCriteria": "Visible, SP code recorded.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-PN-004",
+    "vendor": "GRG",
+    "device": "PinPad",
+    "category": "Security",
+    "title": "No PIN or key material in logs or evidence",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Enter a test PIN and run a key exchange.",
+      "Search the XFS trace, agent log and API capture for the PIN, key blocks and track data."
+    ],
+    "expected": "None present in any artefact.",
+    "passCriteria": "Search finds nothing. Any hit is a Critical defect and the evidence must be destroyed.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog"
+    ]
+  },
+  {
+    "id": "GRG-SI-001",
+    "vendor": "GRG",
+    "device": "Siu",
+    "category": "Status",
+    "title": "Baseline sensors and doors",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Close all doors; clear all sensors."
+    ],
+    "expected": "Doors closed, sensors clear. Unfitted sensors reported NotAvailable, never Clear.",
+    "passCriteria": "States match, no Unknown for fitted items.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-SI-002",
+    "vendor": "GRG",
+    "device": "Siu",
+    "category": "Fault",
+    "title": "Cabinet door open",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Open the cabinet door."
+    ],
+    "expected": "CabinetDoorOpen signal.",
+    "passCriteria": "Raised on open, cleared on close.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-SI-003",
+    "vendor": "GRG",
+    "device": "Siu",
+    "category": "Fault",
+    "title": "Safe door open",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Open the safe door."
+    ],
+    "expected": "SafeDoorOpen signal.",
+    "passCriteria": "Raised on open, cleared on close.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-SI-004",
+    "vendor": "GRG",
+    "device": "Siu",
+    "category": "Fault",
+    "title": "Tamper sensor active",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Trigger the tamper sensor per the vendor\u0027s lab procedure."
+    ],
+    "expected": "Tamper signal; ATM status OutOfService per policy.",
+    "passCriteria": "Raised and mapped.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-SI-005",
+    "vendor": "GRG",
+    "device": "Siu",
+    "category": "Fault",
+    "title": "Seismic, heat or proximity sensor",
+    "mandatory": false,
+    "severity": "Minor",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Trigger each fitted sensor."
+    ],
+    "expected": "Sensor state Active.",
+    "passCriteria": "Each fitted sensor reported; unfitted ones NotApplicable.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-SI-006",
+    "vendor": "GRG",
+    "device": "Siu",
+    "category": "Fault",
+    "title": "Power failure input",
+    "mandatory": false,
+    "severity": "Major",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "If the UPS or power-fail signal is wired to the SIU, remove mains power."
+    ],
+    "expected": "Auxiliary power sensor Active; ATM360 raises a power alert.",
+    "passCriteria": "Raised, or NotApplicable when not wired.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-SI-007",
+    "vendor": "GRG",
+    "device": "Siu",
+    "category": "Fault",
+    "title": "Vandal shield state",
+    "mandatory": false,
+    "severity": "Minor",
+    "support": "Full",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Open and close the vandal shield (if fitted)."
+    ],
+    "expected": "Door state follows.",
+    "passCriteria": "Reported.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-BC-001",
+    "vendor": "GRG",
+    "device": "BarcodeReader",
+    "category": "Interference",
+    "title": "Agent runs with the barcode reader present",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "NotMonitored",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Start the agent on an ATM with a barcode reader and read a barcode in the ATM application."
+    ],
+    "expected": "The agent starts and monitors the other devices; the barcode read succeeds. The reader is not monitored today (see gap list).",
+    "passCriteria": "No crash, no read failure, no warning attributable to the reader.",
+    "evidence": [
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-BC-002",
+    "vendor": "GRG",
+    "device": "BarcodeReader",
+    "category": "Gap",
+    "title": "Record the reader\u0027s status for a future release",
+    "mandatory": false,
+    "severity": "Minor",
+    "support": "NotMonitored",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Capture WFS_INF_BCR_STATUS in normal and faulted states."
+    ],
+    "expected": "Capture attached for the product backlog.",
+    "passCriteria": "Capture attached, or the vendor states no status is available.",
+    "evidence": [
+      "XfsTrace"
+    ]
+  },
+  {
+    "id": "GRG-CM-001",
+    "vendor": "GRG",
+    "device": "Camera",
+    "category": "Interference",
+    "title": "Agent runs with the camera present",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "NotMonitored",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Start the agent on an ATM with a camera and take a picture from the ATM application."
+    ],
+    "expected": "The agent runs normally and the picture succeeds. The camera is not monitored today (see gap list).",
+    "passCriteria": "No crash, no failure attributable to the agent.",
+    "evidence": [
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-CM-002",
+    "vendor": "GRG",
+    "device": "Camera",
+    "category": "Gap",
+    "title": "Record the camera\u0027s status for a future release",
+    "mandatory": false,
+    "severity": "Minor",
+    "support": "NotMonitored",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Capture WFS_INF_CAM_STATUS in normal and faulted states."
+    ],
+    "expected": "Capture attached for the product backlog.",
+    "passCriteria": "Capture attached, or the vendor states no status is available.",
+    "evidence": [
+      "XfsTrace"
+    ]
+  },
+  {
+    "id": "GRG-DP-001",
+    "vendor": "GRG",
+    "device": "Deposit",
+    "category": "Status",
+    "title": "Baseline acceptor",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Partial",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Read status with an empty deposit bin."
+    ],
+    "expected": "Acceptor module Ok, door state known. A stand-alone deposit module is read through the CIM translator; it has no device class of its own yet.",
+    "passCriteria": "State matches the physical state.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-DP-002",
+    "vendor": "GRG",
+    "device": "Deposit",
+    "category": "Fault",
+    "title": "Deposit bin high or full",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Partial",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Fill the bin to high, then full."
+    ],
+    "expected": "Unit state High then Full.",
+    "passCriteria": "Reported in order.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-DP-003",
+    "vendor": "GRG",
+    "device": "Deposit",
+    "category": "Fault",
+    "title": "Acceptor stopped",
+    "mandatory": true,
+    "severity": "Critical",
+    "support": "Partial",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Induce an acceptor fault or use the SP\u0027s test mode."
+    ],
+    "expected": "Module state Stopped or NeedsAttention.",
+    "passCriteria": "Visible, SP code recorded.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-DP-004",
+    "vendor": "GRG",
+    "device": "Deposit",
+    "category": "Fault",
+    "title": "Jam in escrow",
+    "mandatory": false,
+    "severity": "Major",
+    "support": "Partial",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Create an escrow jam per the vendor\u0027s safe procedure."
+    ],
+    "expected": "Module NeedsAttention or Stopped. If the SP reports a jam only through an event, record it as a gap.",
+    "passCriteria": "Behaviour recorded; gap raised if not visible.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  },
+  {
+    "id": "GRG-DP-005",
+    "vendor": "GRG",
+    "device": "Deposit",
+    "category": "Status",
+    "title": "Counts after a deposit session",
+    "mandatory": true,
+    "severity": "Major",
+    "support": "Partial",
+    "preconditions": [
+      "ATM360 agent installed and reporting (heartbeat visible in the dashboard).",
+      "Device healthy, no open alerts for this device."
+    ],
+    "steps": [
+      "Deposit 20 notes and compare counts."
+    ],
+    "expected": "Counts match.",
+    "passCriteria": "Exact match.",
+    "evidence": [
+      "XfsTrace",
+      "AgentLog",
+      "ApiCapture"
+    ]
+  }
+]

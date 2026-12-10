@@ -10,5 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ATM.Devices.Tests" />
+    <InternalsVisibleTo Include="ATM360.VendorCertification.Tests" />
   </ItemGroup>
 </Project>

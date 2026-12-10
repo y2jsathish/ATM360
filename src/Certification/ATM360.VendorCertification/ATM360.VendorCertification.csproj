@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ATM360.VendorCertification</AssemblyName>
+    <RootNamespace>Atm360.VendorCertification</RootNamespace>
+    <Description>Multi-vendor certification framework: test-case catalogue, capability / mapping / XFS compatibility matrices, evidence verification, acceptance evaluation, and the workbook, report and dashboard generators. Command line tool; runs anywhere, needs no hardware.</Description>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Devices\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
+    <PackageReference Include="ClosedXML" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.VendorCertification.Tests" />
+  </ItemGroup>
+</Project>
