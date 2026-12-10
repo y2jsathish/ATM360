@@ -90,6 +90,7 @@ public sealed class FakeLive : IDashboardLive
     public event Action<LiveState>? StateChanged;
     public event Action<AlertDto>? AlertChanged;
     public event Action<IReadOnlyList<EventDto>>? EventsAccepted;
+    public event Action<AtmStatusChangedDto>? AtmStatusChanged;
     public event Action? Resynchronise;
     public List<string> Joined { get; } = [];
     public List<string> Left { get; } = [];
@@ -100,6 +101,7 @@ public sealed class FakeLive : IDashboardLive
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     public void Raise(AlertDto a) => AlertChanged?.Invoke(a);
     public void Raise(IReadOnlyList<EventDto> e) => EventsAccepted?.Invoke(e);
+    public void Raise(AtmStatusChangedDto c) => AtmStatusChanged?.Invoke(c);
     public void RaiseResync() => Resynchronise?.Invoke();
     public void RaiseState(LiveState s) { State = s; StateChanged?.Invoke(s); }
     public int EventSubscribers => EventsAccepted?.GetInvocationList().Length ?? 0;

@@ -48,6 +48,8 @@ public class AlertEngineEndToEndTests(ApiFactory f) : IClassFixture<ApiFactory>
         }
 
         public Task EventsAcceptedAsync(string terminalId, string region, byte vendorType, IReadOnlyList<EventDto> events, CancellationToken ct) => Task.CompletedTask;
+
+        public Task AtmStatusChangedAsync(string terminalId, string region, byte vendorType, AtmStatusChangedDto change, CancellationToken ct) => Task.CompletedTask;
     }
 
     private static IngestEventDto Evt(long seq, string type, string condition, int severity) => new()

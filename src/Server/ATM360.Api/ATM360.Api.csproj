@@ -10,6 +10,7 @@
     <ProjectReference Include="..\ATM.Server.Data\ATM.Server.Data.csproj" />
     <ProjectReference Include="..\..\Alerting\ATM.Alerting.Engine\ATM.Alerting.Engine.csproj" />
     <ProjectReference Include="..\..\Health\ATM.Health.Engine\ATM.Health.Engine.csproj" />
+    <ProjectReference Include="..\..\Status\ATM360.StatusProjection\ATM360.StatusProjection.csproj" />
     <ProjectReference Include="..\ATM.Api.Contracts\ATM.Api.Contracts.csproj" />
     <ProjectReference Include="..\..\Analytics\ATM.Analytics.Core\ATM.Analytics.Core.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />

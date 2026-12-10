@@ -66,6 +66,12 @@ public sealed record CashAttentionDto(string TerminalId, string Region, string D
 
 public sealed record FleetCount(string Name, int Count);
 
+/// <summary>One change of an ATM's connectivity or operational state, from the status history.</summary>
+public sealed record StatusChangeDto(DateTimeOffset ChangedUtc, string PreviousConnectivity, string Connectivity, string PreviousOperational, string Operational, string? Reason);
+
+/// <summary>Pushed on the dashboard hub as "AtmStatusChanged" when the status projection engine commits a transition.</summary>
+public sealed record AtmStatusChangedDto(string TerminalId, string Region, string PreviousConnectivity, string Connectivity, string PreviousOperational, string Operational, string? Reason, string? Health, DateTimeOffset AtUtc);
+
 public sealed record FleetSummaryDto(
     int TotalAtms,
     IReadOnlyList<FleetCount> ByOperational,
