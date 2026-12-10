@@ -42,8 +42,23 @@ public static class TransportServiceCollectionExtensions
         services.AddSingleton<IHostedService>(sp => new HostSnapshotSender(
             sp.GetRequiredService<ClientHolder>().Get, sp.GetService<IHostSnapshotSource>() ?? NoHostSnapshots.Instance, sp.GetRequiredService<IOptions<TransportOptions>>(),
             sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<HostSnapshotSender>>()));
+        // Cash levels (Phase 14) go the same way, when the agent host can see cash units.
+        services.AddSingleton<IHostedService>(sp => new CashLevelSender(
+            sp.GetRequiredService<ClientHolder>().Get, sp.GetService<ICashLevelSource>() ?? NoCashLevels.Instance, sp.GetRequiredService<IOptions<TransportOptions>>(),
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<CashLevelSender>>()));
         services.AddHealthChecks().AddCheck<TransportHealthCheck>("transport", tags: ["agent"]);
         return true;
+    }
+
+    private sealed class NoCashLevels : ICashLevelSource
+    {
+        public static readonly NoCashLevels Instance = new();
+
+        public CashLevelReport? NextReport(DateTimeOffset now) => null;
+
+        public void Delivered(CashLevelReport report)
+        {
+        }
     }
 
     private sealed class NoHostSnapshots : IHostSnapshotSource

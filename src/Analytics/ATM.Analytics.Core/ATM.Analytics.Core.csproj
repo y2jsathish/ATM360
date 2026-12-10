@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM.Analytics.Core</AssemblyName>
+    <RootNamespace>Atm360.Analytics</RootNamespace>
+    <Description>Predictive analytics with no I/O: cash depletion forecasts, paper cycles, MTTR, MTBF, availability, recurring faults, failure risk and capacity planning.</Description>
+  </PropertyGroup>
+</Project>

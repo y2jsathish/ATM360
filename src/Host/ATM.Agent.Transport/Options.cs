@@ -27,6 +27,9 @@ public sealed class TransportOptions
 
     public TimeSpan HeartbeatInterval { get; set; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>How often cash levels are reported (Phase 14). The server keeps one history point per cassette at most every 10 minutes whatever this is.</summary>
+    public TimeSpan CashReportInterval { get; set; } = TimeSpan.FromMinutes(5);
+
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     public TimeSpan BackoffInitial { get; set; } = TimeSpan.FromSeconds(1);
@@ -85,7 +88,7 @@ public sealed class TransportOptions
 
         foreach (var (name, v) in new[]
         {
-            ("PollInterval", PollInterval), ("HeartbeatInterval", HeartbeatInterval), ("RequestTimeout", RequestTimeout),
+            ("PollInterval", PollInterval), ("CashReportInterval", CashReportInterval), ("HeartbeatInterval", HeartbeatInterval), ("RequestTimeout", RequestTimeout),
             ("BackoffInitial", BackoffInitial), ("BackoffMax", BackoffMax), ("RefusedRetryInterval", RefusedRetryInterval),
         })
         {

@@ -18,6 +18,7 @@ public static class IngestEndpoints
         g.MapPost("/events", Events).WithName("IngestEvents");
         g.MapPost("/heartbeat", Heartbeat).WithName("IngestHeartbeat");
         g.MapHostIngestEndpoints();
+        g.MapCashIngestEndpoints();
     }
 
     private static async Task<IResult> Events(IngestEventsRequest body, HttpContext http, EventIngestService svc, IOptions<ApiOptions> o, CancellationToken ct)
