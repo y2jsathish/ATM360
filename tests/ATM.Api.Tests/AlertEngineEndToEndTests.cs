@@ -2,6 +2,7 @@ using System.Net;
 using Atm360.Alerting.Engine;
 using Atm360.Api.Contracts;
 using Atm360.Api.Services;
+using Atm360.Health.Engine;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -25,6 +26,11 @@ public class AlertEngineEndToEndTests(ApiFactory f) : IClassFixture<ApiFactory>
     {
         protected override bool IsInScope(int id) => id == atmId;
         protected override int? OnlyAtmId => atmId;
+    }
+
+    private sealed class OneAtmHealthStore(string cs, int atmId) : HealthStore(cs)
+    {
+        protected override IReadOnlyCollection<int>? OnlyAtmIds => [atmId];
     }
 
     private sealed class RecordingNotifier : IDashboardNotifier
@@ -138,5 +144,47 @@ public class AlertEngineEndToEndTests(ApiFactory f) : IClassFixture<ApiFactory>
         Assert.Equal(1, Db.Scalar<int>("SELECT COUNT(*) FROM alr.Alerts WHERE AtmId = @a AND AlertType = 'PaperOut'", ("@a", atm.AtmId)));   // the same alert, not a second one
         Assert.Equal(1, Db.Scalar<int>("SELECT State FROM alr.Alerts WHERE AlertUid = @u", ("@u", uid)));
         Assert.Equal(1, Db.Scalar<int>("SELECT COUNT(*) FROM alr.AlertHistory h JOIN alr.Alerts a ON a.AlertId = h.AlertId WHERE a.AlertUid = @u AND h.Action = 10", ("@u", uid)));   // Reopened
+    }
+    [SqlFact]
+    public async Task An_event_from_the_agent_ends_up_as_a_health_score_an_operator_can_read_and_it_recovers_when_the_device_clears()
+    {
+        var atm = Db.SeedAtm(Db.Unique("H"), 1);
+        var checkpoint = "e2e-" + Guid.NewGuid().ToString("N")[..10];
+        Db.Exec("INSERT alr.EngineCheckpoint (Name, ReceivedUtc, EventId) VALUES (@n, DATEADD(MINUTE, -1, SYSUTCDATETIME()), '00000000-0000-0000-0000-000000000000')", ("@n", checkpoint));
+        Db.Exec("DELETE core.ATMHealth WHERE AtmId = @a", ("@a", atm.AtmId));
+        var clock = new Clock(DateTimeOffset.UtcNow);
+        var alerts = new AlertProcessor(new OneAtmStore(TestDb.ConnectionString!, checkpoint, atm.AtmId), Options.Create(new AlertingOptions { Enabled = true, CheckpointName = checkpoint, SettleDelay = TimeSpan.Zero, SilentSweepInterval = TimeSpan.FromDays(1) }), clock, new NullAlertChangeSink(), new EngineStatus(), NullLogger<AlertProcessor>.Instance);
+        var health = new HealthProcessor(new OneAtmHealthStore(TestDb.ConnectionString!, atm.AtmId), Options.Create(new HealthScoringOptions { Enabled = true }), clock, new HealthStatus(), NullLogger<HealthProcessor>.Instance);
+        var agent = f.AgentClient(atm.TerminalId);
+        var op = f.ClientFor("olivia", ["Operator"], regions: [atm.Region]);
+
+        async Task<HealthDto> ReadHealth() => (await (await op.GetAsync($"/api/v1/atms/{atm.TerminalId}")).ReadAsync<AtmDetailDto>()).Health!;
+
+        await health.RunCycleAsync(default);
+        var before = await ReadHealth();
+        Assert.True(before is { State: "Healthy", Overall: 100 }, System.Text.Json.JsonSerializer.Serialize(before));
+
+        await Send(agent, atm.TerminalId, Evt(1, "ConditionRaised", "CashEmpty", 4));
+        clock.Advance(TimeSpan.FromSeconds(3));
+        await alerts.FeedAsync(default);
+        clock.Advance(TimeSpan.FromSeconds(3));
+        await health.RunCycleAsync(default);
+        var during = await ReadHealth();
+        Assert.Equal("Degraded", during.State);      // a Major alert caps the ATM at Degraded
+        Assert.Equal(75, during.Cash);                // and the cash category carries the cause
+        Assert.Equal(100, during.Device);
+        Assert.True(during.Overall <= 79);
+
+        await Send(agent, atm.TerminalId, Evt(2, "ConditionCleared", "CashEmpty", 1));
+        clock.Advance(TimeSpan.FromSeconds(3));
+        await alerts.FeedAsync(default);
+        clock.Advance(TimeSpan.FromSeconds(90));
+        await alerts.SweepAsync(default);
+        clock.Advance(TimeSpan.FromSeconds(3));
+        Db.Exec("UPDATE core.Heartbeat SET LastSeenUtc = @t WHERE AtmId = @a", ("@t", clock.GetUtcNow().UtcDateTime), ("@a", atm.AtmId));   // the agent is still beating; only the test's clock jumped
+        await health.RunCycleAsync(default);
+        var after = await ReadHealth();
+        Assert.Equal(("Healthy", 100), (after.State, after.Overall));
+        Assert.True(Db.Scalar<int>("SELECT COUNT(*) FROM core.ATMHealthHistory WHERE AtmId = @a", ("@a", atm.AtmId)) >= 3);   // first score, Degraded, Healthy
     }
 }

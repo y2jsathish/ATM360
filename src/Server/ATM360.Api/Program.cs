@@ -1,4 +1,5 @@
 using Atm360.Alerting.Engine;
+using Atm360.Health.Engine;
 using System.Security.Claims;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -59,6 +60,8 @@ else
 services.AddSingleton<IAuthorizationHandler, MinimumRoleHandler>();
 // The alert engine runs inside the API process when Alerting:Enabled (leader-elected, so extra API nodes stand by). Its live-feed pushes need the hub.
 services.AddAtm360Alerting<HubAlertSink>(builder.Configuration);
+// The ATM health scoring service runs the same way when HealthScoring:Enabled.
+services.AddAtm360HealthScoring(builder.Configuration);
 services.AddAuthentication(Policies.UserScheme)
     .AddJwtBearer(Policies.UserScheme, o =>
     {
