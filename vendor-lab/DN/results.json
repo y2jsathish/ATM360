@@ -1,0 +1,344 @@
+{
+  "vendor": "DieboldNixdorf",
+  "environment": {},
+  "devicesInScope": [
+    "CardReader",
+    "CashDispenser",
+    "Recycler",
+    "Printer",
+    "PinPad",
+    "Siu",
+    "BarcodeReader",
+    "Camera",
+    "Deposit"
+  ],
+  "results": [
+    {
+      "caseId": "DN-GEN-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-GEN-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-GEN-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-GEN-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-GEN-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-GEN-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-GEN-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CR-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CR-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CR-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CR-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CR-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CR-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CR-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CD-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CD-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CD-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CD-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CD-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CD-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CD-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CD-008",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-RC-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-RC-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-RC-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-RC-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-RC-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-RC-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-PR-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-PR-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-PR-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-PR-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-PR-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-PR-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-PN-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-PN-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-PN-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-PN-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-SI-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-SI-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-SI-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-SI-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-SI-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-SI-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-SI-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-BC-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-BC-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CM-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-CM-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-DP-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-DP-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-DP-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-DP-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "DN-DP-005",
+      "outcome": "NotRun",
+      "evidence": []
+    }
+  ],
+  "capabilities": [
+    {
+      "device": "CardReader",
+      "capability": "Device state",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CardReader",
+      "capability": "Media position (present, jammed, entering, latched)",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CardReader",
+      "capability": "Retain bin level",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CashDispenser",
+      "capability": "Device and dispenser module state",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CashDispenser",
+      "capability": "Cash unit status, type and count",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CashDispenser",
+      "capability": "Safe and shutter door",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Recycler",
+      "capability": "Recycle units and acceptor module",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Printer",
+      "capability": "Device state, media, paper, toner",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "PinPad",
+      "capability": "Device state and encryptor state",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Siu",
+      "capability": "Doors, indicators and auxiliary sensors",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Deposit",
+      "capability": "Acceptor module and door",
+      "state": "Unconfirmed"
+    }
+  ]
+}

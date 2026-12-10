@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AssemblyName>ATM360.VendorCertification.Tests</AssemblyName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="ClosedXML" />
+    <ProjectReference Include="..\..\src\Certification\ATM360.VendorCertification\ATM360.VendorCertification.csproj" />
+    <ProjectReference Include="..\..\src\Devices\ATM.Devices.Xfs\ATM.Devices.Xfs.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

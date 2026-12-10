@@ -1,0 +1,344 @@
+{
+  "vendor": "OKI",
+  "environment": {},
+  "devicesInScope": [
+    "CardReader",
+    "CashDispenser",
+    "Recycler",
+    "Printer",
+    "PinPad",
+    "Siu",
+    "BarcodeReader",
+    "Camera",
+    "Deposit"
+  ],
+  "results": [
+    {
+      "caseId": "OKI-GEN-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-GEN-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-GEN-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-GEN-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-GEN-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-GEN-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-GEN-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CR-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CR-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CR-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CR-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CR-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CR-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CR-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CD-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CD-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CD-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CD-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CD-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CD-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CD-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CD-008",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-RC-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-RC-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-RC-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-RC-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-RC-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-RC-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-PR-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-PR-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-PR-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-PR-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-PR-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-PR-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-PN-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-PN-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-PN-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-PN-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-SI-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-SI-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-SI-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-SI-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-SI-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-SI-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-SI-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-BC-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-BC-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CM-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-CM-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-DP-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-DP-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-DP-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-DP-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "OKI-DP-005",
+      "outcome": "NotRun",
+      "evidence": []
+    }
+  ],
+  "capabilities": [
+    {
+      "device": "CardReader",
+      "capability": "Device state",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CardReader",
+      "capability": "Media position (present, jammed, entering, latched)",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CardReader",
+      "capability": "Retain bin level",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CashDispenser",
+      "capability": "Device and dispenser module state",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CashDispenser",
+      "capability": "Cash unit status, type and count",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CashDispenser",
+      "capability": "Safe and shutter door",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Recycler",
+      "capability": "Recycle units and acceptor module",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Printer",
+      "capability": "Device state, media, paper, toner",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "PinPad",
+      "capability": "Device state and encryptor state",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Siu",
+      "capability": "Doors, indicators and auxiliary sensors",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Deposit",
+      "capability": "Acceptor module and door",
+      "state": "Unconfirmed"
+    }
+  ]
+}

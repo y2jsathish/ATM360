@@ -1,0 +1,9 @@
+{
+  "minPassRate": 0.95,
+  "pilotMinAtms": 5,
+  "pilotMinDays": 14,
+  "pilotMaxMismatchesPerAtmDay": 0.01,
+  "pilotMaxFalseAlertsPerAtmDay": 0.05,
+  "pilotMaxMissedFaults": 0,
+  "minNotesLengthForNotApplicable": 10
+}

@@ -1,0 +1,344 @@
+{
+  "vendor": "Hyosung",
+  "environment": {},
+  "devicesInScope": [
+    "CardReader",
+    "CashDispenser",
+    "Recycler",
+    "Printer",
+    "PinPad",
+    "Siu",
+    "BarcodeReader",
+    "Camera",
+    "Deposit"
+  ],
+  "results": [
+    {
+      "caseId": "Hyosung-GEN-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-GEN-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-GEN-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-GEN-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-GEN-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-GEN-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-GEN-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CR-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CR-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CR-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CR-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CR-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CR-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CR-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CD-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CD-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CD-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CD-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CD-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CD-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CD-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CD-008",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-RC-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-RC-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-RC-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-RC-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-RC-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-RC-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-PR-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-PR-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-PR-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-PR-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-PR-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-PR-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-PN-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-PN-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-PN-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-PN-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-SI-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-SI-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-SI-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-SI-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-SI-005",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-SI-006",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-SI-007",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-BC-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-BC-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CM-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-CM-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-DP-001",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-DP-002",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-DP-003",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-DP-004",
+      "outcome": "NotRun",
+      "evidence": []
+    },
+    {
+      "caseId": "Hyosung-DP-005",
+      "outcome": "NotRun",
+      "evidence": []
+    }
+  ],
+  "capabilities": [
+    {
+      "device": "CardReader",
+      "capability": "Device state",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CardReader",
+      "capability": "Media position (present, jammed, entering, latched)",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CardReader",
+      "capability": "Retain bin level",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CashDispenser",
+      "capability": "Device and dispenser module state",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CashDispenser",
+      "capability": "Cash unit status, type and count",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "CashDispenser",
+      "capability": "Safe and shutter door",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Recycler",
+      "capability": "Recycle units and acceptor module",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Printer",
+      "capability": "Device state, media, paper, toner",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "PinPad",
+      "capability": "Device state and encryptor state",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Siu",
+      "capability": "Doors, indicators and auxiliary sensors",
+      "state": "Unconfirmed"
+    },
+    {
+      "device": "Deposit",
+      "capability": "Acceptor module and door",
+      "state": "Unconfirmed"
+    }
+  ]
+}
