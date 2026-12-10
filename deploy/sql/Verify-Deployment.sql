@@ -19,6 +19,8 @@ SELECT @n = COUNT(*) FROM sys.database_principals WHERE name IN (N'atm360_ingest
 INSERT @r VALUES ('Database', N'The five ATM360 roles exist (db/07)', IIF(@n = 5, 'PASS', 'FAIL'), CONCAT(@n, N' of 5'));
 SELECT @n = COUNT(*) FROM sys.objects WHERE name IN (N'usp_UpsertHeartbeat', N'usp_UpsertHostTelemetry', N'usp_ReportCashLevels', N'usp_AppendAuditLog') AND type = 'P';
 INSERT @r VALUES ('Database', N'Ingest procedures exist (db/06, 13, 14)', IIF(@n = 4, 'PASS', 'FAIL'), CONCAT(@n, N' of 4. 13_HostOperations.sql and 14_Analytics.sql are needed for host and cash data.'));
+SELECT @n = COUNT(*) FROM sys.objects WHERE name IN (N'usp_RefreshAtmStatus', N'usp_ApplyAtmReportedState', N'usp_ApplyDeviceStatus') AND type = 'P';
+INSERT @r VALUES ('Database', N'Status derivation procedures exist (db/15)', IIF(@n = 3, 'PASS', 'FAIL'), CONCAT(@n, N' of 3. Without 15_StatusDerivation.sql every ATM stays Unknown.'));
 SELECT @n = COUNT(*) FROM alr.AlertRules WHERE Enabled = 1;
 INSERT @r VALUES ('Database', N'Alert rules are loaded and enabled (db/11, 13)', IIF(@n >= 24, 'PASS', IIF(@n > 0, 'WARN', 'FAIL')), CONCAT(@n, N' enabled rules; a full install has at least 24'));
 SELECT @n = COUNT(*) FROM core.ATMVendor WHERE IsActive = 1;
@@ -77,9 +79,11 @@ SELECT @n = COUNT(*) FROM evt.QuarantinedEvents WHERE ReceivedUtc >= DATEADD(DAY
 INSERT @r VALUES ('Fleet', N'Events quarantined in the last 24 hours', IIF(@n = 0, 'PASS', 'WARN'), CONCAT(@n, N' (an unknown device or a malformed event; look at ReasonCode in evt.QuarantinedEvents)'));
 SELECT @n = COUNT(*) FROM core.ATMHealth WHERE CalculatedUtc >= DATEADD(MINUTE, -5, SYSUTCDATETIME());
 INSERT @r VALUES ('Fleet', N'Health scores calculated in the last 5 minutes', IIF(@n > 0, 'PASS', 'WARN'), CONCAT(@n, N' ATMs; WARN means HealthScoring is not enabled or its leader is down'));
-SELECT @s = CONCAT(N'ATM ', MIN(TerminalId), N' and ', COUNT(*) - 1, N' more') FROM core.ATM WHERE IsActive = 1 AND Connectivity = 0 AND Operational = 0;
-SELECT @n = COUNT(*) FROM core.ATM WHERE IsActive = 1 AND Connectivity = 0 AND Operational = 0;
-INSERT @r VALUES ('Fleet', N'ATMs whose Connectivity and Operational status were never set', IIF(@n = 0, 'PASS', 'WARN'), IIF(@n = 0, N'none', CONCAT(@n, N' ATMs show "Unknown" status. Nothing in the platform derives these two fields yet (see the deployment guide, known gaps).')));
+SELECT @n = COUNT(*) FROM core.ATM a JOIN core.Heartbeat h ON h.AtmId = a.AtmId
+WHERE a.IsActive = 1 AND h.LastSeenUtc >= DATEADD(MINUTE, -2, SYSUTCDATETIME()) AND a.Connectivity = 0;
+INSERT @r VALUES ('Fleet', N'ATMs with a fresh heartbeat but Connectivity still Unknown', IIF(@n = 0, 'PASS', 'WARN'), IIF(@n = 0, N'none', CONCAT(@n, N' ATMs. The status derivation sweep is not running: enable StatusDerivation on the user site (it needs ConnectionStrings:Worker).')));
+SELECT @n = COUNT(*) FROM core.ATM WHERE IsActive = 1 AND ReportedOperational IS NULL AND Connectivity = 1;
+INSERT @r VALUES ('Fleet', N'Connected ATMs that have not yet reported an operational state', IIF(@n = 0, 'PASS', 'WARN'), IIF(@n = 0, N'none', CONCAT(@n, N' ATMs. Normal right after an agent installs, until it sends its first AtmStateChanged. If it persists, check that the agent has monitored devices configured and that their device names match core.ATMDevice.')));
 
 SELECT Area, Check_ AS [Check], Status, Detail FROM @r ORDER BY Ord;
 IF EXISTS (SELECT 1 FROM @r WHERE Status = 'FAIL') RAISERROR('At least one check FAILED.', 11, 1);

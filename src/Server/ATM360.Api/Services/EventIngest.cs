@@ -117,7 +117,7 @@ public sealed record IngestOutcome(bool Found, IngestEventsResult? Result);
 /// is absorbed as duplicates. The fast path is one transaction of multi-row INSERT statements; if any row collides it rolls back and the batch is stored row by row,
 /// counting collisions as duplicates. Rejected events are quarantined by hash and metadata only, never their content.
 /// </summary>
-public sealed class EventIngestService(Atm360DbContext db, EventValidator validator, TimeProvider time, IDashboardNotifier notifier, ILogger<EventIngestService> logger)
+public sealed class EventIngestService(Atm360DbContext db, EventValidator validator, TimeProvider time, IDashboardNotifier notifier, StatusProjector status, ILogger<EventIngestService> logger)
 {
     public async Task<IngestOutcome> IngestAsync(string terminalId, IReadOnlyList<IngestEventDto> events, CancellationToken ct)
     {
@@ -193,6 +193,7 @@ public sealed class EventIngestService(Atm360DbContext db, EventValidator valida
         if (stored.Count > 0)
         {
             var storedKeys = stored.ToHashSet();
+            await status.ProjectAsync(atm, [.. good.Where(g => storedKeys.Contains((g.OccurredUtc, g.AgentSequence)))], now, ct);
             var dtos = goodDtos.Where(g => storedKeys.Contains((g.Row.OccurredUtc, g.Row.AgentSequence)))
                 .Select(g => new EventDto(g.Row.EventId, atm.TerminalId, g.Device, g.DeviceClass, RefNames.VendorType.Name(g.Row.VendorType),
                     RefNames.EventClass.Name(g.Row.EventClass), g.Row.EventType, RefNames.SeverityLevel.Name(g.Row.Severity),
