@@ -31,6 +31,7 @@ public static class Policies
     public const string Viewer = "atm360.viewer";
     public const string Operator = "atm360.operator";
     public const string Supervisor = "atm360.supervisor";
+    public const string FleetAdministrator = "atm360.fleetadmin";
     public const string Agent = "atm360.agent";
 
     public const string UserScheme = "Bearer";

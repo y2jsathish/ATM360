@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\RemoteOperations\ATM360.CommandGateway\ATM360.CommandGateway.csproj" />
     <ProjectReference Include="..\..\RemoteOperations\ATM360.Integrations\ATM360.Integrations.csproj" />
     <ProjectReference Include="..\..\RemoteOperations\ATM360.OperationsAnalytics\ATM360.OperationsAnalytics.csproj" />
+    <ProjectReference Include="..\..\Fleet\ATM360.Fleet.Sql\ATM360.Fleet.Sql.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Certificate" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

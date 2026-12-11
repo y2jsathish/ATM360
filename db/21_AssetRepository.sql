@@ -128,6 +128,7 @@ CREATE TABLE fleet.Asset
     CreatedUtc      DATETIME2(3)      NOT NULL CONSTRAINT DF_fleet_Asset_Created DEFAULT (SYSUTCDATETIME()),
     CreatedBy       NVARCHAR(128)     NOT NULL,
     ModifiedUtc     DATETIME2(3)      NOT NULL CONSTRAINT DF_fleet_Asset_Modified DEFAULT (SYSUTCDATETIME()),
+    Revision        BIGINT            NOT NULL CONSTRAINT DF_fleet_Asset_Rev DEFAULT (1),   -- optimistic concurrency; the application and the procedure both add 1 per write
     RowVer          ROWVERSION        NOT NULL,
     CONSTRAINT PK_fleet_Asset PRIMARY KEY CLUSTERED (AssetId),
     CONSTRAINT UQ_fleet_Asset_Uid UNIQUE (AssetUid),
@@ -152,8 +153,8 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_fleet_Asset_Atm' AND o
 -- Scoped lists: bank, then region, then vendor, then state; keyset paged on AssetId.
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fleet_Asset_Scope' AND object_id = OBJECT_ID('fleet.Asset'))
     CREATE NONCLUSTERED INDEX IX_fleet_Asset_Scope ON fleet.Asset (BankId, RegionId, VendorType, State) INCLUDE (AssetTag, Model, SerialNumber, TerminalId, SiteId);
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fleet_Asset_Terminal' AND object_id = OBJECT_ID('fleet.Asset'))
-    CREATE NONCLUSTERED INDEX IX_fleet_Asset_Terminal ON fleet.Asset (TerminalId) WHERE TerminalId IS NOT NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_fleet_Asset_Terminal' AND object_id = OBJECT_ID('fleet.Asset'))
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_fleet_Asset_Terminal ON fleet.Asset (TerminalId) WHERE TerminalId IS NOT NULL AND State NOT IN (9, 11);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fleet_Asset_Warranty' AND object_id = OBJECT_ID('fleet.Asset'))
     CREATE NONCLUSTERED INDEX IX_fleet_Asset_Warranty ON fleet.Asset (WarrantyEndUtc) INCLUDE (BankId, RegionId, VendorType) WHERE WarrantyEndUtc IS NOT NULL AND State NOT IN (8, 9, 11);
 GO
@@ -203,7 +204,7 @@ GO
   checks the table (AssetLifecycle), so a bad request is refused before it gets here; this is the backstop for any other caller.
   The version check makes two people moving the same asset at once safe: the second one gets @Result = 'Conflict'. */
 CREATE OR ALTER PROCEDURE fleet.usp_ChangeAssetState
-    @AssetId INT, @ToState TINYINT, @ExpectedRowVer BINARY(8),
+    @AssetId INT, @ToState TINYINT, @ExpectedRevision BIGINT,
     @RequestedBy NVARCHAR(128), @ApprovedBy NVARCHAR(128) = NULL, @Reason NVARCHAR(300) = NULL, @ChangeRef NVARCHAR(100) = NULL,
     @Result VARCHAR(20) OUTPUT
 AS
@@ -211,7 +212,7 @@ BEGIN
     SET NOCOUNT ON; SET XACT_ABORT ON;
     DECLARE @from TINYINT;
     BEGIN TRAN;
-    SELECT @from = State FROM fleet.Asset WITH (UPDLOCK, HOLDLOCK) WHERE AssetId = @AssetId AND RowVer = @ExpectedRowVer;
+    SELECT @from = State FROM fleet.Asset WITH (UPDLOCK, HOLDLOCK) WHERE AssetId = @AssetId AND Revision = @ExpectedRevision;
     IF @from IS NULL
     BEGIN
         SET @Result = CASE WHEN EXISTS (SELECT 1 FROM fleet.Asset WHERE AssetId = @AssetId) THEN 'Conflict' ELSE 'NotFound' END;
@@ -223,11 +224,15 @@ BEGIN
     BEGIN
         SET @Result = 'NotAllowed'; ROLLBACK; RETURN;
     END
+    IF @ToState = 5 AND NOT EXISTS (SELECT 1 FROM fleet.Asset WHERE AssetId = @AssetId AND TerminalId IS NOT NULL)
+    BEGIN
+        SET @Result = 'NotAllowed'; ROLLBACK; RETURN;
+    END
     IF @ToState IN (7,8,9,10) AND (@ApprovedBy IS NULL OR @ApprovedBy = @RequestedBy)
     BEGIN
         SET @Result = 'NeedsApproval'; ROLLBACK; RETURN;
     END
-    UPDATE fleet.Asset SET State = @ToState, ModifiedUtc = SYSUTCDATETIME(),
+    UPDATE fleet.Asset SET State = @ToState, ModifiedUtc = SYSUTCDATETIME(), Revision = Revision + 1,
            CommissionedUtc = CASE WHEN @ToState = 5 AND CommissionedUtc IS NULL THEN SYSUTCDATETIME() ELSE CommissionedUtc END,
            ReceivedUtc     = CASE WHEN @ToState = 2 AND ReceivedUtc IS NULL THEN SYSUTCDATETIME() ELSE ReceivedUtc END
      WHERE AssetId = @AssetId;

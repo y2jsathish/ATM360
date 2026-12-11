@@ -12,6 +12,19 @@
 | [x] | Retire, dispose and lose need a different approver and a reason | `ServiceTests` (written, not yet run) |
 | [ ] | The solution builds and all Phase 18 tests pass in CI | First CI run on the pull request. No .NET SDK was available when this was written |
 | [ ] | `db/21_AssetRepository.sql` applied to a real SQL Server 2022, run twice (re-runnable), `usp_ChangeAssetState` exercised | DBA. Never run |
-| [ ] | Bank, region and vendor scope mapped to the site's identity provider groups | Security. Arrives with the REST endpoints |
-| [ ] | SQL Server store, REST endpoints and `FleetAdministrator` policy | Next pull request |
+| [ ] | Bank claim (`atm360_bank`), region and vendor claims issued by the site's identity provider; a user with none sees nothing | Security |
 | [ ] | Reconciliation tried against a copy of real `core.ATM` data | Never exercised |
+
+## 18B/18C Inventory and asset API
+
+| Done | Item | Evidence or owner |
+|---|---|---|
+| [x] | Fleet endpoints are not mapped when `FleetManagement:Enabled` is false; only Administrators write; out-of-scope assets read as 404 | `FleetEndpointTests` (written, not yet run) |
+| [x] | API refuses moves to Decommissioning, Decommissioned, Disposed and Lost until the approval workflow exists | `FleetEndpointTests` (written, not yet run) |
+| [x] | Reconciliation needs all-bank scope | `FleetEndpointTests` (written, not yet run) |
+| [x] | Inventory model and `db/22_Inventory.sql` have no field about what a part holds or handles, and grant no DELETE | `InventoryBoundaryTests` (written, not yet run) |
+| [x] | Change detection, removal and return, stale-report and missing-value rules | `InventoryTests` (written, not yet run) |
+| [ ] | `db/22_Inventory.sql` applied to SQL Server; both views return rows for a linked asset | DBA. Never run |
+| [ ] | `SqlAssetStore`, `SqlLocationStore`, `SqlInventoryStore`, `SqlInventorySource` tested against SQL Server (duplicate serial, version conflict, scope filter, batch paging) | No SQL tests exist yet |
+| [ ] | Inventory sync run time measured on a copy of a large fleet; content-hash skip added if needed | Never measured |
+| [ ] | Second-approver workflow for retiring assets | Arrives with 18H/18N |
