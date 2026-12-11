@@ -1,0 +1,9 @@
+{
+  "$comment": "What an offline site must bring that this repository cannot ship. Download each file on a connected machine, record its SHA-256 in expectedSha256 after YOU have checked it against the publisher's published value, then place it in the -PrerequisitesPath folder. The package builder refuses a missing required file and a hash that does not match a filled-in expectedSha256. No URL here is fetched by any script.",
+  "items": [
+    { "file": "dotnet-hosting-10.*-win.exe", "required": true,  "for": "server (IIS): ASP.NET Core Hosting Bundle, .NET 10", "source": "https://dotnet.microsoft.com/download/dotnet/10.0", "expectedSha256": "" },
+    { "file": "sqlcmd*.msi",                  "required": true,  "for": "database deployment and restore test: SQL Server command-line tools", "source": "https://learn.microsoft.com/sql/tools/sqlcmd/sqlcmd-utility", "expectedSha256": "" },
+    { "file": "PowerShell-7*-win-x64.msi",    "required": false, "for": "Verify-Live.ps1 and PowerShell 7 hosts (Windows PowerShell 5.1 runs the other scripts)", "source": "https://github.com/PowerShell/PowerShell/releases", "expectedSha256": "" },
+    { "file": "redis-*",                      "required": false, "for": "Redis backplane host (Linux or Memurai; not Windows Server Redis)", "source": "your Redis vendor", "expectedSha256": "" }
+  ]
+}

@@ -1,0 +1,57 @@
+# Manual, gated deployment of a release to an environment. Runs ON a self-hosted runner inside the target environment (the scripts act on the local machine).
+# The GitHub Environment named LAB, UAT or PRODUCTION supplies required reviewers (configure them in repository settings). dry_run defaults to true.
+# Never run on GitHub by the author. Secrets are not used: connection is Windows integrated, certificates are in the machine store.
+name: deploy
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [LAB, UAT, PRODUCTION]
+        required: true
+      version:
+        description: Release version to deploy (a draft or published GitHub release tag without the v)
+        required: true
+      role:
+        description: What this runner deploys
+        type: choice
+        options: [database, user-node, agent-node]
+        required: true
+      dry_run:
+        description: Print the plan only
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: [self-hosted, windows, "atm360-${{ inputs.environment }}"]
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify the release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $d = "$env:RUNNER_TEMP\atm360-${{ inputs.version }}"; New-Item -ItemType Directory -Force -Path $d | Out-Null
+          gh release download "v${{ inputs.version }}" --dir $d --pattern '*.zip' --pattern 'SHA256SUMS.txt' --pattern 'RELEASE-MANIFEST.json'
+          Get-ChildItem $d -Filter *.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath (Join-Path $d $_.BaseName) -Force }
+          "ATM360_DROP=$d" >> $env:GITHUB_ENV
+      - name: Database upgrade
+        if: inputs.role == 'database'
+        shell: powershell
+        run: |
+          $pkg = Get-ChildItem $env:ATM360_DROP -Recurse -Directory -Filter 'ATM360-database-*' | Select-Object -First 1
+          $envName = @{ LAB = 'Lab'; UAT = 'Uat'; PRODUCTION = 'Production' }['${{ inputs.environment }}']
+          $dry = [bool]::Parse('${{ inputs.dry_run }}')
+          & "$($pkg.FullName)\Deploy-Database.ps1" -Mode Upgrade -Environment $envName -Server '${{ vars.ATM360_SQL_SERVER }}' -DatabaseName '${{ vars.ATM360_DATABASE }}' `
+            -BackupFile '${{ vars.ATM360_BACKUP_DIR }}\ATM360-pre-${{ inputs.version }}.bak' -DryRun:$dry
+      - name: Server node
+        if: inputs.role != 'database'
+        shell: powershell
+        run: |
+          $site = if ('${{ inputs.role }}' -eq 'user-node') { 'User' } else { 'Agent' }
+          Write-Host "Run: Install-Atm360Server.ps1 -Site $site with the node's parameters file and certificate thumbprint (kept on the runner, not in GitHub). See RUNBOOK.md."
+          # The thumbprints and gMSA names are node-specific, so this step shows the command rather than guessing them.

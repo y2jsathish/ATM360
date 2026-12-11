@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ATM360 Server MSI (WiX v4/v5): FILE LAYOUT ONLY. NOT BUILT OR INSTALLED by the environment that wrote it (no WiX, no Windows).
+  It lays the server package (app\, scripts\, environments\, lb\, redis\, sql\, database\, ...) under C:\Program Files\ATM360\Server so it can be delivered by
+  software distribution and verified by Windows Installer. It does NOT create IIS sites, change certificates, edit configuration, or touch the database:
+  run scripts\Install-Atm360Server.ps1 -PackagePath "C:\Program Files\ATM360\Server" afterwards. That keeps every security-relevant step in a script that
+  validates first and can be dry-run. A server MSI that configured IIS itself would hide those checks inside a custom action.
+  Upgrade: MajorUpgrade with the same UpgradeCode replaces the files; IIS keeps serving the release folder Install-Atm360Server.ps1 created, so an upgraded MSI
+  changes nothing until the script is run again. Downgrade is refused.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="ATM360 Server" Manufacturer="ATM360" Version="$(var.ProductVersion)" UpgradeCode="9E7A4D12-3B65-4C0F-8A19-5D2E6F7B1C34"
+           Scope="perMachine" InstallerVersion="500" Language="1033" Compressed="yes">
+    <SummaryInformation Description="ATM360 server package files (API, scripts, SQL, examples). Run Install-Atm360Server.ps1 to configure IIS." />
+    <MajorUpgrade DowngradeErrorMessage="A newer ATM360 Server package is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="ManufacturerDir" Name="ATM360">
+        <Directory Id="INSTALLFOLDER" Name="Server">
+          <Files Include="$(var.StageDir)\**" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <Component Id="VersionKey" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\ATM360\Server" Name="Version" Value="$(var.ProductVersion)" Type="string" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\ATM360\Server" Name="InstallFolder" Value="[INSTALLFOLDER]" Type="string" />
+    </Component>
+  </Package>
+</Wix>
