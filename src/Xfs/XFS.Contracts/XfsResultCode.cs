@@ -92,6 +92,14 @@ public static class XfsResultCodes
         return true;
     }
 
+    /// <summary>
+    /// True for the answers a manager gives when it does not accept the version range it was offered (API or SPI too high or too low,
+    /// service version too high or too low). -2 and -3 are what some managers return for a version DWORD they cannot read.
+    /// </summary>
+    public static bool IsVersionError(int code) =>
+        code is (int)XfsResultCode.ApiVersionTooHigh or -3 or (int)XfsResultCode.SpiVersionTooHigh or (int)XfsResultCode.SpiVersionTooLow
+            or (int)XfsResultCode.ServiceVersionTooHigh or (int)XfsResultCode.ServiceVersionTooLow;
+
     public static string Describe(int code)
     {
         if (Enum.IsDefined(typeof(XfsResultCode), code))

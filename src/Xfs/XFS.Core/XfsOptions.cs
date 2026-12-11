@@ -31,6 +31,12 @@ public sealed class XfsOptions
     /// <summary>Range of XFS manager versions the application accepts at WFSStartUp.</summary>
     public XfsVersionRange ManagerVersions { get; set; } = new(new XfsVersion(2, 0), new XfsVersion(3, 50));
 
+    /// <summary>
+    /// Ranges tried in order at WFSStartUp when the manager answers with a version error. Empty means only <see cref="ManagerVersions"/>.
+    /// The shared platform fills it from the vendor profile.
+    /// </summary>
+    public IReadOnlyList<XfsVersionRange> ManagerVersionAttempts { get; set; } = [];
+
     /// <summary>Time limit passed to the XFS manager for calls that do not specify one.</summary>
     public TimeSpan DefaultCallTimeout { get; set; } = TimeSpan.FromSeconds(10);
 

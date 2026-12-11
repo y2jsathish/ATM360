@@ -86,8 +86,20 @@ public sealed class XfsManager : IXfsManager, IXfsSessionHost
             {
                 var rc = await RunBlockingAsync("WFSStartUp", () =>
                 {
-                    var code = _api.StartUp(_options.ManagerVersions, out var version);
-                    ManagerVersion = version;
+                    IReadOnlyList<XfsVersionRange> attempts = _options.ManagerVersionAttempts.Count > 0 ? _options.ManagerVersionAttempts : [_options.ManagerVersions];
+                    var code = 0;
+                    for (var i = 0; i < attempts.Count; i++)
+                    {
+                        code = _api.StartUp(attempts[i], out var version);
+                        ManagerVersion = version;
+                        if (!XfsResultCodes.IsVersionError(code) || i == attempts.Count - 1)
+                        {
+                            break;
+                        }
+
+                        _logger.LogWarning("WFSStartUp with versions {Range} answered {Code}; trying {Next}.", attempts[i], code, attempts[i + 1]);
+                    }
+
                     return code;
                 }, cancellationToken).ConfigureAwait(false);
 
