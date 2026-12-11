@@ -46,7 +46,7 @@ public class ComplianceBoundaryTests
         var refs = Regex.Matches(csproj, "<ProjectReference\\s+Include=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
         Assert.All(refs, r => Assert.StartsWith("..\\ATM360.", r, StringComparison.Ordinal));
         Assert.DoesNotContain(refs, r => r.Contains("Gateway", StringComparison.OrdinalIgnoreCase) || r.Contains("Agent", StringComparison.OrdinalIgnoreCase) || r.Contains("Xfs", StringComparison.OrdinalIgnoreCase) || r.Contains("Remote", StringComparison.OrdinalIgnoreCase));
-        Assert.Empty(typeof(ComplianceEngine).Assembly.GetReferencedAssemblies().Where(a => a.Name!.Contains("Gateway", StringComparison.OrdinalIgnoreCase) || a.Name.Contains("Agent", StringComparison.OrdinalIgnoreCase) || a.Name.StartsWith("XFS", StringComparison.OrdinalIgnoreCase)));
+        Assert.DoesNotContain(typeof(ComplianceEngine).Assembly.GetReferencedAssemblies(), a => a.Name!.Contains("Gateway", StringComparison.OrdinalIgnoreCase) || a.Name.Contains("Agent", StringComparison.OrdinalIgnoreCase) || a.Name.StartsWith("XFS", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

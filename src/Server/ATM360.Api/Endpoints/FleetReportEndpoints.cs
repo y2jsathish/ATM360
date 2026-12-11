@@ -86,7 +86,7 @@ public static class FleetReportEndpoints
             return ReadEndpoints.Problem(400, "Unknown format or vendor.");
         }
 
-        var r = await s.RunAsync(new ReportRequest(id, b?.Bank, b?.Region, vendor), f, h.User.ActorName(o.Value.Auth), FleetEndpoints.Scope(h, o.Value.Auth), ct);
+        var r = await s.RunAsync(new Atm360.FleetReporting.ReportRequest(id, b?.Bank, b?.Region, vendor), f, h.User.ActorName(o.Value.Auth), FleetEndpoints.Scope(h, o.Value.Auth), ct);
         if (!r.Ok)
         {
             return Reply(r, x => x);

@@ -265,7 +265,7 @@ public sealed class FirmwareCatalogue(IFirmwareStore store, TimeProvider time)
             Manufacturer = string.IsNullOrWhiteSpace(r.Manufacturer) ? null : r.Manufacturer.Trim(),
             ModelPattern = r.ModelPattern.Trim(),
             FirmwareVersion = r.FirmwareVersion.Trim(),
-            Sha256 = r.Sha256.ToLowerInvariant(),
+            Sha256 = (r.Sha256 ?? string.Empty).ToLowerInvariant(),
             SizeBytes = r.SizeBytes,
             StorageRef = r.StorageRef.Trim(),
             ReleaseNotesRef = string.IsNullOrWhiteSpace(r.ReleaseNotesRef) ? null : r.ReleaseNotesRef.Trim(),

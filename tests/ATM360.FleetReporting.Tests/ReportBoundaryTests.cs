@@ -41,7 +41,7 @@ public class ReportBoundaryTests
         var refs = Regex.Matches(csproj, "<ProjectReference\\s+Include=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
         Assert.All(refs, r => Assert.StartsWith("..\\ATM360.", r, StringComparison.Ordinal));
         Assert.DoesNotContain(refs, r => r.Contains("Gateway", StringComparison.OrdinalIgnoreCase) || r.Contains("Agent", StringComparison.OrdinalIgnoreCase) || r.Contains("Xfs", StringComparison.OrdinalIgnoreCase) || r.Contains("Remote", StringComparison.OrdinalIgnoreCase));
-        Assert.Empty(typeof(ReportRenderer).Assembly.GetReferencedAssemblies().Where(a => a.Name!.Contains("Gateway", StringComparison.OrdinalIgnoreCase) || a.Name.Contains("Agent", StringComparison.OrdinalIgnoreCase) || a.Name.StartsWith("XFS", StringComparison.OrdinalIgnoreCase)));
+        Assert.DoesNotContain(typeof(ReportRenderer).Assembly.GetReferencedAssemblies(), a => a.Name!.Contains("Gateway", StringComparison.OrdinalIgnoreCase) || a.Name.Contains("Agent", StringComparison.OrdinalIgnoreCase) || a.Name.StartsWith("XFS", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -58,14 +58,14 @@ public class ReportBoundaryTests
     }
 
     [Fact]
-    public void Report_definitions_and_columns_have_no_financial_or_secret_words()
+    public async Task Report_definitions_and_columns_have_no_financial_or_secret_words()
     {
         var now = DateTimeOffset.UtcNow;
         var clock = new FixedClock(now);
         var assets = new Atm360.AssetManagement.AssetService(new Atm360.AssetManagement.InMemoryAssetStore(), new Atm360.AssetManagement.FleetManagementOptions { Enabled = true }, clock);
         var provider = new AssetRegisterReport(assets, clock);
-        Assert.False(Words(provider.Definition.Id + " " + provider.Definition.Title + " " + provider.Definition.Description).Any(w => Banned.Contains(w)));
-        var table = provider.RunAsync(new ReportRequest(provider.Definition.Id, null, null, null), Atm360.AssetManagement.FleetScope.All, 10, CancellationToken.None).GetAwaiter().GetResult();
+        Assert.DoesNotContain(Words(provider.Definition.Id + " " + provider.Definition.Title + " " + provider.Definition.Description), w => Banned.Contains(w));
+        var table = await provider.RunAsync(new ReportRequest(provider.Definition.Id, null, null, null), Atm360.AssetManagement.FleetScope.All, 10, CancellationToken.None);
         foreach (var c in table.Columns)
         {
             Assert.False(Words(c).Any(w => Banned.Contains(w)), $"Column {c} looks financial or secret.");
