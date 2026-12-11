@@ -42,3 +42,17 @@
 | [ ] | Firmware file store and who may read it decided; `StorageRef` convention agreed | Security and vendor owners |
 | [ ] | Decide whether baselines must be per bank | Product |
 | [ ] | Advice and drift measured on a large fleet; database-side roll-up if needed | Never measured |
+
+## 18F Certificates
+
+| Done | Item | Evidence or owner |
+|---|---|---|
+| [x] | Off unless `FleetManagement:Certificates:Enabled`; endpoints do not exist otherwise | `FleetCertificateEndpointTests` (written, not yet run) |
+| [x] | Register holds public facts only; key material, PEM markers and passwords are refused | `CertificateTests`, `CertificateBoundaryTests` (written, not yet run) |
+| [x] | A newer certificate supersedes the older one and completes an open renewal; scope applies to every read and write | `CertificateTests`, `FleetCertificateEndpointTests` (written, not yet run) |
+| [x] | Script has no secret or financial columns and no DELETE grant | `CertificateBoundaryTests` (written, not yet run) |
+| [ ] | `db/24_Certificates.sql` applied to SQL Server | DBA. Never run |
+| [ ] | `SqlCertificateStore` tested against SQL Server | No SQL tests exist yet |
+| [ ] | Decide the feed (CA export or scan) and who runs it | Security and PKI owners |
+| [ ] | Decide whether agent mTLS validation should record certificates it sees (not done: auth hot path) | Separate reviewed change |
+| [ ] | Reconcile the register's revoked list with the API's configured revocation list | Operations. The register's list is advisory |

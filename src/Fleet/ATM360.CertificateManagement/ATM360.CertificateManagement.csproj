@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.CertificateManagement</AssemblyName>
+    <RootNamespace>Atm360.CertificateManagement</RootNamespace>
+    <Description>Phase 18F: certificate register (public metadata only), expiry and policy assessment, renewal tracking and an advisory revocation list. It never holds private key material and never installs or removes a certificate.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.AssetManagement\ATM360.AssetManagement.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.CertificateManagement.Tests" />
+  </ItemGroup>
+</Project>

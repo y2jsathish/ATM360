@@ -30,6 +30,7 @@ sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 20_VynamicView.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 21_AssetRepository.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 22_Inventory.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 23_Firmware_Configuration.sql
+sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 24_Certificates.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 99_Validate.sql
 ```
 
