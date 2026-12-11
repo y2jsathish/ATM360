@@ -69,6 +69,31 @@ public sealed class EventMonitor : IDisposable
     public static ValueTask RegisterAsync(IXfsSession session, XfsEventClass classes = XfsEventClass.All, CancellationToken ct = default) =>
         session.RegisterAsync(classes, ct);
 
+    private long _synthetic;
+
+    /// <summary>
+    /// Adds an event the Explorer produced itself (for example a status change seen by polling) to the same list, pause handling and
+    /// notifications as events from the XFS manager. Its sequence number starts at 1,000,000,000 so it never collides with a real one.
+    /// </summary>
+    public void Publish(Func<long, ExplorerEvent> build)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        var e = build(1_000_000_000L + Interlocked.Increment(ref _synthetic));
+        _ = Interlocked.Increment(ref _total);
+        lock (_gate)
+        {
+            if (_paused)
+            {
+                _held.Add(e);
+                return;
+            }
+
+            Append(e);
+        }
+
+        EventReceived?.Invoke(e);
+    }
+
     public void Pause()
     {
         lock (_gate)

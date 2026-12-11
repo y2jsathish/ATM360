@@ -65,6 +65,25 @@ public sealed partial class EventsViewModel : TabViewModel
         _status("Registered for events on all connected services.");
     }
 
+    [ObservableProperty]
+    private bool _watching;
+
+    [RelayCommand]
+    private void ToggleWatch()
+    {
+        if (_session.Watching)
+        {
+            _session.StopWatch();
+        }
+        else
+        {
+            _session.StartWatch();
+        }
+
+        Watching = _session.Watching;
+        _status(Watching ? "Watching: status of card reader, dispenser, acceptor, sensors and printer is read every second; changes appear as STATUS_CHANGE." : "Watch stopped.");
+    }
+
     [RelayCommand]
     private void TogglePause()
     {

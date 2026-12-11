@@ -27,3 +27,7 @@ Colours: **green** healthy or connected, **amber** warning or busy, **red** erro
 
 ## What the tool will never do
 Dispense or retract cash, capture or eject a card, perform any PIN operation, run a transaction, or perform any financial operation. If something you did made the tool appear to do one of these, stop and report it: it would be a defect.
+
+
+## Watch changes (Events tab)
+The DN200V does not push card in/out events while the card reader is idle. Press **Watch changes on / off** after connecting: the Explorer reads the status of the card reader, dispenser, acceptor, sensors and printer once a second (WFSGetInfo, read-only) and adds a `STATUS_CHANGE` event for every difference (for example `Media: NotPresent → Present`). The first read of each device is a `STATUS_BASELINE`. Unchanged reads are not stored. Safe door and device-status events that the manager does push still arrive as normal events.

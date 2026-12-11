@@ -216,6 +216,101 @@ public sealed class ExplorerSession : IAsyncDisposable
         }
     }
 
+    private CancellationTokenSource? _watch;
+
+    public bool Watching => _watch is not null;
+
+    /// <summary>Device classes whose changes matter in the field and that the XFS manager does not push on this DN (card reader) or may not.</summary>
+    private static readonly DeviceClassId[] Watched = [DeviceClassId.Idc, DeviceClassId.Cdm, DeviceClassId.Cim, DeviceClassId.Siu, DeviceClassId.Ptr];
+
+    /// <summary>
+    /// Polls the status of the connected card reader, dispenser, acceptor, sensors and printer (WFSGetInfo, read-only) and publishes every
+    /// change as an event named STATUS_CHANGE. A read that did not change is neither stored nor traced, so a long watch stays small.
+    /// </summary>
+    public void StartWatch(TimeSpan? interval = null)
+    {
+        if (_watch is not null)
+        {
+            return;
+        }
+
+        var every = interval ?? TimeSpan.FromSeconds(1);
+        var cts = new CancellationTokenSource();
+        _watch = cts;
+        Trace.Record(TraceKind.Note, null, $"Watch started: polling status every {every.TotalSeconds:0.#} s; changes appear as STATUS_CHANGE events.");
+        _ = Task.Run(() => WatchLoopAsync(every, cts.Token));
+    }
+
+    public void StopWatch()
+    {
+        var cts = Interlocked.Exchange(ref _watch, null);
+        if (cts is null)
+        {
+            return;
+        }
+
+        cts.Cancel();
+        cts.Dispose();
+        Trace.Record(TraceKind.Note, null, "Watch stopped.");
+    }
+
+    private async Task WatchLoopAsync(TimeSpan every, CancellationToken ct)
+    {
+        var last = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        while (!ct.IsCancellationRequested)
+        {
+            foreach (var c in Connectivity.Connections.Where(c => c.State == ConnectionState.Connected && Array.IndexOf(Watched, c.DeviceClass) >= 0))
+            {
+                try
+                {
+                    var session = Connectivity.GetSession(c.LogicalName);
+                    if (session is null)
+                    {
+                        continue;
+                    }
+
+                    var capture = await Reader.ReadStatusAsync(session, c.DeviceClass, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                    var now = StatusChangeDetector.Flatten(capture);
+                    var changes = last.TryGetValue(c.LogicalName, out var before) ? StatusChangeDetector.Diff(before, now) : null;
+                    last[c.LogicalName] = now;
+                    if (changes is { Count: 0 })
+                    {
+                        continue;
+                    }
+
+                    lock (_gate)
+                    {
+                        _statuses.Add(capture);
+                    }
+
+                    Trace.RecordStatus(capture);
+                    _ = Store.SaveStatus(SessionId, capture);
+                    var name = changes is null ? "STATUS_BASELINE" : "STATUS_CHANGE";
+                    var data = changes is null ? string.Join("; ", now.Where(kv => !kv.Key.StartsWith("extra.", StringComparison.Ordinal)).Select(kv => $"{kv.Key}={kv.Value}")) : string.Join("; ", changes);
+                    var severity = changes is null ? Severity.Info : capture.Health == HealthColor.Red ? Severity.Error : capture.Health == HealthColor.Amber ? Severity.Warning : Severity.Info;
+                    Events.Publish(seq => new ExplorerEvent(seq, _time.GetUtcNow(), c.LogicalName, c.DeviceClass, ExplorerEventClass.Diagnostic, 0, name, data, severity, 0));
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Trace.Record(TraceKind.Note, c.LogicalName, $"Watch read failed: {ex.Message}");
+                }
+            }
+
+            try
+            {
+                await Task.Delay(every, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
     /// <summary>What the last <see cref="StartEventsAsync"/> established, for the report and the Events tab.</summary>
     public string? EventDiagnostics { get; private set; }
 
