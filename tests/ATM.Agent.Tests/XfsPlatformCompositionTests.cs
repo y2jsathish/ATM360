@@ -1,3 +1,4 @@
+using Atm360.Xfs.Platform.Registry;
 using Atm360.Xfs.Platform.Configuration;
 using Microsoft.Extensions.Configuration;
 
@@ -40,4 +41,44 @@ public sealed class XfsPlatformCompositionTests
         Assert.Contains(errors, e => e.Contains("VendorOverride", StringComparison.Ordinal));
         Assert.Contains(errors, e => e.Contains("DllPath is required", StringComparison.Ordinal));
     }
+}
+
+public sealed class DeviceDiscoveryReportTests
+{
+    private static XfsRegistryHiveView View(params (string Name, string Class)[] services) =>
+        new("HKU .DEFAULT", "64-bit", true, [.. services.Select(s => new XfsLogicalServiceEntry(s.Name, s.Class, "Provider", null, null, null))], []);
+
+    [Fact]
+    public void Lists_services_once_and_offers_a_snippet_with_the_mapped_class()
+    {
+        var text = DeviceDiscoveryReport.Render([View(("DN_CardReader", "IDC"), ("DN_Cash", "CDM30")), View(("dn_cardreader", "IDC"))], "diebold-nixdorf");
+
+        Assert.Contains("2 logical service(s) found", text, StringComparison.Ordinal);
+        Assert.Contains("\"LogicalName\": \"DN_CardReader\", \"DeviceClass\": \"CardReader\"", text, StringComparison.Ordinal);
+        Assert.Contains("\"LogicalName\": \"DN_Cash\", \"DeviceClass\": \"CashDispenser\"", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Classes_the_agent_does_not_monitor_are_named_but_not_offered()
+    {
+        var text = DeviceDiscoveryReport.Render([View(("Cam1", "CAM"))], "generic");
+
+        Assert.Contains("Not offered", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"LogicalName\": \"Cam1\"", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_empty_registry_says_so()
+    {
+        Assert.Contains("No XFS logical services", DeviceDiscoveryReport.Render([View()], "generic"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("IDC", "CardReader")]
+    [InlineData("CDM30", "CashDispenser")]
+    [InlineData("ptr", "ReceiptPrinter")]
+    [InlineData("PIN", "PinPad")]
+    [InlineData("SIU", "Siu")]
+    [InlineData("CAM", null)]
+    public void Class_text_maps_to_device_class(string text, string? expected) => Assert.Equal(expected, DeviceDiscoveryReport.ClassFor(text));
 }

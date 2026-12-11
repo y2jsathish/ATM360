@@ -56,3 +56,7 @@ No result of those lab runs is claimed here.
 - Nothing in this document was compiled or executed.
 - Whether `msxfs.dll` also exists in System32 on the DN image was not checked (still open from the original audit).
 - NCR, Hyosung, GRG and OKI profiles have no field evidence; see `MULTI-VENDOR-READINESS.md` (later PR).
+
+## Update: R5 implemented
+
+`ATM360.Agent.exe --discover-devices` (`ATM.Agent.Hosting/DeviceDiscovery.cs`, `DeviceDiscoveryReport`) prints the logical services found by `XfsRegistryCatalog` and a `Monitoring:Devices` snippet. It changes nothing. The DeviceClass is mapped from the XFS class text (IDC, CDM, PTR, PIN, SIU); other classes are listed but not offered. Not compiled, not run on Windows. R3, R4, R6, R7 remain open; note R6: `XfsPlatformCompositionTests` already tests option binding, so the open part is only the profile-to-`XfsOptions`/pump wiring.

@@ -16,10 +16,10 @@ Status as read from source on `main` on 2026-12-11. "Source" means the code is p
 | 10 | Registry roots configurable | Done | Not by this review | `Xfs:RegistrySearchRoots` |
 | 11 | Config validated early | Done | n/a | `ConfigurationValidator`, `XfsPlatformOptionsValidator` |
 | 12 | Logical names checked against registry | Warn only | Not by this review | `XfsLogicalNameAudit` |
-| 13 | Logical names offered from registry | **Open** | n/a | R5 in `M5-COMPLETE.md` |
+| 13 | Logical names offered from registry | Done (`--discover-devices`, read-only, Windows) | Not run on a DN200V | `DeviceDiscoveryReport`; unit tests cover the formatting only, not the registry read |
 | 14 | Probe reports searched locations | **Open** | n/a | R3 |
 | 15 | Machine vs session vendor mismatch logged | **Open** | n/a | R4 |
-| 16 | Composition wiring test | **Open** | n/a | R6 |
+| 16 | Composition wiring test | **Open** (config binding is tested in `XfsPlatformCompositionTests`; the profile-to-options wiring is not) | n/a | R6 |
 | 17 | Agent matches Explorer on DN200V: 11 of 11 open, safe door events, card reader polled | n/a | **Not run** | Lab task |
 | 18 | Old status lines updated | **Open** | n/a | R7 |
 
