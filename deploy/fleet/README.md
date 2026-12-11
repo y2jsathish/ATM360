@@ -2,12 +2,12 @@
 
 Everything is off until you turn it on. Order:
 
-1. Apply `db/21_AssetRepository.sql`, `db/22_Inventory.sql`, `db/23_Firmware_Configuration.sql`, `db/24_Certificates.sql`, then `db/25_Provisioning.sql` (after scripts 1 to 20). Both are re-runnable.
+1. Apply `db/21_AssetRepository.sql`, `db/22_Inventory.sql`, `db/23_Firmware_Configuration.sql`, `db/24_Certificates.sql`, `db/25_Provisioning.sql`, then `db/26_Release_Change.sql` (after scripts 1 to 20). Both are re-runnable.
 2. Merge `appsettings.Fleet.example.json` into the API host settings. Set `FleetManagement:Enabled` to `true`. Set `FleetManagement:Inventory:Enabled` to `true` only when you want the sync job (it reads `core.ATMDevice` and `core.HostTelemetry`; it contacts no terminal).
 3. Give users a bank claim (`atm360_bank`, one value per bank) next to their existing region or vendor claims, or the all-scope claim. A user with neither sees nothing. Writes need the Administrator role.
    Set `FleetManagement:Firmware:Enabled` to `true` for the firmware catalogue, firmware advice, baselines and drift. It needs inventory data to say anything useful.
    Set `FleetManagement:Certificates:Enabled` to `true` for the certificate register, expiry report and renewal tracking. Something has to feed it: record certificates with `POST /api/v1/fleet/certificates` from a CA export or scan. It never reads a certificate from a terminal.
-   Set `FleetManagement:Provisioning:Enabled` to `true` for provisioning and decommissioning cases. Give the people who approve and complete cases their own Administrator logins: the API takes the approver from the token and refuses the person who opened the case.
+   Set `FleetManagement:Provisioning:Enabled` to `true` for provisioning and decommissioning cases. The same switch turns on change requests, freeze windows and release plans. Give the people who approve and complete cases, changes and releases their own Administrator logins: the API takes the approver from the token and refuses the person who opened the case.
 4. Define banks, regions and sites (`POST /api/v1/fleet/banks`, `/banks/{bank}/regions`, `/banks/{bank}/sites`), then register assets.
 5. Run `GET /api/v1/fleet/reconciliation` (all-bank scope) to see which monitored terminals have no asset and what does not match. `POST /api/v1/fleet/reconciliation/apply` links only exact, unambiguous matches.
 
