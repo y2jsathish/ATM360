@@ -1,0 +1,48 @@
+<UserControl x:Class="Atm360.Dashboard.Views.OperationsAnalyticsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Operational analytics" Style="{StaticResource Heading}"/>
+        <Border DockPanel.Dock="Top" Background="#FDECEA" Padding="10,6" Margin="0,0,0,8" Visibility="{Binding ErrorMessage, Converter={StaticResource NullToCollapsed}}">
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" AutomationProperties.Name="Error"/>
+        </Border>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Period (days)" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ComboBox ItemsSource="{Binding DayChoices}" SelectedItem="{Binding Days}" Width="80" AutomationProperties.Name="Period in days"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                    <TextBlock Text="Mean time to repair" FontWeight="SemiBold"/><TextBlock Grid.Column="1" Text="{Binding MttrText}"/>
+                    <TextBlock Grid.Row="1" Text="Mean time between failures" FontWeight="SemiBold"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MtbfText}"/>
+                    <TextBlock Grid.Row="2" Text="Command success rate" FontWeight="SemiBold"/><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CommandSuccessText}"/>
+                    <TextBlock Grid.Row="3" Text="Incidents recovered" FontWeight="SemiBold"/><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding RecoveryText}"/>
+                    <TextBlock Grid.Row="4" Text="Automatic healing success" FontWeight="SemiBold"/><TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding AutoHealText}"/>
+                    <TextBlock Grid.Row="5" Text="Agent stability" FontWeight="SemiBold"/><TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding StabilityText}"/>
+                </Grid>
+                <TextBlock Text="Most restarted ATMs" Style="{StaticResource Heading}" FontSize="15"/>
+                <DataGrid ItemsSource="{Binding Report.MostRestartedAtms}" MaxHeight="200" AutomationProperties.Name="Most restarted ATMs">
+                    <DataGrid.Columns><DataGridTextColumn Header="Terminal" Binding="{Binding Key}"/><DataGridTextColumn Header="Restarts" Binding="{Binding Count}"/></DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="Most frequent failures" Style="{StaticResource Heading}" FontSize="15" Margin="0,12,0,8"/>
+                <DataGrid ItemsSource="{Binding Report.MostFrequentFailures}" MaxHeight="200" AutomationProperties.Name="Most frequent failures">
+                    <DataGrid.Columns><DataGridTextColumn Header="Alert type" Binding="{Binding Key}"/><DataGridTextColumn Header="Incidents" Binding="{Binding Count}"/></DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="Least stable agents" Style="{StaticResource Heading}" FontSize="15" Margin="0,12,0,8"/>
+                <DataGrid ItemsSource="{Binding Report.AgentStability.Worst}" MaxHeight="200" AutomationProperties.Name="Least stable agents">
+                    <DataGrid.Columns><DataGridTextColumn Header="Terminal" Binding="{Binding Key}"/><DataGridTextColumn Header="Unclean restarts" Binding="{Binding Count}"/></DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="Workload" Style="{StaticResource Heading}" FontSize="15" Margin="0,12,0,8"/>
+                <TextBlock Text="Activity counts to balance work and find approval bottlenecks. They are not a measure of quality." Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+                <DataGrid ItemsSource="{Binding Report.Workload}" MaxHeight="240" AutomationProperties.Name="Workload">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Person" Binding="{Binding Person}"/><DataGridTextColumn Header="Requested" Binding="{Binding Requested}"/>
+                        <DataGridTextColumn Header="Completed" Binding="{Binding Completed}"/><DataGridTextColumn Header="Failed" Binding="{Binding Failed}"/>
+                        <DataGridTextColumn Header="Approvals" Binding="{Binding Approvals}"/><DataGridTextColumn Header="Median approval (min)" Binding="{Binding MedianApprovalMinutes}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <ItemsControl ItemsSource="{Binding Report.Notes}" Margin="0,8,0,0"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Caption}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

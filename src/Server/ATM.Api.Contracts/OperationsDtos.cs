@@ -1,0 +1,17 @@
+namespace Atm360.Api.Contracts;
+
+/// <summary>Phase 17 operations screens: what the dashboard sends and receives. Moved here from the API project so the dashboard shares the same types.</summary>
+public sealed record SubmitCommandRequest(string TerminalId, string Type, Dictionary<string, string>? Parameters, string Reason, string IdempotencyKey, string? ChangeTicket = null);
+
+public sealed record ApproveRequest(string? Comment);
+
+public sealed record CancelRequest(string? Reason);
+
+public sealed record ApprovalDto(string Approver, DateTimeOffset AtUtc, string? Comment);
+
+public sealed record CommandDto(
+    Guid Id, Guid CorrelationId, string TerminalId, string Type, string Level, string State, IReadOnlyDictionary<string, string> Parameters, string Reason, string? ChangeTicket,
+    string RequestedBy, DateTimeOffset CreatedUtc, DateTimeOffset ExpiresUtc, DateTimeOffset StateChangedUtc, int ApprovalsRequired, IReadOnlyList<ApprovalDto> Approvals,
+    bool EmergencyOverride, int DeliveryAttempts, string? Result, string? Error);
+
+public sealed record CommandTypeDto(string Type, string Title, string Level, int ApprovalsRequired, bool Enabled, IReadOnlyList<string> Parameters);

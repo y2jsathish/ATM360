@@ -10,5 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Server\ATM.Api.Contracts\ATM.Api.Contracts.csproj" />
+    <ProjectReference Include="..\..\RemoteOperations\ATM360.OperationsAnalytics\ATM360.OperationsAnalytics.csproj" />
   </ItemGroup>
 </Project>

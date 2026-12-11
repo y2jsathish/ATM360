@@ -10,6 +10,8 @@
         <DataTemplate DataType="{x:Type vm:AtmDetailViewModel}"><views:AtmDetailView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AlertsViewModel}"><views:AlertsView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:CashAttentionViewModel}"><views:CashView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:OperationsViewModel}"><views:OperationsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:OperationsAnalyticsViewModel}"><views:OperationsAnalyticsView/></DataTemplate>
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>
@@ -24,7 +26,7 @@
             </DockPanel>
         </Border>
         <Border DockPanel.Dock="Left" Background="{StaticResource NavBrush}" Width="170">
-            <ItemsControl ItemsSource="{Binding Pages}" Margin="0,12">
+            <ItemsControl ItemsSource="{Binding VisiblePages}" Margin="0,12">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Button Content="{Binding Title}" Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"

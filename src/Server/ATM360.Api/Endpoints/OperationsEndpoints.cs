@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Atm360.Api.Contracts;
 using Atm360.Api.Security;
 using Atm360.CommandGateway;
 using Atm360.Diagnostics;
@@ -9,28 +10,13 @@ using Microsoft.Extensions.Options;
 
 namespace Atm360.Api.Endpoints;
 
-public sealed record SubmitCommandRequest(string TerminalId, string Type, Dictionary<string, string>? Parameters, string Reason, string IdempotencyKey, string? ChangeTicket = null);
-
 public sealed record LogsRequest(string TerminalId, string Source, int? SinceMinutes, int? MaxMegabytes, string Reason, string IdempotencyKey, string? ChangeTicket = null);
 
 public sealed record DiagnosticRequest(string TerminalId, string? Format, string Reason, string IdempotencyKey, string? ChangeTicket = null);
 
 public sealed record EvidenceRequest(string TerminalId, int? SinceMinutes, string Reason, string IdempotencyKey, string? ChangeTicket = null);
 
-public sealed record ApproveRequest(string? Comment);
-
 public sealed record OverrideRequest(string Reason);
-
-public sealed record CancelRequest(string? Reason);
-
-public sealed record ApprovalDto(string Approver, DateTimeOffset AtUtc, string? Comment);
-
-public sealed record CommandDto(
-    Guid Id, Guid CorrelationId, string TerminalId, string Type, string Level, string State, IReadOnlyDictionary<string, string> Parameters, string Reason, string? ChangeTicket,
-    string RequestedBy, DateTimeOffset CreatedUtc, DateTimeOffset ExpiresUtc, DateTimeOffset StateChangedUtc, int ApprovalsRequired, IReadOnlyList<ApprovalDto> Approvals,
-    bool EmergencyOverride, int DeliveryAttempts, string? Result, string? Error);
-
-public sealed record CommandTypeDto(string Type, string Title, string Level, int ApprovalsRequired, bool Enabled, IReadOnlyList<string> Parameters);
 
 /// <summary>
 /// Operator side of Phase 17 (<c>/api/v1/operations</c>). Mapped only when <c>RemoteOperations:Enabled</c> is true. Every submit goes through the

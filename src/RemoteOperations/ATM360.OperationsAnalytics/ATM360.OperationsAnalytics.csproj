@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.OperationsAnalytics</AssemblyName>
+    <RootNamespace>Atm360.OperationsAnalytics</RootNamespace>
+    <Description>Phase 17O: operational analytics (restarts, failures, stability, MTTR, MTBF, success rates, workload). Pure calculations over records the caller supplies; no I/O.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.OperationsAnalytics.Tests" />
+  </ItemGroup>
+</Project>

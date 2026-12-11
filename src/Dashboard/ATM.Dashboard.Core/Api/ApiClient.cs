@@ -76,7 +76,7 @@ public interface IDashboardApi
     Task<ApiResult<AlertDto>> ExecuteAlertCommandAsync(Guid alertId, AlertCommand command, string? etag, string? text, DateTimeOffset? until, CancellationToken ct);
 }
 
-public sealed class DashboardApiClient(HttpClient http, ITokenProvider tokens) : IDashboardApi
+public sealed partial class DashboardApiClient(HttpClient http, ITokenProvider tokens) : IDashboardApi, IOperationsApi
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
