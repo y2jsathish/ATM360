@@ -2,6 +2,8 @@ using Atm360.Xfs;
 using Atm360.Xfs.Core;
 using Atm360.Xfs.Events;
 using Atm360.Xfs.Native;
+using Atm360.Xfs.Platform.Negotiation;
+using Atm360.Xfs.Platform.Profiles;
 using Atm360.XfsExplorer.Core;
 using Microsoft.Extensions.Logging;
 
@@ -66,44 +68,24 @@ public sealed class ExplorerXfsHost : IAsyncDisposable
     /// <summary>Version range that WFSOpen accepted, per logical name (for the report).</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, string> NegotiatedVersions { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly XfsVersionRange Default = new(new XfsVersion(2, 0), new XfsVersion(3, 50));
-    private static readonly XfsVersionRange Wide = new(new XfsVersion(1, 0), new XfsVersion(3, 50));
+    /// <summary>Shared negotiator: remembers which version encoding worked for each logical name.</summary>
+    public IXfsVersionNegotiator Negotiator { get; } = new XfsVersionNegotiator();
 
-    /// <summary>Ranges tried in order when WFSOpen answers with a version error.</summary>
-    internal static readonly XfsVersionRange[] VersionAttempts =
-    [
-        Default,
-        Default with { WordsSwapped = true },
-        Wide,
-        Wide with { WordsSwapped = true },
-    ];
-
-    private static bool IsVersionError(XfsException ex) => ex.ResultCode is -2 or -3 or -44 or -45 or -46 or -47;
+    /// <summary>The vendor profile whose WFSOpen attempt order is used. Generic until discovery has identified the vendor.</summary>
+    public IXfsVendorProfile Profile { get; set; } = XfsVendorProfiles.Generic;
 
     public async ValueTask<IXfsSession> OpenAsync(string logicalName, DeviceClassId deviceClass, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
-        XfsException? last = null;
-        foreach (var range in VersionAttempts)
-        {
-            try
+        var result = await Negotiator.NegotiateAsync(logicalName, Profile.OpenVersionAttempts, async (range, ct) =>
+            await Manager.OpenSessionAsync(new XfsOpenOptions
             {
-                var session = await Manager.OpenSessionAsync(new XfsOpenOptions
-                {
-                    LogicalName = logicalName,
-                    ServiceClass = (XfsServiceClass)(int)deviceClass,
-                    OpenTimeout = timeout ?? TimeSpan.FromSeconds(30),
-                    ServiceVersions = range,
-                }, cancellationToken).ConfigureAwait(false);
-                NegotiatedVersions[logicalName] = range.ToString();
-                return session;
-            }
-            catch (XfsException ex) when (IsVersionError(ex))
-            {
-                last = ex;
-            }
-        }
-
-        throw last!;
+                LogicalName = logicalName,
+                ServiceClass = (XfsServiceClass)(int)deviceClass,
+                OpenTimeout = timeout ?? TimeSpan.FromSeconds(30),
+                ServiceVersions = range,
+            }, ct).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        NegotiatedVersions[logicalName] = result.Range.ToString();
+        return result.Value;
     }
 
     public ValueTask DisposeAsync() => Manager.DisposeAsync();

@@ -1,4 +1,7 @@
 using System.Runtime.InteropServices;
+using Atm360.Xfs.Platform.Configuration;
+using Atm360.Xfs.Platform.Discovery;
+using Atm360.Xfs.Platform.Profiles;
 using Atm360.XfsExplorer.Core;
 
 namespace Atm360.XfsExplorer.Diagnostics;
@@ -12,43 +15,20 @@ public sealed record MachineFacts(string MachineName, string OsDescription, stri
         OperatingSystem.IsWindows() ? Path.Combine(Path.GetDirectoryName(Environment.SystemDirectory) ?? string.Empty, "SysWOW64") : null);
 }
 
-/// <summary>Detects which ATM platform the machine looks like. Evidence-based and conservative: "Unknown" beats a wrong guess.</summary>
+/// <summary>Detects which ATM platform the machine looks like, using the shared profile resolver. Evidence-based and conservative: "Unknown" beats a wrong guess.</summary>
 public static class VendorDetector
 {
-    private static readonly (string Vendor, string[] Needles)[] Rules =
-    [
-        ("Diebold Nixdorf (ProBase)", ["diebold", "nixdorf", "probase", "dn_", "wincor"]),
-        ("NCR (APTRA)", ["ncr", "aptra"]),
-        ("Hyosung", ["hyosung", "nautilus"]),
-        ("GRG", ["grg"]),
-        ("OKI", ["oki"]),
-    ];
-
     public static (string? Vendor, string? Evidence) Detect(IEnumerable<string?> hints)
     {
-        var list = hints.Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h!).ToList();
-        foreach (var (vendor, needles) in Rules)
-        {
-            foreach (var hint in list)
-            {
-                foreach (var needle in needles)
-                {
-                    if (hint.Contains(needle, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return (vendor, $"'{hint}' contains '{needle}'");
-                    }
-                }
-            }
-        }
-
-        return (null, null);
+        var r = new XfsVendorProfileResolver().Resolve(hints);
+        return ReferenceEquals(r.Profile, XfsVendorProfiles.Generic) ? (null, null) : (r.Profile.DisplayName, r.Evidence);
     }
 }
 
 public sealed class EnvironmentDiscoveryOptions
 {
-    /// <summary>Where the XFS manager DLL is looked for after the explicit override. Order matters. {SYS} and {WOW} expand to System32 and SysWOW64.</summary>
-    public List<string> XfsDllCandidates { get; } = ["{WOW}\\msxfs.dll", "{SYS}\\msxfs.dll", "C:\\ProBase\\bin\\msxfs.dll", "msxfs.dll"];
+    /// <summary>Shared platform settings: extra DLL folders, registry roots, vendor override. The search order is the platform's.</summary>
+    public XfsPlatformOptions Platform { get; } = new();
 
     public string? XfsDllOverride { get; set; }
 
@@ -66,34 +46,7 @@ public sealed class EnvironmentDiscovery(IRegistryReader registry, IFileProbe fi
         options ??= new EnvironmentDiscoveryOptions();
         var warnings = new List<string>();
 
-        string? dllPath = null;
-        if (!string.IsNullOrWhiteSpace(options.XfsDllOverride))
-        {
-            dllPath = files.Resolve(options.XfsDllOverride, []);
-            if (dllPath is null)
-            {
-                warnings.Add($"Configured XFS DLL '{options.XfsDllOverride}' was not found.");
-            }
-        }
-
-        foreach (var candidate in options.XfsDllCandidates)
-        {
-            if (dllPath is not null)
-            {
-                break;
-            }
-
-            var expanded = candidate.Replace("{SYS}", _machine.SystemDirectory, StringComparison.Ordinal)
-                .Replace("{WOW}", _machine.SysWow64Directory ?? _machine.SystemDirectory, StringComparison.Ordinal);
-            dllPath = files.Resolve(expanded, []);
-        }
-
-        var dllFacts = dllPath is null ? null : files.Describe(dllPath);
-        if (dllPath is null)
-        {
-            warnings.Add("XFS manager DLL (msxfs.dll) was not found. Install the vendor XFS manager, or set the DLL path in Settings.");
-        }
-
+        // registry first: provider and DLL names are vendor evidence for the shared discovery
         var dirs = new List<string> { _machine.SystemDirectory };
         if (_machine.SysWow64Directory is not null)
         {
@@ -101,6 +54,15 @@ public sealed class EnvironmentDiscovery(IRegistryReader registry, IFileProbe fi
         }
 
         var registryViews = new XfsRegistryScanner(registry, files).Scan(dirs);
+        var registryHints = registryViews.SelectMany(v => v.Providers.Select(p => p.Vendor).Concat(v.Providers.Select(p => p.DllName)).Concat(v.Providers.Select(p => p.Name))
+            .Concat(v.LogicalServices.Select(s => s.ProviderName))).ToList();
+
+        options.Platform.DllPath = options.XfsDllOverride;
+        var env = new XfsEnvironmentDiscovery(options.Platform, new FileProbeAdapter(files), new XfsMachineDirectories(_machine.SystemDirectory, _machine.SysWow64Directory),
+            hintSources: [new ListHintSource(registryHints)], time: _time).Discover(refresh: true);
+        warnings.AddRange(env.Warnings);
+        var dllPath = env.DllPath;
+        var dllFacts = dllPath is null ? null : files.Describe(dllPath);
         if (registryViews.All(v => !v.KeyPresent))
         {
             warnings.Add("No XFS configuration key found in either registry view (HKLM\\SOFTWARE\\XFS, HKLM\\SOFTWARE\\WOW6432Node\\XFS).");
@@ -119,9 +81,7 @@ public sealed class EnvironmentDiscovery(IRegistryReader registry, IFileProbe fi
             }
         }
 
-        var hints = registryViews.SelectMany(v => v.Providers.Select(p => p.Vendor).Concat(v.Providers.Select(p => p.DllName)).Concat(v.Providers.Select(p => p.Name))
-            .Concat(v.LogicalServices.Select(s => s.ProviderName))).Append(dllFacts?.Company);
-        var (vendor, _) = VendorDetector.Detect(hints);
+        var vendor = ReferenceEquals(env.Profile, XfsVendorProfiles.Generic) ? null : env.Profile.DisplayName;
 
         string? model = null;
         foreach (var (key, value) in options.ModelRegistryCandidates)

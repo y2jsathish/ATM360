@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Xfs.Platform</RootNamespace>
+    <AssemblyName>XFS.Platform</AssemblyName>
+    <Description>Shared XFS platform: environment discovery, version negotiation and vendor profiles. Consumed by the Agent, the XFS Explorer, vendor certification and the simulator.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\XFS.Contracts\XFS.Contracts.csproj" />
+    <ProjectReference Include="..\XFS.Core\XFS.Core.csproj" />
+    <ProjectReference Include="..\..\Devices\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

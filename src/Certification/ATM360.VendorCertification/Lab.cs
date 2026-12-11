@@ -9,6 +9,15 @@ public sealed class Lab(string root)
 {
     public string Root { get; } = root;
 
+    /// <summary>
+    /// Evidence folders created for every vendor. "evidence" is the original catch-all (test-case attachments referenced by results.json);
+    /// the others hold what the XFS Explorer exports: Environment (environment snapshots), Registry (XFS registry dumps), StatusCaptures and
+    /// EventCaptures (raw status and event captures), Mappings (observed raw-to-canonical tables), Certification (checklists, results),
+    /// Firmware (version inventory), Screenshots, ValidationReports (signed-off reports).
+    /// </summary>
+    public static IReadOnlyList<string> EvidenceFolders { get; } =
+        ["evidence", "Environment", "Registry", "StatusCaptures", "EventCaptures", "Mappings", "Certification", "Firmware", "Screenshots", "ValidationReports"];
+
     public string VendorDir(VendorType v) => Path.Combine(Root, Vendors.Folder(v));
 
     public AcceptanceCriteria LoadCriteria()
@@ -46,11 +55,14 @@ public sealed class Lab(string root)
         foreach (var v in Vendors.All)
         {
             var dir = VendorDir(v);
-            Directory.CreateDirectory(Path.Combine(dir, "evidence"));
-            var keep = Path.Combine(dir, "evidence", ".gitkeep");
-            if (!File.Exists(keep))
+            foreach (var folder in EvidenceFolders)
             {
-                File.WriteAllText(keep, string.Empty);
+                Directory.CreateDirectory(Path.Combine(dir, folder));
+                var keep = Path.Combine(dir, folder, ".gitkeep");
+                if (!File.Exists(keep))
+                {
+                    File.WriteAllText(keep, string.Empty);
+                }
             }
 
             var cases = Catalog.For(v);
