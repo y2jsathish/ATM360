@@ -27,6 +27,7 @@ sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 17_LivePresence.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 18_RemoteOperations.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 19_SelfHealing.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 20_VynamicView.sql
+sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 21_AssetRepository.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 99_Validate.sql
 ```
 

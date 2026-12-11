@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.AssetManagement</AssemblyName>
+    <RootNamespace>Atm360.AssetManagement</RootNamespace>
+    <Description>Phase 18A: fleet asset repository (banks, regions, sites, assets), lifecycle rules, scoping and reconciliation with monitored terminals. Records facts about machines; it has no path to a device and no financial concept.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.AssetManagement.Tests" />
+  </ItemGroup>
+</Project>
