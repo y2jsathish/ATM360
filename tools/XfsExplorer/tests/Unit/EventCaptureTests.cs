@@ -85,6 +85,33 @@ public class EventCaptureTests
     }
 
     [Fact]
+    public void RawDecoder_ReadsTheDeviceStatusSystemEvent_Layout()
+    {
+        var physical = Marshal.StringToHGlobalAnsi("DN_CdmRm4V");
+        var workstation = Marshal.StringToHGlobalAnsi("ADB0XXXX");
+        var payload = new byte[2 * nint.Size + 4];
+        BitConverter.GetBytes((long)physical).AsSpan(0, nint.Size).CopyTo(payload);
+        BitConverter.GetBytes((long)workstation).AsSpan(0, nint.Size).CopyTo(payload.AsSpan(nint.Size));
+        BitConverter.GetBytes(1).CopyTo(payload, 2 * nint.Size);
+        var (result, buffer) = MakeResult(XfsSystemEventIds.DeviceStatus, payload);
+        try
+        {
+            var view = new XfsResultView(result);
+            var p = Assert.IsType<RawEventPayload>(RawEventDecoder.Decode(in view, new AllReadable()));
+            Assert.Contains("state Offline (1)", p.Interpreted, StringComparison.Ordinal);
+            Assert.Contains("DN_CdmRm4V", p.Interpreted, StringComparison.Ordinal);
+            Assert.Contains("ADB0XXXX", p.Interpreted, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+            Marshal.FreeHGlobal(result);
+            Marshal.FreeHGlobal(physical);
+            Marshal.FreeHGlobal(workstation);
+        }
+    }
+
+    [Fact]
     public void Registry_UsesTheFallback_OnlyWhenNoSpecificDecoderMatches()
     {
         var (result, buffer) = MakeResult(9, [1]);

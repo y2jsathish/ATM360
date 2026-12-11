@@ -257,14 +257,14 @@ public sealed class XfsManager : IXfsManager, IXfsSessionHost
         ((IXfsSessionHost)this).PublishDiagnostic(XfsDiagnosticKind.MessagePumpFaulted, 0, XfsServiceClass.Unknown, ex.Message);
     }
 
-    /// <summary>Runs on the message pump thread. Decode, copy, enqueue, free. Nothing else (Phase 1 section 7.5 rule 1).</summary>
     /// <summary>
-    /// Raised on the pump thread for a WM_USER-range message that is not one of the documented WFS_* messages (WM_USER+0 to +11).
-    /// The payload is left untouched and is not freed, because it may not be a WFSRESULT. Diagnostic tools use this to see what a
+    /// Raised on the pump thread for a WM_USER-range message that is neither a completion (WM_USER+0 to +7) nor one of the configured event messages.
+    /// While a handler is subscribed the payload is left untouched and is not freed, because it may not be a WFSRESULT; with no handler the previous behaviour (free it) applies. Diagnostic tools use this to see what a
     /// vendor's manager really posts.
     /// </summary>
     public event Action<XfsWindowMessage>? UnrecognisedMessage;
 
+    /// <summary>Runs on the message pump thread. Decode, copy, enqueue, free. Nothing else (Phase 1 section 7.5 rule 1).</summary>
     private void OnWindowMessage(XfsWindowMessage message)
     {
         if (message.Message < XfsMessageIds.WmUser)
@@ -272,7 +272,7 @@ public sealed class XfsManager : IXfsManager, IXfsSessionHost
             return;
         }
 
-        if (message.Message > XfsMessageIds.SystemEvent)
+        if (UnrecognisedMessage is not null && !XfsMessageIds.IsCompletion(message.Message) && EventClassOf(message.Message) == XfsEventClass.None)
         {
             try
             {
@@ -340,16 +340,20 @@ public sealed class XfsManager : IXfsManager, IXfsSessionHost
         }
     }
 
+    private XfsEventClass EventClassOf(uint message)
+    {
+        var map = _options.EventMessages;
+        var offset = message - XfsMessageIds.WmUser;
+        return offset == map.Execute ? XfsEventClass.Execute
+            : offset == map.Service ? XfsEventClass.Service
+            : offset == map.User ? XfsEventClass.User
+            : offset == map.System ? XfsEventClass.System
+            : XfsEventClass.None;
+    }
+
     private void RaiseEvent(uint message, scoped in XfsResultView view)
     {
-        var eventClass = message switch
-        {
-            XfsMessageIds.ExecuteEvent => XfsEventClass.Execute,
-            XfsMessageIds.ServiceEvent => XfsEventClass.Service,
-            XfsMessageIds.UserEvent => XfsEventClass.User,
-            XfsMessageIds.SystemEvent => XfsEventClass.System,
-            _ => XfsEventClass.None,
-        };
+        var eventClass = EventClassOf(message);
         if (eventClass == XfsEventClass.None)
         {
             return; // timer and unknown messages are not events
