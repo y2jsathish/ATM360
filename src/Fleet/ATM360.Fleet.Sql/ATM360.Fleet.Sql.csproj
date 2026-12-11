@@ -9,6 +9,7 @@
     <ProjectReference Include="..\ATM360.AssetManagement\ATM360.AssetManagement.csproj" />
     <ProjectReference Include="..\ATM360.Inventory\ATM360.Inventory.csproj" />
     <ProjectReference Include="..\ATM360.FirmwareManagement\ATM360.FirmwareManagement.csproj" />
+    <ProjectReference Include="..\ATM360.CertificateManagement\ATM360.CertificateManagement.csproj" />
     <ProjectReference Include="..\..\Server\ATM.Server.Data\ATM.Server.Data.csproj" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Options" />

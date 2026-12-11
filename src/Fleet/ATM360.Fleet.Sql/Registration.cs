@@ -1,4 +1,5 @@
 using Atm360.AssetManagement;
+using Atm360.CertificateManagement;
 using Atm360.FirmwareManagement;
 using Atm360.Inventory;
 using Microsoft.Extensions.Configuration;
@@ -23,7 +24,10 @@ public static class FleetRegistration
         configuration.GetSection($"{FleetManagementOptions.SectionName}:Inventory").Bind(inv);
         var fw = new FirmwareManagementOptions();
         configuration.GetSection($"{FleetManagementOptions.SectionName}:Firmware").Bind(fw);
+        var cert = new CertificateOptions();
+        configuration.GetSection($"{FleetManagementOptions.SectionName}:Certificates").Bind(cert);
         services.AddSingleton(fleet);
+        services.AddSingleton(cert);
         services.AddSingleton(inv);
         services.AddSingleton(fw);
         if (!fleet.Enabled)
@@ -31,7 +35,7 @@ public static class FleetRegistration
             return false;
         }
 
-        var errors = fleet.Assets.Validate().Concat(inv.Validate()).ToList();
+        var errors = fleet.Assets.Validate().Concat(inv.Validate()).Concat(cert.Enabled ? cert.Validate() : []).ToList();
         if (errors.Count > 0)
         {
             throw new InvalidOperationException("Fleet management configuration is invalid: " + string.Join(" ", errors));
@@ -48,6 +52,12 @@ public static class FleetRegistration
             services.AddSingleton<IBaselineStore>(new SqlBaselineStore(connectionString));
             services.AddSingleton<FirmwareCatalogue>();
             services.AddSingleton<BaselineService>();
+        }
+
+        if (cert.Enabled)
+        {
+            services.AddSingleton<ICertificateStore>(new SqlCertificateStore(connectionString));
+            services.AddSingleton<CertificateService>();
         }
 
         if (inv.Enabled)

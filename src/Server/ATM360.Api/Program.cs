@@ -267,6 +267,11 @@ if (apiOptions.Features.Api)
         {
             read.MapFleetFirmwareEndpoints();   // Phase 18D/18E
         }
+
+        if (builder.Configuration.GetValue<bool>("FleetManagement:Certificates:Enabled"))
+        {
+            read.MapFleetCertificateEndpoints();   // Phase 18F
+        }
     }
 }
 
