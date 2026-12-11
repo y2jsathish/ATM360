@@ -458,6 +458,42 @@ public static class AgentOperationsRegistration
         return true;
     }
 
+    /// <summary>Vynamic View watcher (17H). Off unless <c>RemoteOperations:Agent:VynamicView:Enabled</c>; needs the agent operations (for the application map) and a host-supplied <see cref="IVynamicViewReporter"/>.</summary>
+    public static bool AddAtm360VynamicView(this IServiceCollection services, IConfiguration configuration)
+    {
+        var o = new VynamicViewOptions();
+        configuration.GetSection(VynamicViewOptions.SectionName).Bind(o);
+        if (!o.Enabled)
+        {
+            return false;
+        }
+
+        var errors = new List<string>();
+        if (!configuration.GetSection(AgentOperationsOptions.SectionName).GetValue<bool>("Enabled"))
+        {
+            errors.Add("VynamicView needs RemoteOperations:Agent:Enabled.");
+        }
+
+        if (!CommandCatalogue.ManagedApplications.Contains(o.Application) || !configuration.GetSection(AppManagementOptions.SectionName).GetSection("Applications").GetSection(o.Application).Exists())
+        {
+            errors.Add($"VynamicView:Application '{o.Application}' must be a managed application configured under RemoteOperations:Agent:Apps:Applications.");
+        }
+
+        if (o.Interval < TimeSpan.FromSeconds(10) || o.RaiseAfter < 1)
+        {
+            errors.Add("VynamicView:Interval must be at least 10 seconds and RaiseAfter at least 1.");
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException("Invalid RemoteOperations:Agent:VynamicView configuration: " + string.Join(" ", errors));
+        }
+
+        services.AddSingleton(o);
+        services.AddSingleton<IHostedService, VynamicViewWatcher>();
+        return true;
+    }
+
     internal static IReadOnlyList<ILogSource> BuildSources(AgentOperationsOptions o)
     {
         var list = new List<ILogSource>();

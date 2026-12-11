@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.Integrations</AssemblyName>
+    <RootNamespace>Atm360.Integrations</RootNamespace>
+    <Description>Phase 17H and 17N: outbound enterprise integrations (Teams, ServiceNow, BMC Remedy, Splunk, Azure Monitor, Syslog, Email, Webhook) with ticket correlation, retry and a dead-letter list. Off unless RemoteOperations:Integrations:Enabled.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
+    <ProjectReference Include="..\ATM360.Diagnostics\ATM360.Diagnostics.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.Integrations.Tests" />
+    <InternalsVisibleTo Include="ATM.Api.Tests" />
+  </ItemGroup>
+</Project>

@@ -139,6 +139,11 @@ public static class AgentComposition
             sp.GetRequiredService<AtmEventFactory>(), sp.GetRequiredService<IEventSubmitter>(), sp.GetRequiredService<ILogger<JournalHealingReporter>>()));
         Atm360.RemoteOperations.Agent.AgentOperationsRegistration.AddAtm360SelfHealing(services, configuration);
 
+        // 3g. Vynamic View watcher (Phase 17H, off unless RemoteOperations:Agent:VynamicView:Enabled): service, process, loopback health and version, reported as conditions.
+        services.AddSingleton<Atm360.AppManagement.IVynamicViewReporter>(sp => new JournalVynamicViewReporter(agent.EffectiveAgentId,
+            sp.GetRequiredService<AtmEventFactory>(), sp.GetRequiredService<IEventSubmitter>(), sp.GetRequiredService<TimeProvider>()));
+        Atm360.RemoteOperations.Agent.AgentOperationsRegistration.AddAtm360VynamicView(services, configuration);
+
         // 4. health and heartbeat
         services.AddSingleton<IAgentStatusProvider, AgentStatusProvider>();
         services.AddSingleton<AgentHealthMonitor>();

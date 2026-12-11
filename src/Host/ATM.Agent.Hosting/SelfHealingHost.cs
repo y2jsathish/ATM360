@@ -128,3 +128,14 @@ public sealed class JournalHealingReporter(string atmId, AtmEventFactory factory
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
 }
+
+/// <summary>Writes Vynamic View conditions to the event journal as ConditionRaised and ConditionCleared, which the server's alert rules (db/20) pick up.</summary>
+public sealed class JournalVynamicViewReporter(string atmId, AtmEventFactory factory, IEventSubmitter submitter, TimeProvider time) : Atm360.AppManagement.IVynamicViewReporter
+{
+    public void Raised(string condition, string detail) => Submit(EventTypes.ConditionRaised, condition == Atm360.AppManagement.VynamicViewConditions.Down ? SeverityLevel.Major : SeverityLevel.Minor, condition, detail);
+
+    public void Cleared(string condition, string detail) => Submit(EventTypes.ConditionCleared, SeverityLevel.Info, condition, detail);
+
+    private void Submit(string type, SeverityLevel severity, string condition, string detail) =>
+        submitter.Submit(factory.Create(atmId, EventClass.Agent, type, severity, time.GetUtcNow(), attributes: [new("condition", condition), new("detail", detail.Length > 400 ? detail[..400] : detail)]));
+}
