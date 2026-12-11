@@ -1,0 +1,45 @@
+{
+  "$comment": "Order and mode of every database script. Build-DatabasePackage.ps1 fails if a db/NN_*.sql file is missing here or listed here but absent. Modes: FirstInstall (creates objects; never re-run), Rerunnable (safe to run again; this is the upgrade set), DevOnly (refused outside Dev/Lab), Validate (read-only checks).",
+  "schemaTarget": "SQL Server 2022, compatibility level 160",
+  "scripts": [
+    { "file": "00_Create_Database.sql", "mode": "FirstInstall", "variables": ["DatabaseName", "DataPath", "LogPath"], "database": "master" },
+    { "file": "01_Schemas_and_Reference.sql", "mode": "FirstInstall" },
+    { "file": "02_Partitioning.sql", "mode": "FirstInstall" },
+    { "file": "03_Core_Tables.sql", "mode": "FirstInstall" },
+    { "file": "04_Events_Alerts_Config_Audit.sql", "mode": "FirstInstall" },
+    { "file": "05_Indexes.sql", "mode": "FirstInstall" },
+    { "file": "06_Procedures_Functions_Views.sql", "mode": "FirstInstall" },
+    { "file": "07_Security.sql", "mode": "FirstInstall" },
+    { "file": "08_Seed_Reference_Data.sql", "mode": "FirstInstall", "seed": true },
+    { "file": "09_Agent_Jobs.sql", "mode": "FirstInstall" },
+    { "file": "11_Alerting.sql", "mode": "Rerunnable" },
+    { "file": "12_HealthScoring.sql", "mode": "Rerunnable" },
+    { "file": "13_HostOperations.sql", "mode": "Rerunnable" },
+    { "file": "14_Analytics.sql", "mode": "Rerunnable" },
+    { "file": "15_StatusDerivation.sql", "mode": "Rerunnable" },
+    { "file": "16_StatusProjection.sql", "mode": "Rerunnable" },
+    { "file": "17_LivePresence.sql", "mode": "Rerunnable" },
+    { "file": "18_RemoteOperations.sql", "mode": "Rerunnable" },
+    { "file": "19_SelfHealing.sql", "mode": "Rerunnable" },
+    { "file": "20_VynamicView.sql", "mode": "Rerunnable" },
+    { "file": "21_AssetRepository.sql", "mode": "Rerunnable" },
+    { "file": "22_Inventory.sql", "mode": "Rerunnable" },
+    { "file": "23_Firmware_Configuration.sql", "mode": "Rerunnable" },
+    { "file": "24_Certificates.sql", "mode": "Rerunnable" },
+    { "file": "25_Provisioning.sql", "mode": "Rerunnable" },
+    { "file": "26_Release_Change.sql", "mode": "Rerunnable" },
+    { "file": "27_Compliance_Vendors.sql", "mode": "Rerunnable" },
+    { "file": "28_FleetHealth_Capacity.sql", "mode": "Rerunnable" },
+    { "file": "29_FleetReporting.sql", "mode": "Rerunnable" },
+    { "file": "99_Validate.sql", "mode": "Validate" }
+  ],
+  "devOnly": [
+    { "file": "10_Sample_Data_DEV_ONLY.sql", "mode": "DevOnly", "seed": true },
+    { "file": "tests/Smoke_Tests.sql", "mode": "DevOnly" }
+  ],
+  "deploySql": [
+    { "file": "Create-DatabaseUsers.sql", "variables": ["DatabaseName", "LoginKind", "AgentSiteLogin", "UserSiteLogin", "WorkerLogin"] },
+    { "file": "Register-Atms.sql", "variables": ["DatabaseName", "CsvDirectory", "BulkOptions", "DryRun"] },
+    { "file": "Verify-Deployment.sql", "variables": ["DatabaseName"] }
+  ]
+}
