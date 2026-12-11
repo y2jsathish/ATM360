@@ -2,7 +2,7 @@
 
 Date: 2026-12-11. Scope: `src/Host/*` (ATM360.Agent and its libraries), `src/Xfs/*`, `src/Devices/*`. Fleet, Remote Operations and the XFS Platform design are not touched.
 
-**Verdict: M5 is functionally complete in source.** The Agent now uses the same discovery, vendor profile, version negotiation, event map and registry reader as the XFS Explorer. What is left is small hardening and test work (R3 to R6 below). This review was done by reading the source on `main`; **nothing was compiled or run** (the sandbox has no .NET SDK and no Windows), and **no DN200V test was run for this review**. DN200V remains the only field-verified vendor (see `docs/xfs-platform/FIELD-FINDINGS`, if present in your lab pack).
+**Verdict: M5 is functionally complete in source.** The Agent now uses the same discovery, vendor profile, version negotiation, event map and registry reader as the XFS Explorer. What is left is small hardening and test work (R3 to R6 below). This review was done by reading the source on `main`; **nothing was compiled or run** (the sandbox has no .NET SDK and no Windows), and **no DN200V test was run for this review**. DN200V remains the only field-verified vendor (see FIELD-FINDINGS-DN200V-2026-12-11.md in the project files).
 
 ## Method
 
