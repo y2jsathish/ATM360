@@ -1,3 +1,4 @@
+using Atm360.Xfs.Platform.Registry;
 using System.Text;
 using Atm360.Xfs;
 using Atm360.XfsExplorer.Core;
@@ -18,7 +19,7 @@ public sealed class ExplorerSession : IAsyncDisposable
 {
     public const string ToolVersion = "1.0.0";
 
-    private readonly IRegistryReader _registry;
+    private readonly IXfsRegistryReader _registry;
     private readonly IFileProbe _files;
     private readonly IModuleLister _modules;
     private readonly MachineFacts _machine;
@@ -27,7 +28,7 @@ public sealed class ExplorerSession : IAsyncDisposable
     private readonly List<StatusCapture> _statuses = [];
     private readonly List<LogicalServiceInfo> _services = [];
 
-    public ExplorerSession(ExplorerXfsHost host, IRegistryReader registry, IFileProbe files, IModuleLister modules, ExplorerStore store,
+    public ExplorerSession(ExplorerXfsHost host, IXfsRegistryReader registry, IFileProbe files, IModuleLister modules, ExplorerStore store,
         MachineFacts? machine = null, TimeProvider? time = null, IMemoryProbe? probe = null)
     {
         Host = host;

@@ -1,3 +1,4 @@
+using Atm360.Xfs.Platform.Registry;
 using Atm360.XfsExplorer.Core;
 using Atm360.XfsExplorer.Diagnostics;
 
@@ -5,15 +6,15 @@ namespace Atm360.XfsExplorer.Tests;
 
 public class DiscoveryTests
 {
-    private static InMemoryRegistry Dn()
+    private static InMemoryXfsRegistry Dn()
     {
-        var r = new InMemoryRegistry();
+        var r = new InMemoryXfsRegistry();
         const string root = @"SOFTWARE\XFS";
-        r.Set(RegistryViewKind.Wow6432, root + @"\LOGICAL_SERVICES\CurrencyDispenser1", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "DN_CDM" });
-        r.Set(RegistryViewKind.Wow6432, root + @"\LOGICAL_SERVICES\IDCardUnit1", new Dictionary<string, string> { ["class"] = "IDC", ["provider"] = "DN_IDC" });
-        r.Set(RegistryViewKind.Wow6432, root + @"\LOGICAL_SERVICES\Weird1", new Dictionary<string, string> { ["class"] = "ZZZ", ["provider"] = "DN_CDM" });
-        r.Set(RegistryViewKind.Wow6432, root + @"\SERVICE_PROVIDERS\DN_CDM", new Dictionary<string, string> { ["dllname"] = "dn_cdm.dll", ["vendor_name"] = "Diebold Nixdorf", ["version"] = "3.30" });
-        r.Set(RegistryViewKind.Wow6432, root + @"\SERVICE_PROVIDERS\DN_IDC", new Dictionary<string, string> { ["dllname"] = "missing_idc.dll", ["vendor_name"] = "Diebold Nixdorf" });
+        r.Set(XfsRegistryViewKind.Wow6432, root + @"\LOGICAL_SERVICES\CurrencyDispenser1", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "DN_CDM" });
+        r.Set(XfsRegistryViewKind.Wow6432, root + @"\LOGICAL_SERVICES\IDCardUnit1", new Dictionary<string, string> { ["class"] = "IDC", ["provider"] = "DN_IDC" });
+        r.Set(XfsRegistryViewKind.Wow6432, root + @"\LOGICAL_SERVICES\Weird1", new Dictionary<string, string> { ["class"] = "ZZZ", ["provider"] = "DN_CDM" });
+        r.Set(XfsRegistryViewKind.Wow6432, root + @"\SERVICE_PROVIDERS\DN_CDM", new Dictionary<string, string> { ["dllname"] = "dn_cdm.dll", ["vendor_name"] = "Diebold Nixdorf", ["version"] = "3.30" });
+        r.Set(XfsRegistryViewKind.Wow6432, root + @"\SERVICE_PROVIDERS\DN_IDC", new Dictionary<string, string> { ["dllname"] = "missing_idc.dll", ["vendor_name"] = "Diebold Nixdorf" });
         return r;
     }
 
@@ -51,9 +52,9 @@ public class DiscoveryTests
     [Fact]
     public void Scanner_FindsLogicalServicesUnderHkuDefault_AndLinksProvidersFromHklm()
     {
-        var r = new InMemoryRegistry();
-        r.Set(RegistryViewKind.UsersDefault, @"XFS\LOGICAL_SERVICES\DN_CdmRm4V", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "DN_CdmRm4V" });
-        r.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\SERVICE_PROVIDERS\DN_CdmRm4V", new Dictionary<string, string> { ["dllname"] = "dbdspi.dll", ["version"] = "1.29.0.9" });
+        var r = new InMemoryXfsRegistry();
+        r.Set(XfsRegistryViewKind.UsersDefault, @"XFS\LOGICAL_SERVICES\DN_CdmRm4V", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "DN_CdmRm4V" });
+        r.Set(XfsRegistryViewKind.Wow6432, @"SOFTWARE\XFS\SERVICE_PROVIDERS\DN_CdmRm4V", new Dictionary<string, string> { ["dllname"] = "dbdspi.dll", ["version"] = "1.29.0.9" });
 
         var views = new XfsRegistryScanner(r, new Files("dbdspi.dll")).Scan();
 
@@ -100,7 +101,7 @@ public class DiscoveryTests
     [Fact]
     public void Discovery_WithNothingInstalled_ExplainsWhat_IsMissing()
     {
-        var snap = new EnvironmentDiscovery(new InMemoryRegistry(), new Files(), new NoModules(), Machine).Capture();
+        var snap = new EnvironmentDiscovery(new InMemoryXfsRegistry(), new Files(), new NoModules(), Machine).Capture();
 
         Assert.Null(snap.XfsManagerDllPath);
         Assert.Null(snap.DetectedVendor);
@@ -112,7 +113,7 @@ public class DiscoveryTests
     public void LogicalServices_AreDeduplicated_PreferringThe32BitView()
     {
         var r = Dn();
-        r.Set(RegistryViewKind.Native64, @"SOFTWARE\XFS\LOGICAL_SERVICES\CurrencyDispenser1", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "OTHER64" });
+        r.Set(XfsRegistryViewKind.Native64, @"SOFTWARE\XFS\LOGICAL_SERVICES\CurrencyDispenser1", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "OTHER64" });
         var snap = new EnvironmentDiscovery(r, new Files(), new NoModules(), Machine).Capture();
 
         var all = EnvironmentDiscovery.LogicalServices(snap);

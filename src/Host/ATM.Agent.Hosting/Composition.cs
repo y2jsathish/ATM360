@@ -130,6 +130,11 @@ public static class AgentComposition
         var platform = BindXfsPlatform(configuration);
         var discovery = new XfsEnvironmentDiscovery(platform, new PhysicalXfsFileProbe());
         services.TryAddSingleton<IXfsFileProbe, PhysicalXfsFileProbe>();
+        if (OperatingSystem.IsWindows())
+        {
+            services.TryAddSingleton<Atm360.Xfs.Platform.Registry.IXfsRegistryReader, Atm360.Xfs.Platform.Registry.WindowsXfsRegistryReader>();
+        }
+
         services.TryAddSingleton<IXfsEnvironmentDiscovery>(discovery);
         services.AddXfsPlatform(platform);
         var xfsEnvironment = discovery.Discover();

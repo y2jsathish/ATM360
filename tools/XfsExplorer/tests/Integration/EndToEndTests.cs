@@ -1,3 +1,4 @@
+using Atm360.Xfs.Platform.Registry;
 using Atm360.Xfs.Native;
 using Atm360.XfsExplorer.Core;
 using Atm360.XfsExplorer.Diagnostics;
@@ -13,10 +14,10 @@ public class EndToEndTests
     [Fact]
     public async Task FullVisit_DiscoverConnectReadStore()
     {
-        var registry = new InMemoryRegistry();
-        registry.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\LOGICAL_SERVICES\IDC30", new Dictionary<string, string> { ["class"] = "IDC", ["provider"] = "P1" });
-        registry.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\LOGICAL_SERVICES\CAM30", new Dictionary<string, string> { ["class"] = "CAM", ["provider"] = "P2" });
-        registry.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\SERVICE_PROVIDERS\P1", new Dictionary<string, string> { ["dllname"] = "p1.dll", ["vendor_name"] = "Hyosung" });
+        var registry = new InMemoryXfsRegistry();
+        registry.Set(XfsRegistryViewKind.Wow6432, @"SOFTWARE\XFS\LOGICAL_SERVICES\IDC30", new Dictionary<string, string> { ["class"] = "IDC", ["provider"] = "P1" });
+        registry.Set(XfsRegistryViewKind.Wow6432, @"SOFTWARE\XFS\LOGICAL_SERVICES\CAM30", new Dictionary<string, string> { ["class"] = "CAM", ["provider"] = "P2" });
+        registry.Set(XfsRegistryViewKind.Wow6432, @"SOFTWARE\XFS\SERVICE_PROVIDERS\P1", new Dictionary<string, string> { ["dllname"] = "p1.dll", ["vendor_name"] = "Hyosung" });
 
         var fake = new FakeXfsNative();
         fake.Payloads[201] = Payloads.Words(0, 0, 0, 0, 1);
