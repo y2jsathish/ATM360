@@ -145,6 +145,8 @@ public class EventCaptureTests
             Assert.True(PostMessage(pump.WindowHandle, 0x0400 + 9, 0, 0));
             Assert.True(got.Wait(TimeSpan.FromSeconds(3)), $"XFS-range message not delivered (messageOnly={messageOnly})");
             Assert.Equal(0x0400u + 9, seen);
+            Assert.Equal(1, pump.MessageCounts[0x0400u + 9]);
+            Assert.False(pump.MessageCounts.ContainsKey(Win32MessagePump.SelfTestMessage));
         }
     }
 

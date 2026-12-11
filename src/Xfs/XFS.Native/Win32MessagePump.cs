@@ -33,6 +33,11 @@ public sealed unsafe class Win32MessagePump : IXfsMessagePump
 
     public bool IsMessageOnly => _messageOnly;
 
+    private readonly ConcurrentDictionary<uint, long> _counts = new();
+
+    /// <summary>How many messages of each id (WM_USER and above, the private self-test excluded) reached the window, whether or not anything handled them. Zero everywhere means the XFS manager never posted to this window.</summary>
+    public IReadOnlyDictionary<uint, long> MessageCounts => _counts;
+
     public nint WindowHandle => _hwnd;
 
     /// <summary>Posts a private message to the pump window and waits until the pump thread has handled it. Proves the window and loop work, not that the XFS manager posts to it.</summary>
@@ -106,6 +111,7 @@ public sealed unsafe class Win32MessagePump : IXfsMessagePump
                 return 0;
             }
 
+            _ = pump._counts.AddOrUpdate(message, 1, static (_, n) => n + 1);
             pump.Deliver(new XfsWindowMessage(message, wParam, lParam));
             return 0;
         }
