@@ -103,3 +103,20 @@
 | [ ] | Decide who may approve exceptions and the longest exception (`MaxExceptionDays`) | Compliance owner |
 | [ ] | Time a report on the real fleet size and tune `MaxAssets` | Operations |
 | [ ] | Fill in vendor contacts and model end-of-support dates for the models in use | Vendor manager |
+
+## 18K/18L Fleet health and capacity planning
+
+| Done | Item | Evidence or owner |
+|---|---|---|
+| [x] | Off unless `FleetManagement:Capacity:Enabled`; endpoints do not exist otherwise | `FleetCapacityEndpointTests` (written, not yet run) |
+| [x] | Live status is read from `core.ATM` and never recomputed; the project has no device, agent, gateway or Remote Operations reference | `CapacityBoundaryTests` (written, not yet run) |
+| [x] | Missing status, unknown status and unlinked assets are counted apart and left out of availability | `HealthTests` (written, not yet run) |
+| [x] | Health and plans respect bank, region and vendor scope | `CapacityTests`, `FleetCapacityEndpointTests` (written, not yet run) |
+| [x] | Refresh forecast uses the earlier of age and vendor end-of-support and shows the gap to the plan | `CapacityTests` (written, not yet run) |
+| [x] | Script has no secret or financial columns and no DELETE grant | `CapacityBoundaryTests` (written, not yet run) |
+| [ ] | `db/28_FleetHealth_Capacity.sql` applied to SQL Server | DBA. Never run |
+| [ ] | `SqlFleetStatusSource`, `SqlCapacityStore` and `HealthSnapshotJob` tested against SQL Server | No SQL tests exist yet |
+| [ ] | Time a health report and a forecast at the real fleet size and tune `MaxAssets` | Operations |
+| [ ] | Agree the refresh age and fill in commissioning dates and vendor end-of-support dates | Asset and vendor managers |
+| [ ] | Decide whether growth should use the asset state history for removals (today: last change date) | Product |
+

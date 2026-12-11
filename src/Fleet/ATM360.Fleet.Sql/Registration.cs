@@ -1,4 +1,5 @@
 using Atm360.AssetManagement;
+using Atm360.CapacityPlanning;
 using Atm360.CertificateManagement;
 using Atm360.Compliance;
 using Atm360.FirmwareManagement;
@@ -32,8 +33,11 @@ public static class FleetRegistration
         configuration.GetSection($"{FleetManagementOptions.SectionName}:Provisioning").Bind(prov);
         var comp = new ComplianceOptions();
         configuration.GetSection($"{FleetManagementOptions.SectionName}:Compliance").Bind(comp);
+        var cap = new CapacityOptions();
+        configuration.GetSection($"{FleetManagementOptions.SectionName}:Capacity").Bind(cap);
         services.AddSingleton(fleet);
         services.AddSingleton(comp);
+        services.AddSingleton(cap);
         services.AddSingleton(prov);
         services.AddSingleton(cert);
         services.AddSingleton(inv);
@@ -43,7 +47,7 @@ public static class FleetRegistration
             return false;
         }
 
-        var errors = fleet.Assets.Validate().Concat(inv.Validate()).Concat(cert.Enabled ? cert.Validate() : []).Concat(comp.Enabled ? comp.Validate() : []).ToList();
+        var errors = fleet.Assets.Validate().Concat(inv.Validate()).Concat(cert.Enabled ? cert.Validate() : []).Concat(comp.Enabled ? comp.Validate() : []).Concat(cap.Enabled ? cap.Validate() : []).ToList();
         if (errors.Count > 0)
         {
             throw new InvalidOperationException("Fleet management configuration is invalid: " + string.Join(" ", errors));
@@ -79,10 +83,26 @@ public static class FleetRegistration
             services.AddSingleton<ReleaseService>();
         }
 
+        if (comp.Enabled || cap.Enabled)
+        {
+            services.AddSingleton<IVendorStore>(new SqlVendorStore(connectionString));   // model support dates feed compliance and refresh forecasts
+        }
+
+        if (cap.Enabled)
+        {
+            services.AddSingleton<IFleetStatusSource>(new SqlFleetStatusSource(connectionString));
+            services.AddSingleton<ICapacityStore>(new SqlCapacityStore(connectionString));
+            services.AddSingleton<FleetHealthService>();
+            services.AddSingleton<CapacityService>();
+            if (cap.SnapshotInterval > TimeSpan.Zero)
+            {
+                services.AddHostedService<HealthSnapshotJob>();
+            }
+        }
+
         if (comp.Enabled)
         {
             services.AddSingleton<IComplianceStore>(new SqlComplianceStore(connectionString));
-            services.AddSingleton<IVendorStore>(new SqlVendorStore(connectionString));
             services.AddSingleton<IComplianceSource>(sp => new FleetComplianceSource(sp.GetRequiredService<AssetService>(), sp.GetRequiredService<InventoryService>(), sp.GetService<FirmwareCatalogue>(),
                 sp.GetService<BaselineService>(), sp.GetService<CertificateService>(), sp.GetRequiredService<IVendorStore>(), sp.GetRequiredService<TimeProvider>()));
             services.AddSingleton<ComplianceService>();
@@ -162,6 +182,32 @@ public sealed class ComplianceSnapshotJob(ComplianceService service, ComplianceO
             catch (Exception ex)
             {
                 log.LogError(ex, "Compliance snapshot failed; it will try again at the next interval.");
+            }
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+}
+
+/// <summary>Saves a fleet health snapshot for every bank at the configured interval. Reads stored records only; never contacts a terminal.</summary>
+public sealed class HealthSnapshotJob(FleetHealthService service, CapacityOptions options, ILogger<HealthSnapshotJob> log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(options.SnapshotInterval);
+        do
+        {
+            try
+            {
+                var taken = await service.TakeSnapshotsAsync("health-job", FleetScope.All, stoppingToken);
+                log.LogInformation("Health snapshots saved for {Count} banks.", taken.Count);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Health snapshot failed; it will try again at the next interval.");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));

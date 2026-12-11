@@ -283,6 +283,11 @@ if (apiOptions.Features.Api)
         {
             read.MapFleetComplianceEndpoints();   // Phase 18J/18M
         }
+
+        if (builder.Configuration.GetValue<bool>("FleetManagement:Capacity:Enabled"))
+        {
+            read.MapFleetCapacityEndpoints();   // Phase 18K/18L
+        }
     }
 }
 

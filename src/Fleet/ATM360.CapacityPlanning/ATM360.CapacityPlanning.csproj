@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.CapacityPlanning</AssemblyName>
+    <RootNamespace>Atm360.CapacityPlanning</RootNamespace>
+    <Description>Phase 18K/18L: fleet health roll-ups over the live status the Status Projection already stores, health snapshots, growth and refresh forecasts, and refresh plans. Reads fleet and status records only; it never contacts a terminal.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.AssetManagement\ATM360.AssetManagement.csproj" />
+    <ProjectReference Include="..\ATM360.Compliance\ATM360.Compliance.csproj" />
+    <ProjectReference Include="..\ATM360.Provisioning\ATM360.Provisioning.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.CapacityPlanning.Tests" />
+  </ItemGroup>
+</Project>

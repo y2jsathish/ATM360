@@ -343,7 +343,7 @@ public sealed class VendorService(IVendorStore store, ComplianceOptions options,
     /// <summary>The most specific entry for the asset's vendor and model decides: the one with the longest non-wildcard text.</summary>
     public static ModelSupport SupportFor(Asset a, IEnumerable<ModelLifecycle> models, DateTimeOffset now)
     {
-        var best = models.Where(m => m.Vendor == a.Vendor && Matches(m.ModelPattern, a.Model)).OrderByDescending(m => m.ModelPattern.Replace("*", string.Empty, StringComparison.Ordinal).Length).FirstOrDefault();
+        var best = ModelFor(a, models);
         if (best is null)
         {
             return ModelSupport.Unknown;
@@ -351,6 +351,10 @@ public sealed class VendorService(IVendorStore store, ComplianceOptions options,
 
         return best.EndOfSupportUtc is { } es && es <= now ? ModelSupport.EndOfSupport : best.EndOfSaleUtc is { } eos && eos <= now ? ModelSupport.EndOfSale : ModelSupport.Supported;
     }
+
+    /// <summary>The entry that decides for this asset (the longest non-wildcard match for its vendor and model), or null.</summary>
+    public static ModelLifecycle? ModelFor(Asset a, IEnumerable<ModelLifecycle> models) =>
+        models.Where(m => m.Vendor == a.Vendor && Matches(m.ModelPattern, a.Model)).OrderByDescending(m => m.ModelPattern.Replace("*", string.Empty, StringComparison.Ordinal).Length).FirstOrDefault();
 
     public static bool Matches(string pattern, string model)
     {
