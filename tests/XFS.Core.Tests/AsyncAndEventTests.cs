@@ -54,6 +54,31 @@ public class AsyncAndEventTests
     }
 
     [Fact]
+    public async Task Event_message_numbers_follow_the_configured_map()
+    {
+        await using var h = new Harness(o => o.EventMessages = XfsEventMessageMap.DieboldNixdorfObserved);
+        var session = await h.OpenAsync();
+        var got = new List<XfsEvent>();
+        using var sub = h.Dispatcher.Subscribe(XfsEventFilter.Any, e => { lock (got) { got.Add(e); } });
+        var handle = ((IXfsSession)session).ServiceHandle;
+
+        h.Pump.Post(0x400 + 21, h.Api.AllocateResult(0, handle, 0, 301));
+        h.Pump.Post(0x400 + 23, h.Api.AllocateResult(0, handle, 0, 4));
+        h.Pump.Post(0x400 + 9, h.Api.AllocateResult(0, handle, 0, 999)); // the documented numbers are not used under this map
+        h.Pump.WaitUntilIdle();
+
+        Assert.True(await Wait.UntilAsync(() => { lock (got) { return got.Count >= 2; } }));
+        lock (got)
+        {
+            Assert.Equal(2, got.Count);
+            Assert.IsType<XfsServiceEvent>(got[0]);
+            Assert.Equal(301u, got[0].EventId);
+            Assert.IsType<XfsSystemEvent>(got[1]);
+            Assert.Equal(4u, got[1].EventId);
+        }
+    }
+
+    [Fact]
     public async Task Completion_that_arrives_before_the_call_returns_is_not_lost()
     {
         await using var h = new Harness();

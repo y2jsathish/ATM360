@@ -192,10 +192,20 @@ public sealed class EventMonitor : IDisposable
         }
 
         var offset = (long)e.EventId - ((long)e.ServiceClass * 100);
-        return offset is > 0 and < 100
+        var name = offset is > 0 and < 100
             ? $"{e.ServiceClass.ToString().ToUpperInvariant()}_{kind}_{e.EventId} (+{offset})"
             : $"{e.ServiceClass.ToString().ToUpperInvariant()}_{kind}_{e.EventId}";
+        return Observed.TryGetValue((e.ServiceClass, e.EventId), out var note) ? $"{name} - {note}" : name;
     }
+
+    /// <summary>What an event meant when it was seen together with a known physical action on the DN200V. Observation, not specification.</summary>
+    private static readonly Dictionary<(XfsServiceClass, uint), string> Observed = new()
+    {
+        [(XfsServiceClass.Cdm, 301)] = "seen when the safe door was opened",
+        [(XfsServiceClass.Cdm, 302)] = "seen when the safe door was closed",
+        [(XfsServiceClass.Cim, 1301)] = "seen when the safe door was opened",
+        [(XfsServiceClass.Cim, 1302)] = "seen when the safe door was closed",
+    };
 
     public static string SystemName(uint id) => id switch
     {

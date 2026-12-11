@@ -22,7 +22,7 @@ public sealed class ExplorerXfsHost : IAsyncDisposable
         time ??= TimeProvider.System;
         Audit = audit ?? new SafetyAuditLog(time);
         Native = native as ReadOnlyNativeApi ?? new ReadOnlyNativeApi(native, Audit);
-        Options = new XfsOptions { AppId = AppId, EnableExecute = false, ExecutePolicy = DenyAllExecutePolicy.Instance };
+        Options = new XfsOptions { AppId = AppId, EnableExecute = false, ExecutePolicy = DenyAllExecutePolicy.Instance, EventMessages = XfsEventMessageMap.DieboldNixdorfObserved };
         Dispatcher = new XfsEventDispatcher(new XfsEventDispatcherOptions(), time, loggers?.CreateLogger<XfsEventDispatcher>());
         Pump = pump;
         var decoders = new XfsEventDecoderRegistry();

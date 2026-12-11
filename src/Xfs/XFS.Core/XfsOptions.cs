@@ -43,9 +43,26 @@ public sealed class XfsOptions
     /// <summary>Time allowed for closing sessions at shutdown.</summary>
     public TimeSpan CloseTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// Window message numbers (offsets from WM_USER) the manager uses for execute, service, user and system events.
+    /// Default: <see cref="XfsEventMessageMap.Documented"/>, unchanged. Field evidence: the DN200V manager posts events as +20 to +23
+    /// (<see cref="XfsEventMessageMap.DieboldNixdorfObserved"/>); a tool that needs events there sets that map.
+    /// </summary>
+    public XfsEventMessageMap EventMessages { get; set; } = XfsEventMessageMap.Documented;
+
     /// <summary>Master switch for WFSAsyncExecute. Off by default; monitoring is read-only.</summary>
     public bool EnableExecute { get; set; }
 
     /// <summary>Second gate for execute commands: only allow-listed (class, command) pairs are permitted. Default denies everything.</summary>
     public IXfsExecutePolicy ExecutePolicy { get; set; } = DenyAllExecutePolicy.Instance;
+}
+
+/// <summary>Offsets from WM_USER of the four WFS event messages.</summary>
+public sealed record XfsEventMessageMap(uint Execute, uint Service, uint User, uint System)
+{
+    /// <summary>The numbers the framework has always used (+8 to +11).</summary>
+    public static XfsEventMessageMap Documented { get; } = new(8, 9, 10, 11);
+
+    /// <summary>Observed on a DN200V with ProBase msxfs.dll v1.12.0.2: service events arrive as +21 and system events as +23; execute (+20) and user (+22) follow the same pattern but have not been seen yet.</summary>
+    public static XfsEventMessageMap DieboldNixdorfObserved { get; } = new(20, 21, 22, 23);
 }
