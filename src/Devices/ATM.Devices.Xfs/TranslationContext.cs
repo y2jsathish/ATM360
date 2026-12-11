@@ -1,4 +1,5 @@
 using Atm360.Xfs;
+using Atm360.Xfs.Platform.Profiles;
 
 namespace Atm360.Devices.Xfs;
 
@@ -38,8 +39,15 @@ public sealed record TranslationContext(
     IVendorExtrasStrategy Extras,
     TranslationPolicy Policy,
     XfsLayoutOptions Layout,
-    TimeProvider Time)
+    TimeProvider Time,
+    XfsCapabilityRules? CapabilityOverride = null)
 {
+    /// <summary>
+    /// The vendor's capability rules. Translators read these and never test the vendor name (Rule 5). Unless a test or a site sets
+    /// <see cref="CapabilityOverride"/>, they come from the vendor profile in the shared platform.
+    /// </summary>
+    public XfsCapabilityRules Capabilities => CapabilityOverride ?? XfsVendorProfiles.ByVendor(Vendor).Capabilities;
+
     public static TranslationContext Generic { get; } = new(
         VendorType.GenericXfs, NullVendorExtrasStrategy.Instance, new TranslationPolicy(), new XfsLayoutOptions(), TimeProvider.System);
 }

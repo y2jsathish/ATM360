@@ -9,15 +9,15 @@
 - [x] M5 (rest) WFSStartUp negotiation
 - [ ] M6 VendorCertification reads Explorer exports
 - [ ] M7 XfsSimulator replays profile behaviour
-- [ ] M8 translators use capability rules (Agent, needs go-ahead)
+- [x] M8 translators use capability rules
 
 ## Refactoring checklist
 - [x] one DLL search order in the Explorer
 - [x] one vendor detection in the Explorer
 - [x] Explorer opens services through the shared negotiator
-- [ ] E1 Explorer event map from the profile
+- [x] E1 Explorer event map from the profile
 - [x] `ATM.Devices.Vendors/VendorProfile.cs` duplicate removed
-- [ ] `ctx.Vendor == DieboldNixdorf` in `Translators.cs` replaced (2 places)
+- [x] `ctx.Vendor == DieboldNixdorf` in `Translators.cs` replaced (2 places)
 - [ ] `ICertificationRule/Provider/Runner` extracted from `Evaluator`
 
 ## Compliance checklist (each is a test or a review item)
@@ -28,5 +28,5 @@
 - [x] Version errors retried, other errors not (`NegotiatorTests`)
 - [x] Explorer stays read-only (`ReadOnlyNativeApi`, deny-all execute, source scan test)
 - [ ] Agent and Explorer resolve the same DLL on the same fake machine (M5)
-- [ ] Source scan: no `VendorType.<vendor>` in monitoring business logic (M8)
+- [ ] Source scan: no `VendorType.<vendor>` in monitoring business logic (translators are clean now; scan test not written)
 - [ ] Each profile with `FieldVerified = true` has a committed export in `vendor-lab/<vendor>/`

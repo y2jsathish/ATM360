@@ -62,6 +62,20 @@ public class TranslatorTests
     }
 
     [Fact]
+    public void The_translators_follow_the_capability_rules_not_the_vendor_name()
+    {
+        using var w = new Wire();
+        var rules = Atm360.Xfs.Platform.Profiles.XfsCapabilityRules.Default with { CardReaderUsesVendorMediaCodes = true, SiuAuxTamperIsReliable = false };
+        var ncrWithDnRules = TranslationContext.Generic with { Vendor = VendorType.NCR, CapabilityOverride = rules };
+
+        var card = CardReaderTranslator.Translate(View(w, Payloads.Idc(0, media: 2, retain: 2)), ncrWithDnRules);
+        var siu = SiuTranslator.Translate(View(w, Payloads.Siu(0, doors: [1, 0, 0], aux: [2, 1, 0, 2])), ncrWithDnRules);
+
+        Assert.False(card.Has(DeviceSignal.MediaJam));
+        Assert.DoesNotContain(DeviceSignal.Tamper, siu.Signals);
+    }
+
+    [Fact]
     public void Other_vendors_still_read_media_2_as_jammed_and_retain_2_as_full()
     {
         using var w = new Wire();

@@ -2,7 +2,7 @@
 
 ## Agent
 
-**Status (PR after #55): A1, A2, A3 (event map and top-level event window), A5, A7, A9 and the DN adapter choice are done.** Follow-up PR: A4 done (`XfsOptions.ManagerVersionAttempts`, filled from the profile; `XfsResultCodes.IsVersionError` is the single version-error test), A6 done (`ATM.Devices.Vendors` tokens come from the profiles), the Agent logs the XFS environment and profile at start. Not done: A8 (translator vendor branches), A10; the Explorer does not set StartUp attempts yet.
+**Status (PR after #55): A1, A2, A3 (event map and top-level event window), A5, A7, A9 and the DN adapter choice are done.** Follow-up PR: A4 done (`XfsOptions.ManagerVersionAttempts`, filled from the profile; `XfsResultCodes.IsVersionError` is the single version-error test), A6 done (`ATM.Devices.Vendors` tokens come from the profiles), the Agent logs the XFS environment and profile at start. Second follow-up: A8 done (`TranslationContext.Capabilities` from the profile; translators no longer test the vendor name) and E1 done (the Explorer takes event numbers and StartUp attempts from the profile discovered at start-up; `ATM360_XFS_EVENTMAP=dn|documented` forces them). Not done: A10, M3.
 
 
 Checklist of what the Agent hardcodes and what replaces it. Effort is engineering days including tests.
@@ -45,7 +45,7 @@ Refactoring map (project, file, class, reason, effort):
 
 | Item | Project | File | Class | Reason | Effort |
 |---|---|---|---|---|---|
-| E1 | XfsExplorer.XFS | `ExplorerXfsHost.cs` | ctor | choose event map from discovered profile (create host after discovery, or switch map on a stopped manager) | 1 day |
+| E1 (done) | XfsExplorer.XFS | `ExplorerXfsHost.cs` | ctor | choose event map from discovered profile (create host after discovery, or switch map on a stopped manager) | 1 day |
 | M3 | XfsExplorer.Diagnostics to XFS.Platform | `XfsRegistryScanner.cs`, `Registry.cs`, `Files.cs`; models `LogicalServiceInfo`, `ServiceProviderInfo`, `XfsRegistryView`, `DeviceClassId` from `Core/Models.cs` | scanner, reader, probe | shared scan using `RegistrySearchRoots`; one `IFileProbe` instead of adapter | 2 days |
 | E2 | XfsExplorer.Diagnostics | `Certification/DnProBase.cs` | `DnProBaseValidator` | becomes a `ICertificationProvider` for DN | 1 day |
 | E3 | XfsExplorer.Diagnostics | `EnvironmentDiscovery.cs` | `EnvironmentDiscovery` | keep only machine facts and module list; the rest is `XfsEnvironmentDiscovery` | 1 day |

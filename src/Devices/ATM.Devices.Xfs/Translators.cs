@@ -60,9 +60,9 @@ public static class CardReaderTranslator
         var sink = new SignalSink();
         var raw = r.U16();
         var state = StatusMapping.DeviceState(raw, sink);
-        var dn = ctx.Vendor == VendorType.DieboldNixdorf;
-        var media = dn ? StatusMapping.IdcMediaDn(r.U16(), sink) : StatusMapping.IdcMedia(r.U16(), sink);
-        var retain = dn ? StatusMapping.RetainBinDn(r.U16(), sink) : StatusMapping.RetainBin(r.U16(), sink);
+        var vendorCodes = ctx.Capabilities.CardReaderUsesVendorMediaCodes;
+        var media = vendorCodes ? StatusMapping.IdcMediaDn(r.U16(), sink) : StatusMapping.IdcMedia(r.U16(), sink);
+        var retain = vendorCodes ? StatusMapping.RetainBinDn(r.U16(), sink) : StatusMapping.RetainBin(r.U16(), sink);
         r.U16(); // fwSecurity: reported by vendors inconsistently; not used for monitoring
         var cards = r.U16();
 
@@ -496,7 +496,7 @@ public static class SiuTranslator
 
         var sensors = new List<SensorReading>();
         AddSensor(sensors, SensorType.OperatorSwitch, XfsSiuLayout.AuxOperatorSwitch, auxCodes, sink, raiseOnActive: null);
-        if (ctx.Vendor == VendorType.DieboldNixdorf)
+        if (!ctx.Capabilities.SiuAuxTamperIsReliable)
         {
             // DN200V (export 154228): this word is Active while the safe door is closed and Clear while it is open, so it is a
             // door-closed contact, not a tamper alarm. It is still reported, as an unclassified sensor, and raises no signal.
