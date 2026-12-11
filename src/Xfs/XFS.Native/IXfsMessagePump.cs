@@ -21,3 +21,19 @@ public interface IXfsMessagePump : IDisposable
     /// <summary>Creates the window and starts the loop; returns when the window exists. Throws if that fails.</summary>
     void Start(Action<XfsWindowMessage> handler);
 }
+
+/// <summary>A pump that can prove its own window and loop work by posting itself a private message (not that the XFS manager posts to it).</summary>
+public interface IXfsPumpSelfTest
+{
+    bool SelfTest(TimeSpan timeout);
+}
+
+/// <summary>Counters a pump keeps so a silent XFS manager can be told apart from a quiet machine.</summary>
+public interface IXfsPumpDiagnostics
+{
+    /// <summary>True for a message-only (HWND_MESSAGE) window, false for a hidden top-level window.</summary>
+    bool IsMessageOnly { get; }
+
+    /// <summary>Messages of each id (WM_USER and above) that reached the window, handled or not.</summary>
+    IReadOnlyDictionary<uint, long> MessageCounts { get; }
+}

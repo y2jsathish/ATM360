@@ -151,8 +151,18 @@ public static class AgentComposition
 
         services.TryAddSingleton<IXfsMessagePump>(_ =>
             OperatingSystem.IsWindows()
-                ? new Win32MessagePump(messageOnly: !profile.Capabilities.EventWindowTopLevel)
+                ? new ResilientMessagePump([System.Runtime.Versioning.SupportedOSPlatform("windows")] (messageOnly) => new Win32MessagePump(messageOnly), requireTopLevel: profile.Capabilities.EventWindowTopLevel)
                 : throw new PlatformNotSupportedException("The XFS message pump is only available on Windows."));
+        // Event decoding: system events and an explicit Unknown payload are always on; the class decoders (IDC, CDM, PTR, PIN, SIU) carry ids that are not
+        // yet verified against the specification and a capture, so they stay off until Xfs:Events:ClassDecoders is true (see docs/xfs-platform/EVENT-FRAMEWORK-COMPLETE.md).
+        var decoders = new Atm360.Xfs.Events.XfsEventDecoderRegistry();
+        Atm360.Xfs.Events.Decoding.StandardEventDecoders.RegisterSystemAndUnknown(decoders);
+        if (bool.TryParse(configuration["Xfs:Events:ClassDecoders"], out var classDecoders) && classDecoders)
+        {
+            Atm360.Xfs.Events.Decoding.StandardEventDecoders.RegisterClassDecoders(decoders);
+        }
+
+        services.TryAddSingleton(decoders);
         services.AddAtm360Xfs(
             o =>
             {

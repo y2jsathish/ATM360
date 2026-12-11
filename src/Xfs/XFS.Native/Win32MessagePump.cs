@@ -6,7 +6,7 @@ namespace Atm360.Xfs.Native;
 
 /// <summary>Hidden window (message-only by default) plus message loop on a dedicated thread.</summary>
 [SupportedOSPlatform("windows")]
-public sealed unsafe class Win32MessagePump : IXfsMessagePump
+public sealed unsafe class Win32MessagePump : IXfsMessagePump, IXfsPumpSelfTest, IXfsPumpDiagnostics
 {
     private static readonly ConcurrentDictionary<nint, Win32MessagePump> Pumps = new();
     private static int _classCounter;
