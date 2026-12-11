@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.AppManagement</AssemblyName>
+    <RootNamespace>Atm360.AppManagement</RootNamespace>
+    <Description>Phase 17G: status, version and restart of the named ATM360 and monitoring applications, and a server-side compatibility matrix. No remote install or upgrade.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
+    <ProjectReference Include="..\ATM360.ServiceManagement\ATM360.ServiceManagement.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.AppManagement.Tests" />
+  </ItemGroup>
+</Project>

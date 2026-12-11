@@ -130,7 +130,14 @@ public static class AgentComposition
 
         // 3e. remote operations (Phase 17, off unless RemoteOperations:Agent:Enabled): read-only diagnostics commands from the server, verified and run here.
         services.AddSingleton<Atm360.Diagnostics.ISnapshotSource, AgentSnapshotSource>();
+        services.AddSingleton<Atm360.ServiceManagement.ISelfRestarter, HostSelfRestarter>();
         Atm360.RemoteOperations.Agent.AgentOperationsRegistration.AddAtm360AgentOperations(services, configuration, sp => sp.GetRequiredService<Atm360.Diagnostics.ISnapshotSource>());
+
+        // 3f. self-healing (Phase 17E, off unless RemoteOperations:Agent:SelfHealing:Enabled): bounded, site-policy-limited, reported through the journal.
+        services.AddSingleton<Atm360.SelfHealing.IHealingSignals, AgentHealingSignals>();
+        services.AddSingleton<Atm360.SelfHealing.IHealingReporter>(sp => new JournalHealingReporter(agent.EffectiveAgentId,
+            sp.GetRequiredService<AtmEventFactory>(), sp.GetRequiredService<IEventSubmitter>(), sp.GetRequiredService<ILogger<JournalHealingReporter>>()));
+        Atm360.RemoteOperations.Agent.AgentOperationsRegistration.AddAtm360SelfHealing(services, configuration);
 
         // 4. health and heartbeat
         services.AddSingleton<IAgentStatusProvider, AgentStatusProvider>();

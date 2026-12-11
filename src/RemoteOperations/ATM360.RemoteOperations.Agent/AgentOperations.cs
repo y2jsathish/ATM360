@@ -5,7 +5,10 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Atm360.Agent.Transport;
 using Atm360.Diagnostics;
+using Atm360.AppManagement;
 using Atm360.RemoteOperations;
+using Atm360.SelfHealing;
+using Atm360.ServiceManagement;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -383,10 +386,75 @@ public static class AgentOperationsRegistration
                 MaxBundleBytes = o.MaxBundleMegabytes * 1024L * 1024,
             };
         });
-        services.AddSingleton(sp => new CommandHandlerRegistry(sp.GetRequiredService<CommandCatalogue>(), DiagnosticsHandlers.Create(sp.GetRequiredService<DiagnosticsContext>())));
+        AddManagement(services, configuration);
+        services.AddSingleton(sp => new CommandHandlerRegistry(sp.GetRequiredService<CommandCatalogue>(),
+        [
+            .. DiagnosticsHandlers.Create(sp.GetRequiredService<DiagnosticsContext>()),
+            .. ServiceHandlers.Create(sp.GetRequiredService<ServiceManager>()),
+            .. AppHandlers.Create(sp.GetRequiredService<AppManager>()),
+        ]));
         services.AddSingleton(sp => new AgentCommandExecutor(transport.TerminalId, sp.GetRequiredService<CommandCatalogue>(), sp.GetRequiredService<CommandHandlerRegistry>(),
             sp.GetRequiredService<SigningKeyRing>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IHostedService, CommandPollerService>();
+        return true;
+    }
+
+    /// <summary>
+    /// Service and application management (17F, 17G). The maps are empty by default, so until a site names its services nothing can be restarted even by an approved command.
+    /// The host can register its own <see cref="ISelfRestarter"/> before this runs.
+    /// </summary>
+    private static void AddManagement(IServiceCollection services, IConfiguration configuration)
+    {
+        var so = new ServiceManagementOptions();
+        configuration.GetSection(ServiceManagementOptions.SectionName).Bind(so);
+        var ao = new AppManagementOptions();
+        configuration.GetSection(AppManagementOptions.SectionName).Bind(ao);
+        var errors = so.Validate().Concat(ao.Validate()).ToList();
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException("Invalid RemoteOperations:Agent service or application configuration: " + string.Join(" ", errors));
+        }
+
+        services.TryAddSingleton<ISelfRestarter, UnavailableSelfRestarter>();
+        services.AddSingleton(so);
+        services.AddSingleton(ao);
+        services.AddSingleton<IServiceControl>(_ => OperatingSystem.IsWindows() ? new WindowsServiceControl() : new UnsupportedServiceControl());
+        services.AddSingleton<IAppProbe, LocalAppProbe>();
+        services.AddSingleton(sp => new ServiceManager(sp.GetRequiredService<IServiceControl>(), so, sp.GetRequiredService<ISelfRestarter>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(sp => new AppManager(ao, sp.GetRequiredService<IAppProbe>(), sp.GetRequiredService<ServiceManager>()));
+    }
+
+    /// <summary>
+    /// Self-healing (17E). Off unless <c>RemoteOperations:Agent:SelfHealing:Enabled</c>, and it needs the agent operations (it runs the same allow-listed handlers). The host must register an
+    /// <see cref="IHealingSignals"/> and an <see cref="IHealingReporter"/> first; <see cref="IIdleGate"/> defaults to "unknown", so customer-impacting actions never run unless a real gate is supplied.
+    /// </summary>
+    public static bool AddAtm360SelfHealing(this IServiceCollection services, IConfiguration configuration)
+    {
+        var o = new SelfHealingOptions();
+        configuration.GetSection(SelfHealingOptions.SectionName).Bind(o);
+        if (!o.Enabled)
+        {
+            return false;
+        }
+
+        var agentEnabled = configuration.GetSection(AgentOperationsOptions.SectionName).GetValue<bool>("Enabled");
+        var errors = o.Validate(CommandCatalogue.Default).ToList();
+        if (!agentEnabled)
+        {
+            errors.Add("SelfHealing needs RemoteOperations:Agent:Enabled, because it runs the same allow-listed handlers.");
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException("Invalid RemoteOperations:Agent:SelfHealing configuration: " + string.Join(" ", errors));
+        }
+
+        services.AddSingleton(o);
+        services.TryAddSingleton<IIdleGate, UnknownIdleGate>();
+        services.AddSingleton(sp => new SelfHealingEngine(o,
+            BuiltInScenarios.Create(o, CommandCatalogue.Default, sp.GetRequiredService<CommandHandlerRegistry>(), sp.GetRequiredService<ServiceManager>(), sp.GetRequiredService<IHealingSignals>(), sp.GetRequiredService<TimeProvider>()),
+            sp.GetRequiredService<IIdleGate>(), sp.GetRequiredService<IHealingReporter>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IHostedService, SelfHealingService>();
         return true;
     }
 

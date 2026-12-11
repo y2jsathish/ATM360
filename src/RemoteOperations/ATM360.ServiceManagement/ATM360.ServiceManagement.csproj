@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.ServiceManagement</AssemblyName>
+    <RootNamespace>Atm360.ServiceManagement</RootNamespace>
+    <Description>Phase 17F: list, inspect and restart the named ATM360 and monitoring Windows services. Logical names only; the operator never supplies a Windows service name.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.ServiceManagement.Tests" />
+  </ItemGroup>
+</Project>
