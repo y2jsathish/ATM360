@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.Provisioning</AssemblyName>
+    <RootNamespace>Atm360.Provisioning</RootNamespace>
+    <Description>Phase 18G/18H: provisioning and decommissioning workflows. A case walks an asset through the lifecycle with a checklist and a second person's approval. It records and moves asset state only; it never contacts a terminal.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.AssetManagement\ATM360.AssetManagement.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.Provisioning.Tests" />
+  </ItemGroup>
+</Project>

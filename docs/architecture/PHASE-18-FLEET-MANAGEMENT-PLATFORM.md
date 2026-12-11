@@ -1,6 +1,6 @@
 # Phase 18: Fleet Management Platform
 
-Status: **18A (asset repository, merged), 18B and 18C (inventory, see [PHASE-18B-18C-INVENTORY.md](PHASE-18B-18C-INVENTORY.md)). 18D and 18E (firmware and configuration, see [PHASE-18D-18E-FIRMWARE-CONFIGURATION.md](PHASE-18D-18E-FIRMWARE-CONFIGURATION.md)). 18F (certificates, see [PHASE-18F-CERTIFICATES.md](PHASE-18F-CERTIFICATES.md)). 18G to 18O are designed here and delivered in later pull requests, one reviewable PR each.**
+Status: **18A (asset repository, merged), 18B and 18C (inventory, see [PHASE-18B-18C-INVENTORY.md](PHASE-18B-18C-INVENTORY.md)). 18D and 18E (firmware and configuration, see [PHASE-18D-18E-FIRMWARE-CONFIGURATION.md](PHASE-18D-18E-FIRMWARE-CONFIGURATION.md)). 18F (certificates, see [PHASE-18F-CERTIFICATES.md](PHASE-18F-CERTIFICATES.md)). 18G and 18H (provisioning and decommissioning, see [PHASE-18G-18H-PROVISIONING.md](PHASE-18G-18H-PROVISIONING.md)). 18I to 18O are designed here and delivered in later pull requests, one reviewable PR each.**
 
 Phase 18 turns ATM360 from a monitoring and remote-operations platform into a fleet management platform: what we own (assets, hardware, software, firmware, certificates), what state it should be in (configuration, compliance, releases), and how it gets there and out again (provisioning, decommissioning, change control). It extends the existing platform and does not replace any part of it.
 

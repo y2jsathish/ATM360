@@ -27,7 +27,7 @@
 | [ ] | `db/22_Inventory.sql` applied to SQL Server; both views return rows for a linked asset | DBA. Never run |
 | [ ] | `SqlAssetStore`, `SqlLocationStore`, `SqlInventoryStore`, `SqlInventorySource` tested against SQL Server (duplicate serial, version conflict, scope filter, batch paging) | No SQL tests exist yet |
 | [ ] | Inventory sync run time measured on a copy of a large fleet; content-hash skip added if needed | Never measured |
-| [ ] | Second-approver workflow for retiring assets | Arrives with 18H/18N |
+| [x] | Second-approver workflow for retiring assets | Decommissioning cases (18H). The asset state endpoint still refuses these moves |
 
 ## 18D/18E Firmware and configuration
 
@@ -56,3 +56,17 @@
 | [ ] | Decide the feed (CA export or scan) and who runs it | Security and PKI owners |
 | [ ] | Decide whether agent mTLS validation should record certificates it sees (not done: auth hot path) | Separate reviewed change |
 | [ ] | Reconcile the register's revoked list with the API's configured revocation list | Operations. The register's list is advisory |
+
+## 18G/18H Provisioning and decommissioning
+
+| Done | Item | Evidence or owner |
+|---|---|---|
+| [x] | Off unless `FleetManagement:Provisioning:Enabled`; endpoints do not exist otherwise | `FleetCaseEndpointTests` (written, not yet run) |
+| [x] | Approve, complete and dispose need a person other than the opener; the person comes from the token | `CaseTests`, `FleetCaseEndpointTests` (written, not yet run) |
+| [x] | Asset state moves still go through `AssetService` (scope, versions, history, dual control) | `CaseTests` (written, not yet run) |
+| [x] | Checklists, model and script have no financial or secret words; no DELETE grant; project has no device, agent or gateway reference | `CaseBoundaryTests` (written, not yet run) |
+| [ ] | `db/25_Provisioning.sql` applied to SQL Server | DBA. Never run |
+| [ ] | `SqlCaseStore` tested against SQL Server | No SQL tests exist yet |
+| [ ] | Decide who may approve (today any Administrator other than the opener) and whether approvers must be in the same bank | Security and operations |
+| [ ] | Decide whether checklists must be configurable per bank | Product |
+| [ ] | Asset write and case write are two stores and not one transaction; operators know a retry is safe | Operations. Each step accepts an asset already in the target state |
