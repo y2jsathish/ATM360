@@ -81,13 +81,15 @@ public sealed partial class WindowsRegionQuery : IRegionQuery
         return true;
     }
 
+    // MEMORY_BASIC_INFORMATION has no PartitionId member on 32-bit Windows (it appears only in the 64-bit layout, where the
+    // natural alignment of RegionSize already puts it at the same offset). Declaring it shifted every later field on x86, so the
+    // probe saw State/Protect as garbage and refused every address.
     [StructLayout(LayoutKind.Sequential)]
     private struct MemoryBasicInformation
     {
         public nint BaseAddress;
         public nint AllocationBase;
         public uint AllocationProtect;
-        public ushort PartitionId;
         public nuint RegionSize;
         public uint State;
         public uint Protect;

@@ -143,6 +143,30 @@ public class StatusTests
     [InlineData(ConnectionState.Unknown, HealthColor.Gray)]
     public void StateColors_MapAsSpecified(ConnectionState state, HealthColor color) => Assert.Equal(color, StateColors.For(state));
 
+    [Fact]
+    public void WindowsProbe_SeesRealManagedMemoryAsReadable()
+    {
+        // Runs only on Windows: a wrong MEMORY_BASIC_INFORMATION layout (as on x86 before) made every address look unreadable.
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var data = new byte[64];
+        var handle = System.Runtime.InteropServices.GCHandle.Alloc(data, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try
+        {
+            var readable = new RegionMemoryProbe(new WindowsRegionQuery()).ReadableBytes(handle.AddrOfPinnedObject(), 64);
+
+            Assert.Equal(64, readable);
+            Assert.Equal(0, new RegionMemoryProbe(new WindowsRegionQuery()).ReadableBytes(0x10, 64));
+        }
+        finally
+        {
+            handle.Free();
+        }
+    }
+
     private sealed class FakeRegions(params MemoryRegion[] regions) : IRegionQuery
     {
         public bool TryQuery(nint address, out MemoryRegion region)
