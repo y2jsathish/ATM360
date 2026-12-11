@@ -33,9 +33,11 @@ function Invoke-SqlFile {
         [string]$SqlCmd = 'sqlcmd',
         [string]$SqlUser,
         [string]$SqlPasswordEnv = 'ATM360_SQL_PASSWORD',
-        [string]$Journal
+        [string]$Journal,
+        [switch]$TrustServerCertificate
     )
     $sqlArgs = @('-S', $Server, '-b', '-I')
+    if ($TrustServerCertificate) { $sqlArgs += '-C' }
     if ($SqlUser) { $sqlArgs += @('-U', $SqlUser) } else { $sqlArgs += '-E' }
     if ($Variables.Count -gt 0) { $sqlArgs += '-v'; $sqlArgs += ($Variables.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) }
     $sqlArgs += @('-i', $File)
@@ -54,7 +56,19 @@ function Write-Journal([string]$Journal, [string]$Outcome, [string]$File) {
     Add-Content -LiteralPath $Journal -Value $line
 }
 
-function Assert-EnvironmentRules([string]$Environment, [switch]$IncludeDevSeed, [switch]$SkipBackup, [string]$Mode) {
+function Assert-EnvironmentRules([string]$Environment, [switch]$IncludeDevSeed, [switch]$SkipBackup, [string]$Mode, [switch]$DevOnlyOptions, [switch]$TrustServerCertificate) {
+    if ($DevOnlyOptions -and $Environment -ne 'Dev') { throw "-DevSmallFiles, -SkipAgentJobs and -SkipVerify are for Dev only, not $Environment." }
+    if ($TrustServerCertificate -and $Environment -notin @('Dev', 'Lab')) { throw "-TrustServerCertificate is allowed in Dev and Lab only, not $Environment. Install a trusted certificate on the SQL Server instead." }
     if ($IncludeDevSeed -and $Environment -ne 'Dev') { throw "The sample data (10_Sample_Data_DEV_ONLY.sql) is fictional and is allowed in Dev only, not in $Environment." }
     if ($SkipBackup -and $Environment -in @('Uat', 'Production')) { throw "-SkipBackup is not allowed in $Environment. An upgrade without a backup has no rollback." }
+}
+
+# Copy of 00_Create_Database.sql with small files, for a developer machine. The real script is not edited, so the two cannot drift apart.
+function New-SmallFilesScript([string]$Source, [string]$Destination) {
+    $text = Get-Content -LiteralPath $Source -Raw
+    $n = ([regex]::Matches($text, 'SIZE = \d+(MB|GB)')).Count
+    if ($n -lt 5) { throw "Expected the file sizes in $Source; found $n. The script changed, update New-SmallFilesScript." }
+    $text = [regex]::Replace($text, 'SIZE = \d+(MB|GB)', 'SIZE = 64MB')
+    $text = [regex]::Replace($text, 'FILEGROWTH = \d+(MB|GB)', 'FILEGROWTH = 64MB')
+    Set-Content -LiteralPath $Destination -Value $text -Encoding utf8
 }

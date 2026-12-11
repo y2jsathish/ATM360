@@ -33,6 +33,10 @@ param(
     [ValidateSet('WINDOWS', 'EXISTING')][string]$LoginKind = 'WINDOWS',
     [switch]$IncludeDevSeed,
     [switch]$SkipBackup,
+    [switch]$DevSmallFiles,
+    [switch]$SkipAgentJobs,
+    [switch]$SkipVerify,
+    [switch]$TrustServerCertificate,
     [switch]$DryRun,
     [string]$SqlRoot,
     [string]$DeploySqlRoot,
@@ -43,13 +47,13 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_Common.ps1')
 
-Assert-EnvironmentRules -Environment $Environment -IncludeDevSeed:$IncludeDevSeed -SkipBackup:$SkipBackup -Mode $Mode
+Assert-EnvironmentRules -Environment $Environment -IncludeDevSeed:$IncludeDevSeed -SkipBackup:$SkipBackup -Mode $Mode -DevOnlyOptions:($DevSmallFiles -or $SkipAgentJobs -or $SkipVerify) -TrustServerCertificate:$TrustServerCertificate
 $manifest = Get-Manifest (Join-Path $PSScriptRoot 'manifest.json')
 $roots = Resolve-SqlRoots -ScriptRoot $PSScriptRoot -SqlRoot $SqlRoot -DeploySqlRoot $DeploySqlRoot
 
 New-Item -ItemType Directory -Force -Path $LogDirectory | Out-Null
 $journal = Join-Path $LogDirectory ("db-deploy-{0}-{1:yyyyMMddTHHmmssZ}.jsonl" -f $Mode.ToLower(), [DateTime]::UtcNow)
-$common = @{ Server = $Server; DryRun = $DryRun; SqlCmd = $SqlCmd; SqlUser = $SqlUser; Journal = $journal }
+$common = @{ Server = $Server; DryRun = $DryRun; SqlCmd = $SqlCmd; SqlUser = $SqlUser; Journal = $journal; TrustServerCertificate = $TrustServerCertificate }
 $vars = @{ DatabaseName = $DatabaseName }
 
 function Run([string]$Folder, [string]$Name, [hashtable]$ExtraVars = @{}) {
@@ -67,8 +71,14 @@ elseif (-not $SkipBackup) {
 try {
     if ($Mode -eq 'Create') {
         foreach ($s in $manifest.scripts | Where-Object { $_.mode -eq 'FirstInstall' }) {
-            $extra = @{}; if ($s.file -like '00_*') { $extra = @{ DataPath = $DataPath; LogPath = $LogPath } }
-            Run $roots.Db $s.file $extra
+            if ($SkipAgentJobs -and $s.file -like '09_*') { Write-Host '[ATM360] Skipping 09_Agent_Jobs.sql (-SkipAgentJobs). Partition maintenance and retention will not run on their own.' -ForegroundColor Yellow; continue }
+            $extra = @{}; $folder = $roots.Db; $file = $s.file
+            if ($file -like '00_*') {
+                $extra = @{ DataPath = $DataPath; LogPath = $LogPath }
+                if ($DevSmallFiles) { $folder = Join-Path ([IO.Path]::GetTempPath()) "atm360-small-$([guid]::NewGuid().ToString('N'))"; New-Item -ItemType Directory -Path $folder | Out-Null; New-SmallFilesScript (Join-Path $roots.Db $file) (Join-Path $folder $file) }
+            }
+            Run $folder $file $extra
+            if ($folder -ne $roots.Db) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
         }
     }
     elseif (-not $SkipBackup) { Run (Join-Path $PSScriptRoot 'sql') 'Backup-Database.sql' @{ BackupFile = $BackupFile } }
@@ -90,11 +100,11 @@ catch {
 if ($Mode -eq 'Create' -and $AgentSiteLogin -and $UserSiteLogin -and $WorkerLogin) {
     Run $roots.Deploy 'Create-DatabaseUsers.sql' @{ LoginKind = $LoginKind; AgentSiteLogin = $AgentSiteLogin; UserSiteLogin = $UserSiteLogin; WorkerLogin = $WorkerLogin }
 }
-elseif ($Mode -eq 'Create') {
+elseif ($Mode -eq 'Create' -and $Environment -ne 'Dev') {
     Write-Host '[ATM360] No logins given: run deploy-sql\Create-DatabaseUsers.sql before the sites start.' -ForegroundColor Yellow
 }
 
 if ($IncludeDevSeed) { Run $roots.Db '10_Sample_Data_DEV_ONLY.sql' }
 
-Run $roots.Deploy 'Verify-Deployment.sql'
+if ($SkipVerify) { Write-Host '[ATM360] Skipping Verify-Deployment.sql (-SkipVerify, Dev only).' -ForegroundColor Yellow } else { Run $roots.Deploy 'Verify-Deployment.sql' }
 Write-Host "[ATM360] $Mode finished. Journal: $journal$(if ($DryRun) { ' (dry run: nothing was executed)' })"

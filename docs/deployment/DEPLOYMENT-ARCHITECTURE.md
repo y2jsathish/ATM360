@@ -1,6 +1,6 @@
 # Phase 19: Deployment architecture
 
-Status: **PR 1 of 5.** This file is the anchor for the other Phase 19 documents. It defines the three packages, how the product's components map onto them, the four environments, versioning, artifact layout and the database package. PR 1 also ships the database package (`deploy/database/`). The rest is delivered in the order in section 9.
+Status: **PR 1 and 2 of 5 delivered** (PR 2 added the developer package; see `DEV-PACKAGE.md`). This file is the anchor for the other Phase 19 documents. It defines the three packages, how the product's components map onto them, the four environments, versioning, artifact layout and the database package. PR 1 also ships the database package (`deploy/database/`). The rest is delivered in the order in section 9.
 
 Phase 19 extends what exists: `docs/architecture/PHASE-15-DEPLOYMENT-GUIDE.md`, `deploy/` (windows, server, sql, live, remote-operations, fleet), `db/`, `vendor-lab/`, `tools/XfsExplorer` and the Agent publish steps. It redesigns no module and changes no application code.
 
@@ -133,7 +133,7 @@ The database package is `deploy/database/` (details in its README). It **wraps**
 | Validation scripts | `99_Validate.sql` and `Verify-Deployment.sql`, run by `Validate-Database.ps1` and automatically after Create and Upgrade |
 | Package | `Build-DatabasePackage.ps1`: versioned folder + zip + SHA-256 sums; fails if `db/` and the manifest disagree |
 
-Known limitation: `00_Create_Database.sql` pre-allocates about 46 GB of data and 4 GB of log with fixed file names. PR 2 adds a Dev variant with small files rather than editing the production script.
+Known limitation: `00_Create_Database.sql` pre-allocates about 46 GB of data and 4 GB of log with fixed file names. `Deploy-Database.ps1 -DevSmallFiles` (Dev only) runs a generated copy with 64 MB files, so the production script is not edited. Dev also has `-SkipAgentJobs` (LocalDB has no SQL Agent), `-SkipVerify` and `-TrustServerCertificate` (Dev and Lab); all are refused in UAT and Production.
 
 ## 8. Security posture carried into packaging
 
@@ -144,7 +144,7 @@ The server layout keeps Phase 15's two sites and three database logins (`atm360_
 | PR | Content | Needs your decision |
 |---|---|---|
 | **1 (this)** | `DEPLOYMENT-ARCHITECTURE.md`, database package, `deploy/VERSION` | Approve the component map in section 2 (especially: no web dashboard, no separate Runner project) |
-| 2 | `DEV-PACKAGE.md`, developer ZIP, `Setup-DevWorkstation.ps1`, Visual Studio launch profiles, local config, docker-compose for SQL, dev certificates, sample data, small-file dev database variant | Docker SQL image choice (Microsoft SQL Server 2022 Linux image) and whether LocalDB is also required |
+| 2 (delivered) | `DEV-PACKAGE.md`, developer ZIP, `Setup-DevWorkstation.ps1`, Visual Studio launch profiles, local config, docker-compose for SQL, dev certificates and tokens, sample data, small-file dev database | Docker SQL image is Microsoft's SQL Server 2022 Linux image; LocalDB works only with `-SkipAgentJobs` |
 | 3 | `ATM-PACKAGE.md`, WiX sources for the ATM and lab MSI, silent install, upgrade, rollback, health verification script, lab read-only guard | WiX v4/v5 and a Windows build runner; code-signing certificate owner |
 | 4 | `SERVER-PACKAGE.md`, IIS site scripts, load balancer and Redis configuration, SQL setup, backup and failover, hardening and its verifier | Windows service host: add `AddWindowsService` to the Api (code change) or IIS only (recommended) |
 | 5 | `DEVOPS-PIPELINE.md`, Azure DevOps and GitHub Actions, `INSTALLERS.md` (offline, upgrade, rollback packages), `RUNBOOK.md`, `GO-LIVE-CHECKLIST.md` | Whether to add a `SchemaVersion` record; artifact store |
