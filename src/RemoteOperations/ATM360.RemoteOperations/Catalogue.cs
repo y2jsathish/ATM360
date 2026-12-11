@@ -54,6 +54,8 @@ public sealed class CommandCatalogue
     public static readonly IReadOnlyList<string> LogSources = ["WindowsApplication", "WindowsSystem", "Atm360", "Xfs", "Vendor", "Service", "Network"];
 
     /// <summary>The services an operator may name for a restart or a configuration read. A service not on this list is refused whatever its name.</summary>
+    public static readonly IReadOnlyList<string> OutputFormats = ["zip", "json", "html"];
+
     public static readonly IReadOnlyList<string> ManagedServices = ["Atm360Agent", "Atm360Worker", "Atm360Projection", "VynamicViewAgent", "XfsManager", "MonitoringAgent"];
 
     public static readonly IReadOnlyList<string> ManagedApplications = ["Atm360Agent", "Atm360Component", "VynamicViewComponent", "MonitoringService"];
@@ -68,11 +70,11 @@ public sealed class CommandCatalogue
             new("sinceMinutes", ParamKind.Integer, false, Min: 1, Max: 10080),
             new("maxMegabytes", ParamKind.Integer, false, Min: 1, Max: 500),
         ]),
-        new("health.snapshot", "ATM health snapshot", RiskLevel.Level1, TimeSpan.FromMinutes(2), true, []),
-        new("hardware.status.snapshot", "Hardware status snapshot (read only)", RiskLevel.Level1, TimeSpan.FromMinutes(2), true, []),
-        new("cash.status.snapshot", "Cash status snapshot (read only)", RiskLevel.Level1, TimeSpan.FromMinutes(2), true, []),
-        new("network.diagnostics", "Network diagnostics", RiskLevel.Level1, TimeSpan.FromMinutes(5), true, []),
-        new("device.inventory", "Device inventory", RiskLevel.Level1, TimeSpan.FromMinutes(5), true, []),
+        new("health.snapshot", "ATM health snapshot", RiskLevel.Level1, TimeSpan.FromMinutes(2), true, [new("format", ParamKind.Choice, false, OutputFormats)]),
+        new("hardware.status.snapshot", "Hardware status snapshot (read only)", RiskLevel.Level1, TimeSpan.FromMinutes(2), true, [new("format", ParamKind.Choice, false, OutputFormats)]),
+        new("cash.status.snapshot", "Cash status snapshot (read only)", RiskLevel.Level1, TimeSpan.FromMinutes(2), true, [new("format", ParamKind.Choice, false, OutputFormats)]),
+        new("network.diagnostics", "Network diagnostics", RiskLevel.Level1, TimeSpan.FromMinutes(5), true, [new("format", ParamKind.Choice, false, OutputFormats)]),
+        new("device.inventory", "Device inventory", RiskLevel.Level1, TimeSpan.FromMinutes(5), true, [new("format", ParamKind.Choice, false, OutputFormats)]),
         new("evidence.collect", "Diagnostic bundle", RiskLevel.Level1, TimeSpan.FromMinutes(20), true,
         [
             new("sinceMinutes", ParamKind.Integer, false, Min: 1, Max: 10080),

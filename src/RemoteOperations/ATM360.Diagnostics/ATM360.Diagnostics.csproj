@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.Diagnostics</AssemblyName>
+    <RootNamespace>Atm360.Diagnostics</RootNamespace>
+    <Description>Phase 17C, 17D and 17I: read-only diagnostics, log collection and evidence bundles for the ATM360 agent. Redaction, signed and optionally encrypted ZIP packages, chain of custody, retention, JSON, HTML and PDF reports.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
+    <PackageReference Include="System.Diagnostics.EventLog" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.Diagnostics.Tests" />
+  </ItemGroup>
+</Project>

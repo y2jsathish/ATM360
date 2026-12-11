@@ -73,4 +73,12 @@ public sealed class InMemoryCommandStore : ICommandStore
             return Task.FromResult(_byId.Values.Count(r => r.AtmId == atmId && !CommandStateMachine.IsTerminal(r.State)));
         }
     }
+
+    public Task<IReadOnlyList<CommandRecord>> ListAsync(string? terminalId, CommandState? state, int take, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<CommandRecord>>([.. _byId.Values.Where(r => (terminalId is null || r.TerminalId == terminalId) && (state is null || r.State == state)).OrderByDescending(r => r.CreatedUtc).Take(take)]);
+        }
+    }
 }

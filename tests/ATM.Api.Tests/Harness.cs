@@ -143,7 +143,7 @@ public sealed class CertificateInjector : IStartupFilter
         next(app);
     };
 
-    private static X509Certificate2 For(string cn)
+    internal static X509Certificate2 For(string cn)
     {
         lock (Cache)
         {

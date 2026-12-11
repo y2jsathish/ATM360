@@ -158,7 +158,7 @@ public static class ProhibitionGuard
     }
 
     /// <summary>Lower-case words from the text, after folding look-alike and invisible characters.</summary>
-    internal static List<string> Words(string text)
+    public static List<string> Words(string text)
     {
         // Full-width letters are folded by hand because string normalization does nothing for non-ASCII text when the process runs with invariant
         // globalization (this repository's default). Normalization is still applied, which helps where the runtime does support it.

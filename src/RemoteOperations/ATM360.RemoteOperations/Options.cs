@@ -43,6 +43,26 @@ public sealed class RemoteOperationsOptions
     /// <summary>Refuse commands for ATMs that are inside a change freeze.</summary>
     public bool RespectChangeFreeze { get; set; } = true;
 
+    /// <summary>Where received evidence bundles are kept (a folder on the server with access limited to the service account). Required when Enabled.</summary>
+    public string EvidenceDirectory { get; set; } = string.Empty;
+
+    public int MaxBundleMegabytes { get; set; } = 100;
+
+    /// <summary>A bundle without a valid signature from the sending ATM's certificate is refused. Leave on.</summary>
+    public bool RequireSignedBundles { get; set; } = true;
+
+    public int EvidenceRetentionDays { get; set; } = 90;
+
+    public int MaxBundlesPerAtm { get; set; } = 50;
+
+    public int MaxEvidenceTotalGigabytes { get; set; } = 50;
+
+    /// <summary>Thumbprint (LocalMachine\My) of the ECDSA P-256 certificate whose private key signs commands. Required when Enabled outside Development.</summary>
+    public string SigningCertificateThumbprint { get; set; } = string.Empty;
+
+    /// <summary>File holding the audit HMAC key (at least 32 bytes, raw or base64), readable only by the service account. Required when Enabled outside Development.</summary>
+    public string AuditKeyFile { get; set; } = string.Empty;
+
     public IReadOnlyList<string> Validate()
     {
         var e = new List<string>();
@@ -79,6 +99,11 @@ public sealed class RemoteOperationsOptions
         if (EmergencyReasonMinimumLength < 10)
         {
             e.Add("EmergencyReasonMinimumLength must be at least 10.");
+        }
+
+        if (MaxBundleMegabytes is < 1 or > 2000 || EvidenceRetentionDays < 1 || MaxBundlesPerAtm < 1 || MaxEvidenceTotalGigabytes < 1)
+        {
+            e.Add("MaxBundleMegabytes (1 to 2000), EvidenceRetentionDays, MaxBundlesPerAtm and MaxEvidenceTotalGigabytes must be positive.");
         }
 
         return e;

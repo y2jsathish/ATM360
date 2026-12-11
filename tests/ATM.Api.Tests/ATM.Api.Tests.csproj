@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\tools\ATM360.LiveLoad\ATM360.LiveLoad.csproj" />
     <ProjectReference Include="..\..\src\Dashboard\ATM.Dashboard.Core\ATM.Dashboard.Core.csproj" />
     <ProjectReference Include="..\..\src\Host\ATM.Agent.Transport\ATM.Agent.Transport.csproj" />
+    <ProjectReference Include="..\..\src\RemoteOperations\ATM360.RemoteOperations.Agent\ATM360.RemoteOperations.Agent.csproj" />
     <ProjectReference Include="..\..\src\Host\ATM.Agent.HostMonitor\ATM.Agent.HostMonitor.csproj" />
   </ItemGroup>
   <ItemGroup>

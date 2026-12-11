@@ -38,6 +38,9 @@ public enum ExecutionStatus
     Completed,
     Failed,
     Rejected,
+
+    /// <summary>The command was valid but the server did not confirm acceptance, so nothing ran. The server will offer it again.</summary>
+    Skipped,
 }
 
 public sealed record ExecutionResult(ExecutionStatus Status, string? Summary = null, string? Error = null);
@@ -59,7 +62,10 @@ public sealed class AgentCommandExecutor(
     private readonly HashSet<Guid> _seen = [];
     private readonly Lock _gate = new();
 
-    public async Task<ExecutionResult> ExecuteAsync(SignedEnvelope signed, CancellationToken ct)
+    /// <param name="signed">The envelope as received.</param>
+    /// <param name="ct">Cancels the run.</param>
+    /// <param name="beforeRun">Called after every check has passed and just before the handler runs; the agent tells the server the command is accepted and starting. Returning false stops the run.</param>
+    public async Task<ExecutionResult> ExecuteAsync(SignedEnvelope signed, CancellationToken ct, Func<Task<bool>>? beforeRun = null)
     {
         var env = signed.Envelope;
         var verify = keys.Verify(signed, terminalId, time.GetUtcNow(), ClockSkew);
@@ -110,6 +116,16 @@ public sealed class AgentCommandExecutor(
             {
                 return new ExecutionResult(ExecutionStatus.Rejected, Error: "This command was already received.");
             }
+        }
+
+        if (beforeRun is not null && !await beforeRun())
+        {
+            lock (_gate)
+            {
+                _seen.Remove(env.CommandId);
+            }
+
+            return new ExecutionResult(ExecutionStatus.Skipped, Error: "The server did not confirm the command.");
         }
 
         var attempts = def.SafeToRepeat ? Math.Max(1, maxRepeatAttempts) : 1;

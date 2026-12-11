@@ -1,6 +1,6 @@
 # Phase 17: Remote operations platform
 
-Status: pull request 1 of 6 (command framework, security, approvals, prohibited-commands control). Later pull requests add diagnostics and evidence, service and application management, self-healing, Vynamic View and enterprise integrations, the dashboard and analytics, and the operator documentation.
+Status: pull requests 1 and 2 of 6 delivered (1: command framework, security, approvals, prohibited-commands control; 2: diagnostics, log collection, evidence, the SQL store, REST endpoints and the agent poller, see `PHASE-17-DIAGNOSTICS-EVIDENCE.md`). Later pull requests add diagnostics and evidence, service and application management, self-healing, Vynamic View and enterprise integrations, the dashboard and analytics, and the operator documentation.
 
 **Naming.** The request for this work called it "Phase 16" with sub-phases 16A to 16O. The repository already has a merged Phase 16 (status derivation), so this work is **Phase 17**, with sub-phases **17A to 17O** in the same order as the request (17A control plane, 17B command framework, 17C diagnostics, 17D log collection, 17E self-healing, 17F service management, 17G application management, 17H Vynamic View, 17I evidence, 17J dashboard, 17K security controls, 17L approvals, 17M prohibited commands, 17N integrations, 17O analytics).
 
@@ -16,7 +16,7 @@ Status: pull request 1 of 6 (command framework, security, approvals, prohibited-
 | Delivery retry, back-off, leases, timeouts, idempotency | Verified | Unit tests with a fake clock |
 | Certificate policy (terminal from subject, dates, revocation list, key size) | Verified | Unit tests with generated certificates |
 | `db/18_RemoteOperations.sql` | **Not verified** | No SQL Server in the build environment. Written to the style of scripts 13 to 17; it has not been executed. Run it on a scratch database and then `99_Validate.sql` before anything else. |
-| SQL-backed command store, REST endpoints, SignalR hub, agent polling | **Not built yet** | Pull request 1 ships the core and the contracts (`ICommandStore`, `IDeviceDirectory`) with in-memory test implementations. The SQL store and the endpoints arrive with pull request 2, where the first real command (diagnostics) needs them. Until then nothing in the API or agent calls this library. |
+| SQL-backed command store, REST endpoints, agent polling | Built in pull request 2 | See `PHASE-17-DIAGNOSTICS-EVIDENCE.md`. SignalR updates arrive with the dashboard (pull request 5). |
 | mTLS to a real agent, real ATMs, Windows | **Not verified** | No Windows host, no ATM and no vendor middleware were available. The mutual TLS and certificate-subject handling reuse the Phase 9B code paths that were already in the repository. |
 
 Everything is off by default: `RemoteOperations:Enabled` is false, `EnabledCommandTypes` is empty and `EmergencyOverrideEnabled` is false.

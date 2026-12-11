@@ -57,6 +57,9 @@ public interface ICommandStore
     Task<IReadOnlyList<CommandRecord>> ListOpenAsync(CancellationToken ct);
 
     Task<int> CountOpenForAtmAsync(int atmId, CancellationToken ct);
+
+    /// <summary>Newest first. Used by the operator screens; the caller filters by the viewer's scope.</summary>
+    Task<IReadOnlyList<CommandRecord>> ListAsync(string? terminalId, CommandState? state, int take, CancellationToken ct);
 }
 
 public sealed record DispatchResult(DispatchOutcome Outcome, CommandRecord? Command = null, string? Message = null)
