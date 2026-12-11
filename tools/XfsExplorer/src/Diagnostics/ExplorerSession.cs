@@ -271,26 +271,35 @@ public sealed class ExplorerSession : IAsyncDisposable
                         continue;
                     }
 
-                    var capture = await Reader.ReadStatusAsync(session, c.DeviceClass, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
-                    var now = StatusChangeDetector.Flatten(capture);
-                    var changes = last.TryGetValue(c.LogicalName, out var before) ? StatusChangeDetector.Diff(before, now) : null;
-                    last[c.LogicalName] = now;
-                    if (changes is { Count: 0 })
+                    // a CDM also gets its cash unit list read (WFSGetInfo only), so unit counts and states are watched and exported too
+                    var captures = new List<(string Key, StatusCapture Capture)> { (c.LogicalName, await Reader.ReadStatusAsync(session, c.DeviceClass, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false)) };
+                    if (c.DeviceClass == DeviceClassId.Cdm)
                     {
-                        continue;
+                        captures.Add((c.LogicalName + "#units", await Reader.ReadCashUnitsAsync(session, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false)));
                     }
 
-                    lock (_gate)
+                    foreach (var (key, capture) in captures)
                     {
-                        _statuses.Add(capture);
-                    }
+                        var now = StatusChangeDetector.Flatten(capture);
+                        var changes = last.TryGetValue(key, out var before) ? StatusChangeDetector.Diff(before, now) : null;
+                        last[key] = now;
+                        if (changes is { Count: 0 })
+                        {
+                            continue;
+                        }
 
-                    Trace.RecordStatus(capture);
-                    _ = Store.SaveStatus(SessionId, capture);
-                    var name = changes is null ? "STATUS_BASELINE" : "STATUS_CHANGE";
-                    var data = changes is null ? string.Join("; ", now.Where(kv => !kv.Key.StartsWith("extra.", StringComparison.Ordinal)).Select(kv => $"{kv.Key}={kv.Value}")) : string.Join("; ", changes);
-                    var severity = changes is null ? Severity.Info : capture.Health == HealthColor.Red ? Severity.Error : capture.Health == HealthColor.Amber ? Severity.Warning : Severity.Info;
-                    Events.Publish(seq => new ExplorerEvent(seq, _time.GetUtcNow(), c.LogicalName, c.DeviceClass, ExplorerEventClass.Diagnostic, 0, name, data, severity, 0));
+                        lock (_gate)
+                        {
+                            _statuses.Add(capture);
+                        }
+
+                        Trace.RecordStatus(capture);
+                        _ = Store.SaveStatus(SessionId, capture);
+                        var name = changes is null ? "STATUS_BASELINE" : "STATUS_CHANGE";
+                        var data = changes is null ? string.Join("; ", now.Where(kv => !kv.Key.StartsWith("extra.", StringComparison.Ordinal)).Select(kv => $"{kv.Key}={kv.Value}")) : string.Join("; ", changes);
+                        var severity = changes is null ? Severity.Info : capture.Health == HealthColor.Red ? Severity.Error : capture.Health == HealthColor.Amber ? Severity.Warning : Severity.Info;
+                        Events.Publish(seq => new ExplorerEvent(seq, _time.GetUtcNow(), c.LogicalName, c.DeviceClass, ExplorerEventClass.Diagnostic, 0, name, data, severity, 0));
+                    }
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {

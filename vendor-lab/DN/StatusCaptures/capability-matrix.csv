@@ -1,0 +1,12 @@
+logicalName,class,opened,statusRead,statusParsed,rawCaptured,health,note
+DN_BarCodeScanner4,PTR,yes,yes,yes,yes,Green,
+DN_PtrRcpt,PTR,yes,yes,yes,yes,Green,
+DN_IDCS8700,IDC,yes,yes,yes,yes,Green,
+DN_SecDipCardRdr,IDC,yes,yes,yes,yes,Green,
+DN_SecDipCardRdr_SAM1,IDC,yes,yes,yes,yes,Green,
+DN_CdmRm4V,CDM,yes,yes,yes,yes,Green,
+DN_EPPV8,PIN,yes,no,no,no,Green,
+DN_PinRm4V,PIN,yes,no,no,no,Green,
+DN_SystemCtrlInt,SIU,yes,yes,yes,yes,Green,
+DN_CimRm4V,CIM,yes,yes,yes,yes,Green,
+DN_BarCodeScanner4_BCR,BCR,yes,no,no,no,Green,

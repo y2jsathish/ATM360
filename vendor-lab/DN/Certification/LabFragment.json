@@ -1,0 +1,227 @@
+{
+  "vendorFolder": "DN",
+  "generatedBy": "ATM360.XfsExplorer",
+  "cases": [
+    {
+      "caseId": "DN-GEN-001",
+      "explorerObservation": "Manual",
+      "notes": "Needs the vendor\u0027s xfs*.h headers to compare with XfsStatusCodes.cs. Attach the raw captures as supporting evidence.",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-GEN-002",
+      "explorerObservation": "Manual",
+      "notes": "No expected vendor was entered. Detected: Diebold Nixdorf (ProBase).",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-GEN-003",
+      "explorerObservation": "Fail",
+      "notes": "Blank: ATM model, Firmware, ATM360 build. ATM model: (blank); Firmware: (blank); XFS manager version: 1.12.0.2; Service provider version: 1.7.0.1, 1.8.0.3, 1.10.0.3, 1.2.0.1, 1.3.0.1, 1.9.0.3, 1.6.1.3, 1.5.0.2, 1.4.0.2, 1.6.0.4, 1.29.0.9, 1.6.0.1, 1.10.0.2, 1.4.0.1, 1.4.0.4, 1.15.0.2, 1.1.0.3, 1.10.0.1, 1.5.0.1, 1.18.0.1, 1.12.0.1, 1.4.00, 1.3.0.3, 1.6.0.2, 1.1.0.1, 1.11.0.1, 1.16.0.1, 1.8.0.2, 1.12.0.4, 1.1.0.2; Windows version: Microsoft Windows NT 10.0.19044.0; ATM360 build: (blank)",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-GEN-004",
+      "explorerObservation": "Manual",
+      "notes": "Needs the XFS manager service to be stopped on the ATM (an operational action this tool never takes).",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-GEN-005",
+      "explorerObservation": "Manual",
+      "notes": "Needs a 24-hour run alongside the ATM application.",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-GEN-006",
+      "explorerObservation": "Manual",
+      "notes": "Needs 200 transactions run by the ATM application. The Explorer takes no part in transactions.",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-GEN-007",
+      "explorerObservation": "Pass",
+      "notes": "Extra keys seen on: DN_SecDipCardRdr, DN_SecDipCardRdr_SAM1, DN_CdmRm4V.",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-CR-001",
+      "explorerObservation": "Pass",
+      "notes": "DN_SecDipCardRdr_SAM1: state Online, signals (none). The case also needs the physical state to match what was reported; confirm by eye.",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-CD-001",
+      "explorerObservation": "Pass",
+      "notes": "DN_CdmRm4V: state Online, signals (none). The case also needs the physical state to match what was reported; confirm by eye.",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-PR-001",
+      "explorerObservation": "Pass",
+      "notes": "DN_PtrRcpt: state Online, signals (none). The case also needs the physical state to match what was reported; confirm by eye.",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-PN-001",
+      "explorerObservation": "Fail",
+      "notes": "Opened, but no status was read.",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-SI-001",
+      "explorerObservation": "Pass",
+      "notes": "DN_SystemCtrlInt: state Online, signals (none). The case also needs the physical state to match what was reported; confirm by eye.",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    },
+    {
+      "caseId": "DN-BC-001",
+      "explorerObservation": "Pass",
+      "notes": "Opened without error. (Whether the Agent keeps running with the device present is confirmed by the Agent log.)",
+      "evidence": [
+        {
+          "kind": "XfsTrace",
+          "file": "XfsTrace.zip",
+          "sha256": "f2d94c19f9b48a233c639bb5b97b007753018458a82423c9b29a6f95e38a00e1"
+        },
+        {
+          "kind": "DeviceSnapshot",
+          "file": "XfsExplorerPackage.zip",
+          "sha256": "277f36c12693767b67e12ad4fdbeee07882cacfcf3498de0574f56c996093b55"
+        }
+      ]
+    }
+  ]
+}

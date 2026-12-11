@@ -1,0 +1,37 @@
+{
+  "AgentId": "ADB0XXXX",
+  "Version": "1.0.0",
+  "ProcessId": 8876,
+  "State": "Running",
+  "StartedUtc": "2026-12-11T12:38:37.7858285+00:00",
+  "UpdatedUtc": "2026-12-11T12:39:37.8888939+00:00",
+  "UptimeSeconds": 60.1030654,
+  "Health": "Healthy",
+  "Devices": {
+    "Total": 4,
+    "Connecting": 0,
+    "Connected": 4,
+    "Recovering": 0,
+    "Unreachable": 0,
+    "Misconfigured": 0,
+    "Stale": 0
+  },
+  "Events": {
+    "ProcessorRunning": true,
+    "ProcessorLastActivityUtc": "2026-12-11T12:39:37.0153779+00:00",
+    "QueueDepth": 0,
+    "LastSequence": 49,
+    "Received": 45,
+    "Published": 49,
+    "Dropped": 0,
+    "JournalFailures": 0,
+    "PoisonEvents": 0,
+    "DurableJournal": true
+  },
+  "Xfs": {
+    "Started": true,
+    "OpenSessions": 5,
+    "CallsFailed": 0,
+    "WatchdogTrips": 0
+  }
+}

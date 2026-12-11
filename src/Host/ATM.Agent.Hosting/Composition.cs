@@ -88,6 +88,21 @@ public static class AgentComposition
     }
 
     /// <summary>
+    /// A device entry without <c>AtmId</c> belongs to this ATM. Without this its events carry the device id (CARD, CASH) in the ATM id field,
+    /// which the server would read as several ATMs.
+    /// </summary>
+    internal static void DefaultAtmId(MonitoringOptions o, string agentId)
+    {
+        for (var i = 0; i < o.Devices.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(o.Devices[i].AtmId))
+            {
+                o.Devices[i] = o.Devices[i] with { AtmId = agentId };
+            }
+        }
+    }
+
+    /// <summary>
     /// Registers everything. Order is the start order of the hosted services, and the reverse of it is the stop order: lifecycle first (so it stops last),
     /// then the event engine, then device monitoring, then health and heartbeat. On shutdown monitoring therefore stops producing before the engine
     /// drains its queue and flushes the journal, and the Stopped marker is written after both.
@@ -146,7 +161,11 @@ public static class AgentComposition
             });
         services.AddAtm360DeviceAdapters();
         services.AddAtm360EventProcessing(o => ApplyEventProcessing(o, configuration, agent));
-        services.AddAtm360Monitoring(o => ApplyMonitoring(o, configuration));
+        services.AddAtm360Monitoring(o =>
+        {
+            ApplyMonitoring(o, configuration);
+            DefaultAtmId(o, agent.EffectiveAgentId);
+        });
 
         // 3b. transport to the server (off unless Transport:Enabled). Registered after the engine so it starts after it and stops before it.
         services.AddAtm360Transport(configuration, agent.EffectiveDataDirectory);

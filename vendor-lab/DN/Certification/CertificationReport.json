@@ -1,0 +1,134 @@
+{
+  "tool": "ATM360.XfsExplorer",
+  "machine": "ADB0XXXX",
+  "Tester": "Administrator",
+  "At": "2026-12-11T12:20:50.016032+00:00",
+  "summary": {
+    "Passed": 6,
+    "Failed": 2,
+    "Manual": 5
+  },
+  "verdictIssued": false,
+  "results": [
+    {
+      "CaseId": "GEN-001",
+      "Title": "XFS constants match the vendor\u0027s SDK headers",
+      "Category": "General",
+      "Outcome": "Manual",
+      "Detail": "Needs the vendor\u0027s xfs*.h headers to compare with XfsStatusCodes.cs. Attach the raw captures as supporting evidence.",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "GEN-002",
+      "Title": "Vendor is recognised from the service provider description",
+      "Category": "Detection",
+      "Outcome": "Manual",
+      "Detail": "No expected vendor was entered. Detected: Diebold Nixdorf (ProBase).",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "GEN-003",
+      "Title": "Software versions are recorded",
+      "Category": "Environment",
+      "Outcome": "Fail",
+      "Detail": "Blank: ATM model, Firmware, ATM360 build. ATM model: (blank); Firmware: (blank); XFS manager version: 1.12.0.2; Service provider version: 1.7.0.1, 1.8.0.3, 1.10.0.3, 1.2.0.1, 1.3.0.1, 1.9.0.3, 1.6.1.3, 1.5.0.2, 1.4.0.2, 1.6.0.4, 1.29.0.9, 1.6.0.1, 1.10.0.2, 1.4.0.1, 1.4.0.4, 1.15.0.2, 1.1.0.3, 1.10.0.1, 1.5.0.1, 1.18.0.1, 1.12.0.1, 1.4.00, 1.3.0.3, 1.6.0.2, 1.1.0.1, 1.11.0.1, 1.16.0.1, 1.8.0.2, 1.12.0.4, 1.1.0.2; Windows version: Microsoft Windows NT 10.0.19044.0; ATM360 build: (blank)",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "GEN-004",
+      "Title": "XFS manager stopped and restarted",
+      "Category": "General",
+      "Outcome": "Manual",
+      "Detail": "Needs the XFS manager service to be stopped on the ATM (an operational action this tool never takes).",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "GEN-005",
+      "Title": "24-hour soak with the ATM application running",
+      "Category": "General",
+      "Outcome": "Manual",
+      "Detail": "Needs a 24-hour run alongside the ATM application.",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "GEN-006",
+      "Title": "Monitoring does not disturb transactions",
+      "Category": "General",
+      "Outcome": "Manual",
+      "Detail": "Needs 200 transactions run by the ATM application. The Explorer takes no part in transactions.",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "GEN-007",
+      "Title": "Vendor extra status (lpszExtra) captured",
+      "Category": "Mapping",
+      "Outcome": "Pass",
+      "Detail": "Extra keys seen on: DN_SecDipCardRdr, DN_SecDipCardRdr_SAM1, DN_CdmRm4V.",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "CR-001",
+      "Title": "Healthy reader with no card",
+      "Category": "Status",
+      "Outcome": "Pass",
+      "Detail": "DN_SecDipCardRdr_SAM1: state Online, signals (none). The case also needs the physical state to match what was reported; confirm by eye.",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "CD-001",
+      "Title": "Baseline cassettes",
+      "Category": "Status",
+      "Outcome": "Pass",
+      "Detail": "DN_CdmRm4V: state Online, signals (none). The case also needs the physical state to match what was reported; confirm by eye.",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "PR-001",
+      "Title": "Baseline with paper",
+      "Category": "Status",
+      "Outcome": "Pass",
+      "Detail": "DN_PtrRcpt: state Online, signals (none). The case also needs the physical state to match what was reported; confirm by eye.",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "PN-001",
+      "Title": "Encryptor ready",
+      "Category": "Status",
+      "Outcome": "Fail",
+      "Detail": "Opened, but no status was read.",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "SI-001",
+      "Title": "Baseline sensors and doors",
+      "Category": "Status",
+      "Outcome": "Pass",
+      "Detail": "DN_SystemCtrlInt: state Online, signals (none). The case also needs the physical state to match what was reported; confirm by eye.",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "DP-001",
+      "Title": "Baseline acceptor",
+      "Category": "Status",
+      "Outcome": "NotApplicable",
+      "Detail": "No DEP logical service was opened.",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "BC-001",
+      "Title": "Agent runs with the barcode reader present",
+      "Category": "Status",
+      "Outcome": "Pass",
+      "Detail": "Opened without error. (Whether the Agent keeps running with the device present is confirmed by the Agent log.)",
+      "EvidenceFiles": []
+    },
+    {
+      "CaseId": "CM-001",
+      "Title": "Agent runs with the camera present",
+      "Category": "Status",
+      "Outcome": "NotApplicable",
+      "Detail": "No CAM logical service was opened.",
+      "EvidenceFiles": []
+    }
+  ]
+}

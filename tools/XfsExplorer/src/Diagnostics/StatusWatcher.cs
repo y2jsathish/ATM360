@@ -23,7 +23,20 @@ public static class StatusChangeDetector
             try
             {
                 using var doc = JsonDocument.Parse(capture.ParsedJson);
-                if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                {
+                    // a list at the root is the CDM cash unit list: one line per unit, so a count or state change shows up as a diff
+                    var index = 0;
+                    foreach (var item in doc.RootElement.EnumerateArray())
+                    {
+                        var number = item.TryGetProperty("Number", out var n) ? n.ToString() : (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        map[$"unit{number}"] = string.Join(", ", new[] { "Type", "Currency", "Denomination", "Count", "VendorState", "State" }
+                            .Where(name => item.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.Null)
+                            .Select(name => $"{name}={item.GetProperty(name)}"));
+                        index++;
+                    }
+                }
+                else if (doc.RootElement.ValueKind == JsonValueKind.Object)
                 {
                     foreach (var p in doc.RootElement.EnumerateObject())
                     {
