@@ -151,7 +151,7 @@ public static class AgentComposition
 
         services.TryAddSingleton<IXfsMessagePump>(_ =>
             OperatingSystem.IsWindows()
-                ? new ResilientMessagePump([System.Runtime.Versioning.SupportedOSPlatform("windows")] (messageOnly) => new Win32MessagePump(messageOnly), requireTopLevel: profile.Capabilities.EventWindowTopLevel)
+                ? new ResilientMessagePump(CreateWin32Pump, requireTopLevel: profile.Capabilities.EventWindowTopLevel)
                 : throw new PlatformNotSupportedException("The XFS message pump is only available on Windows."));
         // Event decoding: system events and an explicit Unknown payload are always on; the class decoders (IDC, CDM, PTR, PIN, SIU) carry ids that are not
         // yet verified against the specification and a capture, so they stay off until Xfs:Events:ClassDecoders is true (see docs/xfs-platform/EVENT-FRAMEWORK-COMPLETE.md).
@@ -221,6 +221,11 @@ public static class AgentComposition
         services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<AgentHeartbeatService>());
         return services;
     }
+
+    // CA1416 does not follow OperatingSystem.IsWindows() into a lambda or method group; the only caller is already inside that guard.
+#pragma warning disable CA1416
+    private static IXfsMessagePump CreateWin32Pump(bool messageOnly) => new Win32MessagePump(messageOnly);
+#pragma warning restore CA1416
 
     private static void TryAddTimeProvider(this IServiceCollection services) =>
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, TimeProvider.System);
