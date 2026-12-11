@@ -10,6 +10,7 @@ namespace Atm360.XfsExplorer.Diagnostics;
 public sealed class XfsRegistryScanner(IRegistryReader registry, IFileProbe files)
 {
     public const string XfsRoot = @"SOFTWARE\XFS";
+    public const string UserRoot = "XFS";
     public const string XfsRootWow = @"SOFTWARE\WOW6432Node\XFS";
 
     private static readonly string[] ClassNames = ["class", "Class", "device_class"];
@@ -22,16 +23,39 @@ public sealed class XfsRegistryScanner(IRegistryReader registry, IFileProbe file
     public IReadOnlyList<XfsRegistryView> Scan(IEnumerable<string>? dllSearchDirectories = null)
     {
         var dirs = dllSearchDirectories?.ToList() ?? [];
-        return
+        XfsRegistryView[] views =
         [
             ScanOne(RegistryViewKind.Native64, @"HKLM\SOFTWARE\XFS", XfsRoot, dirs),
             ScanOne(RegistryViewKind.Wow6432, @"HKLM\SOFTWARE\WOW6432Node\XFS (32-bit view)", XfsRoot, dirs),
+            ScanOne(RegistryViewKind.UsersDefault, @"HKU\.DEFAULT\XFS", UserRoot, dirs),
+            ScanOne(RegistryViewKind.CurrentUser, @"HKCU\XFS", UserRoot, dirs),
+        ];
+
+        // Logical services kept under a user hive have no SERVICE_PROVIDERS beside them: link to the providers found in HKLM.
+        var allProviders = views.SelectMany(v => v.Providers).ToList();
+        return
+        [
+            .. views.Select(v => v with
+            {
+                LogicalServices =
+                [
+                    .. v.LogicalServices.Select(s => s.ProviderDll is not null || allProviders.FirstOrDefault(p => string.Equals(p.Name, s.ProviderName, StringComparison.OrdinalIgnoreCase)) is not { } p
+                        ? s
+                        : s with { ProviderDll = p.DllName, ProviderVersion = p.Version }),
+                ],
+            }),
         ];
     }
 
     private XfsRegistryView ScanOne(RegistryViewKind view, string label, string root, List<string> dirs)
     {
-        var viewName = view == RegistryViewKind.Native64 ? "64-bit" : "32-bit";
+        var viewName = view switch
+        {
+            RegistryViewKind.Native64 => "64-bit",
+            RegistryViewKind.Wow6432 => "32-bit",
+            RegistryViewKind.UsersDefault => "HKU .DEFAULT",
+            _ => "HKCU",
+        };
         if (!registry.KeyExists(view, root))
         {
             return new XfsRegistryView(label, viewName, false, [], []);
