@@ -31,6 +31,30 @@ public class ManagerAndSessionTests
     }
 
     [Fact]
+    public async Task Start_retries_the_next_version_range_after_a_version_error()
+    {
+        var swapped = new XfsVersionRange(new XfsVersion(2, 0), new XfsVersion(3, 50)) { WordsSwapped = true };
+        await using var h = new Harness(o => o.ManagerVersionAttempts = [new XfsVersionRange(new XfsVersion(2, 0), new XfsVersion(3, 50)), swapped]);
+        h.Api.StartUpResultForUnswapped = (int)XfsResultCode.ServiceVersionTooLow;
+
+        await h.Manager.StartAsync();
+
+        Assert.True(h.Manager.IsStarted);
+        Assert.Equal([false, true], h.Api.StartUpRanges.Select(r => r.WordsSwapped));
+    }
+
+    [Fact]
+    public async Task Start_does_not_retry_after_an_error_that_is_not_a_version_error()
+    {
+        await using var h = new Harness(o => o.ManagerVersionAttempts = [new XfsVersionRange(new XfsVersion(2, 0), new XfsVersion(3, 50)), new XfsVersionRange(new XfsVersion(1, 0), new XfsVersion(3, 50))]);
+        h.Api.StartUpResult = (int)XfsResultCode.InternalError;
+
+        await Assert.ThrowsAnyAsync<XfsException>(async () => await h.Manager.StartAsync());
+
+        Assert.Single(h.Api.StartUpRanges);
+    }
+
+    [Fact]
     public async Task Already_started_is_shared_and_clean_up_is_left_to_the_owner()
     {
         var h = new Harness();

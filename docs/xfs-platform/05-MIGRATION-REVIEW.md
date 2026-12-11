@@ -2,7 +2,7 @@
 
 ## Agent
 
-**Status (PR after #55): A1, A2, A3 (event map and top-level event window), A5, A7, A9 and the DN adapter choice are done.** Not done: A4 (`XfsManager.StartAsync` still uses the default StartUp version range; it works on DN, and XFS.Core cannot reference XFS.Platform without a cycle, so the attempt list must be passed in through `XfsOptions`), A6 (duplicate token list), A8 (translator vendor branches), A10. The Agent logs nothing about the chosen profile yet.
+**Status (PR after #55): A1, A2, A3 (event map and top-level event window), A5, A7, A9 and the DN adapter choice are done.** Follow-up PR: A4 done (`XfsOptions.ManagerVersionAttempts`, filled from the profile; `XfsResultCodes.IsVersionError` is the single version-error test), A6 done (`ATM.Devices.Vendors` tokens come from the profiles), the Agent logs the XFS environment and profile at start. Not done: A8 (translator vendor branches), A10; the Explorer does not set StartUp attempts yet.
 
 
 Checklist of what the Agent hardcodes and what replaces it. Effort is engineering days including tests.

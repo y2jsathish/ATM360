@@ -138,6 +138,7 @@ public static class AgentComposition
             {
                 ApplyXfs(o, configuration);
                 o.EventMessages = profile.EventMessages;
+                o.ManagerVersionAttempts = profile.StartUpVersionAttempts;
             },
             n =>
             {

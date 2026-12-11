@@ -57,7 +57,8 @@ public sealed class AgentLifecycleService(
     IEventSubmitter submitter,
     IHostApplicationLifetime lifetime,
     TimeProvider time,
-    ILogger<AgentLifecycleService>? logger = null) : IHostedService
+    ILogger<AgentLifecycleService>? logger = null,
+    Atm360.Xfs.Platform.Discovery.IXfsEnvironmentDiscovery? xfsDiscovery = null) : IHostedService
 {
     private CancellationTokenRegistration _stopping;
 
@@ -73,6 +74,17 @@ public sealed class AgentLifecycleService(
         Submit(EventTypes.AgentStarted, SeverityLevel.Info, new KeyValuePair<string, string>("version", runtime.Version), new KeyValuePair<string, string>("pid", runtime.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         TryWrite("Running");
         _stopping = lifetime.ApplicationStopping.Register(() => Submit(EventTypes.AgentStopping, SeverityLevel.Info, new KeyValuePair<string, string>("version", runtime.Version)));
+        if (xfsDiscovery is not null && logger is not null)
+        {
+            var env = xfsDiscovery.Discover();
+            logger.LogInformation("XFS environment: manager DLL {Dll} (version {DllVersion}), vendor profile {Profile} ({Evidence}), field verified {Verified}.",
+                env.DllPath ?? "(not found)", env.DllFileVersion ?? "unknown", env.Profile.Id, env.ProfileEvidence, env.Profile.FieldVerified);
+            foreach (var warning in env.Warnings)
+            {
+                logger.LogWarning("XFS environment: {Warning}", warning);
+            }
+        }
+
         logger?.LogInformation("ATM360 agent {AgentId} version {Version} started (process {Pid}).", agent.EffectiveAgentId, runtime.Version, runtime.ProcessId);
         return Task.CompletedTask;
     }

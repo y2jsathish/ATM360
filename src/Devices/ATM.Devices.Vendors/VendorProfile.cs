@@ -45,11 +45,19 @@ public sealed class VendorAdapterOptions
     /// </summary>
     private static IEnumerable<VendorProfile> DefaultProfiles()
     {
-        yield return new VendorProfile { Vendor = VendorType.DieboldNixdorf, DisplayName = "Diebold Nixdorf", DetectionTokens = ["Diebold", "Nixdorf", "Wincor"] };
-        yield return new VendorProfile { Vendor = VendorType.NCR, DisplayName = "NCR", DetectionTokens = ["NCR"] };
-        yield return new VendorProfile { Vendor = VendorType.Hyosung, DisplayName = "Hyosung", DetectionTokens = ["Hyosung", "Nautilus"] };
-        yield return new VendorProfile { Vendor = VendorType.GRG, DisplayName = "GRG Banking", DetectionTokens = ["GRG"] };
-        yield return new VendorProfile { Vendor = VendorType.OKI, DisplayName = "OKI", DetectionTokens = ["OKI"] };
+        // detection tokens come from the shared platform profiles: one list for the Agent and the Explorer
+        static VendorProfile From(VendorType vendor, string displayName) => new()
+        {
+            Vendor = vendor,
+            DisplayName = displayName,
+            DetectionTokens = [.. Atm360.Xfs.Platform.Profiles.XfsVendorProfiles.ByVendor(vendor).DetectionTokens],
+        };
+
+        yield return From(VendorType.DieboldNixdorf, "Diebold Nixdorf");
+        yield return From(VendorType.NCR, "NCR");
+        yield return From(VendorType.Hyosung, "Hyosung");
+        yield return From(VendorType.GRG, "GRG Banking");
+        yield return From(VendorType.OKI, "OKI");
         yield return new VendorProfile { Vendor = VendorType.GenericXfs, DisplayName = "Generic CEN/XFS" };
     }
 }

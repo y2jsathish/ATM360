@@ -87,11 +87,19 @@ internal sealed class FakeXfsNativeApi : IXfsNativeApi
         return result;
     }
 
+    /// <summary>Ranges WFSStartUp was offered, in order.</summary>
+    public List<XfsVersionRange> StartUpRanges { get; } = [];
+
+    /// <summary>When set, a range without swapped words is answered with this code instead of <see cref="StartUpResult"/>.</summary>
+    public int? StartUpResultForUnswapped { get; set; }
+
     public int StartUp(XfsVersionRange versions, out XfsVersionInfo? version)
     {
         Record("StartUp");
-        version = StartUpResult >= 0 || StartUpResult == (int)XfsResultCode.AlreadyStarted ? ManagerVersion : null;
-        return StartUpResult;
+        StartUpRanges.Add(versions);
+        var result = StartUpResultForUnswapped is { } r && !versions.WordsSwapped ? r : StartUpResult;
+        version = result >= 0 || result == (int)XfsResultCode.AlreadyStarted ? ManagerVersion : null;
+        return result;
     }
 
     public int CleanUp()

@@ -35,10 +35,7 @@ public sealed class XfsVersionNegotiator : IXfsVersionNegotiator
     private readonly ConcurrentDictionary<string, XfsVersionRange> _working = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, IReadOnlyList<XfsNegotiationAttempt>> _attempts = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>-2 and -3 are what some managers return for an unusable version DWORD; -44..-47 are the documented version errors.</summary>
-    public bool IsVersionError(int resultCode) =>
-        resultCode is -2 or -3 or (int)XfsResultCode.SpiVersionTooHigh or (int)XfsResultCode.SpiVersionTooLow
-            or (int)XfsResultCode.ServiceVersionTooHigh or (int)XfsResultCode.ServiceVersionTooLow;
+    public bool IsVersionError(int resultCode) => XfsResultCodes.IsVersionError(resultCode);
 
     public XfsVersionRange? LastWorking(string key) => _working.TryGetValue(key, out var r) ? r : null;
 
