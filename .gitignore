@@ -3,3 +3,9 @@ obj/
 *.user
 .vs/
 TestResults/
+
+# Phase 19 developer package: generated, local, never committed
+deploy/dev/.local/
+src/Server/ATM360.Api/appsettings.Development.json
+*.pfx
+/out/

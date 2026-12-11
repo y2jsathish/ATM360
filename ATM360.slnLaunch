@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "ATM360 Dev (API + Simulator)",
+    "Projects": [
+      { "Path": "src\\Server\\ATM360.Api\\ATM360.Api.csproj", "Action": "Start" },
+      { "Path": "src\\Simulator\\ATM360.XfsSimulator\\ATM360.XfsSimulator.csproj", "Action": "Start" }
+    ]
+  },
+  {
+    "Name": "ATM360 Dev (API only)",
+    "Projects": [
+      { "Path": "src\\Server\\ATM360.Api\\ATM360.Api.csproj", "Action": "Start" }
+    ]
+  }
+]

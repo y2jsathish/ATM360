@@ -41,6 +41,20 @@ Test 'Upgrade without a backup is refused in Production and needs a path elsewhe
     Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Upgrade -Environment Production @d -SkipBackup } '*not allowed*'
     Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Upgrade -Environment Uat @d } '*BackupFile*'
 }
+Test 'Dev-only options and trust-server-certificate are guarded' {
+    Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Lab @d -DataPath x -LogPath y -SkipAgentJobs } '*Dev only*'
+    Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Production @d -DataPath x -LogPath y -TrustServerCertificate } '*Dev and Lab only*'
+}
+Test 'Dev create: small files script, no 09, no verify, -C passed' {
+    $out = & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Dev @d -DataPath x -LogPath y -DevSmallFiles -SkipAgentJobs -SkipVerify -TrustServerCertificate *>&1 | ForEach-Object { "$_" }
+    $f = @(Files $out)
+    if ($f -contains '09_Agent_Jobs.sql' -or $f -contains 'Verify-Deployment.sql') { throw 'skip switches ignored' }
+    if (($out | Where-Object { $_ -like '`[dry run`]*00_Create*' }) -notmatch ' -C ') { throw '-C missing' }
+    $tmpScript = Join-Path $tmp 'small.sql'
+    . (Join-Path $root '_Common.ps1'); New-SmallFilesScript (Join-Path $root '..\..\db\00_Create_Database.sql') $tmpScript
+    $s = Get-Content $tmpScript -Raw
+    if ($s -match 'SIZE = (2|16|8|4)GB' -or $s -notmatch 'SIZE = 64MB') { throw 'sizes not rewritten' }
+}
 Test 'Create without paths is refused' { Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Lab @d } '*DataPath*' }
 Test 'Rollback needs the database name typed twice' {
     Throws { & (Join-Path $root 'Rollback-Database.ps1') -Server S -DatabaseName ATM360 -BackupFile x -ConfirmDatabaseName OTHER -DryRun } '*does not match*'
