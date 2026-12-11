@@ -214,7 +214,7 @@ public static class FleetEndpoints
 
         if (fleet.Assets.RequireDualApprovalFor.Contains(to))
         {
-            return ReadEndpoints.Problem(403, $"Moving an asset to {to} needs a second, authenticated approver. That workflow (decommissioning and change approval) is not available yet, so this API does not make the move.");
+            return ReadEndpoints.Problem(403, $"Moving an asset to {to} needs a second, authenticated approver. Use a decommissioning case (POST /api/v1/fleet/cases, when FleetManagement:Provisioning is enabled): it records the second approver from their own login. This endpoint does not make the move.");
         }
 
         return Reply(await s.ChangeStateAsync(id, to, b.ExpectedVersion, Actor(h, o.Value.Auth), null, b.Reason, b.ChangeRef, Scope(h, o.Value.Auth), ct), a => ToDto(a));

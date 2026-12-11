@@ -272,6 +272,11 @@ if (apiOptions.Features.Api)
         {
             read.MapFleetCertificateEndpoints();   // Phase 18F
         }
+
+        if (builder.Configuration.GetValue<bool>("FleetManagement:Provisioning:Enabled"))
+        {
+            read.MapFleetCaseEndpoints();   // Phase 18G/18H
+        }
     }
 }
 

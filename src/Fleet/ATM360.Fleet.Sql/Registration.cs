@@ -2,6 +2,7 @@ using Atm360.AssetManagement;
 using Atm360.CertificateManagement;
 using Atm360.FirmwareManagement;
 using Atm360.Inventory;
+using Atm360.Provisioning;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -26,7 +27,10 @@ public static class FleetRegistration
         configuration.GetSection($"{FleetManagementOptions.SectionName}:Firmware").Bind(fw);
         var cert = new CertificateOptions();
         configuration.GetSection($"{FleetManagementOptions.SectionName}:Certificates").Bind(cert);
+        var prov = new ProvisioningOptions();
+        configuration.GetSection($"{FleetManagementOptions.SectionName}:Provisioning").Bind(prov);
         services.AddSingleton(fleet);
+        services.AddSingleton(prov);
         services.AddSingleton(cert);
         services.AddSingleton(inv);
         services.AddSingleton(fw);
@@ -58,6 +62,12 @@ public static class FleetRegistration
         {
             services.AddSingleton<ICertificateStore>(new SqlCertificateStore(connectionString));
             services.AddSingleton<CertificateService>();
+        }
+
+        if (prov.Enabled)
+        {
+            services.AddSingleton<ICaseStore>(new SqlCaseStore(connectionString));
+            services.AddSingleton<CaseService>();
         }
 
         if (inv.Enabled)
