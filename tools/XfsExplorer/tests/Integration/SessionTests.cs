@@ -65,6 +65,22 @@ public class SessionTests
     }
 
     [Fact]
+    public async Task OnDieboldMachines_CardReaderMediaWord2_IsCardPresent_NotAJam()
+    {
+        var (session, fake) = Make();
+        await using var disposer = session;
+        fake.Payloads[201] = Payloads.Words(0, 2, 2, 1, 0);
+
+        _ = session.CaptureEnvironment();
+        _ = await session.ConnectAsync("IDC30");
+        await session.ReadAllStatusAsync();
+
+        var capture = session.Statuses.Last(s => s.LogicalName == "IDC30");
+        Assert.DoesNotContain("MediaJam", capture.Fields["signals"], StringComparison.Ordinal);
+        Assert.DoesNotContain("RetainBinFull", capture.Fields["signals"], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WholeVisit_Capture_Connect_Read_Certify_Export()
     {
         var (session, fake) = Make();

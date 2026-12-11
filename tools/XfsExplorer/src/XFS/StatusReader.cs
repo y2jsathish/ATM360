@@ -23,8 +23,11 @@ public sealed class StatusReader(IMemoryProbe? probe = null, TranslationContext?
     };
 
     private readonly IMemoryProbe _probe = probe ?? MemoryProbes.CreateDefault();
-    private readonly TranslationContext _context = context ?? TranslationContext.Generic;
+    private TranslationContext _context = context ?? TranslationContext.Generic;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    /// <summary>Selects the vendor-specific status decoding (for example Diebold Nixdorf card reader codes). The Agent does the same.</summary>
+    public void UseVendor(Atm360.Devices.VendorType vendor) => _context = _context with { Vendor = vendor };
 
     public Task<StatusCapture> ReadStatusAsync(IXfsSession session, DeviceClassId deviceClass, TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
         ReadAsync(session, deviceClass, DeviceClasses.StatusCategory(deviceClass), timeout, cancellationToken);
