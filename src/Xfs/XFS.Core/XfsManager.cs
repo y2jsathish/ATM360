@@ -258,9 +258,35 @@ public sealed class XfsManager : IXfsManager, IXfsSessionHost
     }
 
     /// <summary>Runs on the message pump thread. Decode, copy, enqueue, free. Nothing else (Phase 1 section 7.5 rule 1).</summary>
+    /// <summary>
+    /// Raised on the pump thread for a WM_USER-range message that is not one of the documented WFS_* messages (WM_USER+0 to +11).
+    /// The payload is left untouched and is not freed, because it may not be a WFSRESULT. Diagnostic tools use this to see what a
+    /// vendor's manager really posts.
+    /// </summary>
+    public event Action<XfsWindowMessage>? UnrecognisedMessage;
+
     private void OnWindowMessage(XfsWindowMessage message)
     {
-        if (message.Message < XfsMessageIds.WmUser || message.LParam == 0)
+        if (message.Message < XfsMessageIds.WmUser)
+        {
+            return;
+        }
+
+        if (message.Message > XfsMessageIds.SystemEvent)
+        {
+            try
+            {
+                UnrecognisedMessage?.Invoke(message);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Inspecting unrecognised window message 0x{Message:X} failed.", message.Message);
+            }
+
+            return;
+        }
+
+        if (message.LParam == 0)
         {
             return;
         }

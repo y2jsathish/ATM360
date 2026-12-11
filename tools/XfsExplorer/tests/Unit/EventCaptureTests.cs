@@ -112,6 +112,33 @@ public class EventCaptureTests
     }
 
     [Fact]
+    public void Inspector_ShowsHandleEventIdAndPayload_OfAnUnknownMessage_OnlyWhenMemoryIsReadable()
+    {
+        var (result, buffer) = MakeResult(55, [0xDE, 0xAD, 0xBE, 0xEF]);
+        try
+        {
+            var d = UnrecognisedMessageInspector.Describe(new XfsWindowMessage(0x400 + 21, 3, result), new AllReadable(), DateTimeOffset.UnixEpoch);
+            Assert.Equal(XfsDiagnosticKind.UnrecognisedMessage, d.Kind);
+            Assert.Equal((ushort)7, d.ServiceHandle);
+            Assert.Contains("WM_USER+21", d.Detail, StringComparison.Ordinal);
+            Assert.Contains("eventId=55", d.Detail, StringComparison.Ordinal);
+            Assert.Contains("DEADBEEF", d.Detail, StringComparison.Ordinal);
+
+            var blind = UnrecognisedMessageInspector.Describe(new XfsWindowMessage(0x400 + 21, 3, result), new NullMemoryProbe(), DateTimeOffset.UnixEpoch);
+            Assert.Contains("not readable", blind.Detail, StringComparison.Ordinal);
+            Assert.DoesNotContain("DEADBEEF", blind.Detail, StringComparison.Ordinal);
+
+            var none = UnrecognisedMessageInspector.Describe(new XfsWindowMessage(0x400 + 22, 0, 0), new AllReadable(), DateTimeOffset.UnixEpoch);
+            Assert.Contains("null", none.Detail, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+            Marshal.FreeHGlobal(result);
+        }
+    }
+
+    [Fact]
     public void ServiceEventNames_CarryTheClassOffset_WithoutGuessingMeaning()
     {
         var e = new XfsServiceEvent { ServiceHandle = 1, ServiceClass = XfsServiceClass.Idc, EventClass = XfsEventClass.Service, EventId = 201, ReceivedUtc = DateTimeOffset.UnixEpoch };

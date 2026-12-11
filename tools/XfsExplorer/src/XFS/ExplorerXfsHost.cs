@@ -29,6 +29,8 @@ public sealed class ExplorerXfsHost : IAsyncDisposable
         var eventProbe = probe ?? MemoryProbes.CreateDefault();
         decoders.SetFallback((scoped in XfsResultView v) => RawEventDecoder.Decode(in v, eventProbe));
         Manager = new XfsManager(Native, pump, Dispatcher, decoders, Options, time, loggers?.CreateLogger<XfsManager>());
+        var clock = time;
+        Manager.UnrecognisedMessage += m => Dispatcher.TryEnqueue(UnrecognisedMessageInspector.Describe(m, eventProbe, clock.GetUtcNow()));
     }
 
     public IXfsMessagePump Pump { get; }

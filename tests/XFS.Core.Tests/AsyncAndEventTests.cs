@@ -1,3 +1,4 @@
+using Atm360.Xfs.Native;
 using Atm360.Xfs;
 using Atm360.Xfs.Core;
 using Atm360.Xfs.Events;
@@ -29,6 +30,27 @@ public class AsyncAndEventTests
         Assert.Equal(99, await session.AsyncGetInfoAsync(5, null, IntDecoder));
         h.Pump.WaitUntilIdle();
         Assert.Equal(0, h.Api.OutstandingResults);
+    }
+
+    [Fact]
+    public async Task Unrecognised_wm_user_message_is_reported_and_its_payload_is_not_freed_or_treated_as_an_event()
+    {
+        await using var h = new Harness();
+        _ = await h.OpenAsync();
+        var seen = new List<XfsWindowMessage>();
+        h.Manager.UnrecognisedMessage += seen.Add;
+        var events = 0;
+        using var sub = h.Dispatcher.Subscribe(XfsEventFilter.Any, _ => Interlocked.Increment(ref events));
+        var before = h.Api.OutstandingResults;
+
+        h.Pump.Post(0x400 + 21, 0x1234, 7);
+        h.Pump.WaitUntilIdle();
+
+        var m = Assert.Single(seen);
+        Assert.Equal(0x400u + 21, m.Message);
+        Assert.Equal(0x1234, m.LParam);
+        Assert.Equal(0, Volatile.Read(ref events));
+        Assert.Equal(before, h.Api.OutstandingResults);
     }
 
     [Fact]
