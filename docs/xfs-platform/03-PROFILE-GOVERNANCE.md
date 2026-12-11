@@ -36,7 +36,7 @@ Environment Discovery, Vendor Detection, Profile Resolution, Translator Selectio
 - Strategy: `IXfsVersionNegotiator` takes the profile's attempt list.
 - DI: `services.AddXfsPlatform(options)` registers profiles, resolver, negotiator and discovery.
 
-Prohibition: no `if (Vendor == DN)` in Agent business logic. Current violations (all inside the translation layer, none in the monitoring business logic): `Translators.cs` lines 63 and 499. Both become profile capabilities in M8. The compliance check is a source scan test (same technique as the Explorer's forbidden-string test): fail when `VendorType.` appears in `src/Monitoring`, `src/Host`, or `src/Api` outside an allow-list. Not yet written: it would fail today in `ATM.Devices.Vendors/Adapters.cs`, which is the adapter registry and is allowed.
+Prohibition: no `if (Vendor == DN)` in Agent business logic. The two former violations in `Translators.cs` now read `ctx.Capabilities` (`CardReaderUsesVendorMediaCodes`, `SiuAuxTamperIsReliable`), which come from the profile. The compliance check is a source scan test (same technique as the Explorer's forbidden-string test): fail when `VendorType.` appears in `src/Monitoring`, `src/Host`, or `src/Api` outside an allow-list. Not yet written: it would fail today in `ATM.Devices.Vendors/Adapters.cs`, which is the adapter registry and is allowed.
 
 ## Rule 6: adding a vendor
 

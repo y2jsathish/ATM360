@@ -43,7 +43,7 @@ public sealed class DieboldNixdorfProfile : XfsVendorProfileBase
     ];
 
     /// <summary>Card reader sends no idle events; SIU aux tamper index mirrors the safe door; CDM safeDoor is the authority; events reach only a top-level window.</summary>
-    public override XfsCapabilityRules Capabilities { get; } = new(CardReaderPushesIdleEvents: false, SiuAuxTamperIsReliable: false, CdmIsAuthoritativeForSafeDoor: true, EventWindowTopLevel: true);
+    public override XfsCapabilityRules Capabilities { get; } = new(CardReaderPushesIdleEvents: false, SiuAuxTamperIsReliable: false, CdmIsAuthoritativeForSafeDoor: true, EventWindowTopLevel: true, CardReaderUsesVendorMediaCodes: true);
 }
 
 /// <summary>NCR APTRA. Not field-verified: documented defaults until a real NCR machine has been certified.</summary>

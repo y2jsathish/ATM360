@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Xfs\XFS.Platform\XFS.Platform.csproj" />
     <ProjectReference Include="..\..\Xfs\XFS.Contracts\XFS.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>

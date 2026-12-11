@@ -36,7 +36,12 @@ public partial class App : Application
         {
             var loggers = new Serilog.Extensions.Logging.SerilogLoggerFactory(Log.Logger);
             var facts = MachineFacts.Current();
-            var xfsDll = XfsManagerLocator.Find(new PhysicalFileProbe(), null, facts.SystemDirectory, facts.SysWow64Directory);
+            // shared platform discovery (same search order and vendor profiles as the Agent); registry hints are added later, by the session
+            var discovered = new Atm360.Xfs.Platform.Discovery.XfsEnvironmentDiscovery(new Atm360.Xfs.Platform.Configuration.XfsPlatformOptions(), new Atm360.Xfs.Platform.Discovery.PhysicalXfsFileProbe(),
+                new Atm360.Xfs.Platform.Discovery.XfsMachineDirectories(facts.SystemDirectory, facts.SysWow64Directory)).Discover();
+            var xfsDll = discovered.DllPath;
+            var profile = discovered.Profile;
+            Log.Information("XFS vendor profile at start-up: {Profile} ({Evidence}), field verified {Verified}", profile.Id, discovered.ProfileEvidence, profile.FieldVerified);
             if (xfsDll is not null && Path.IsPathRooted(xfsDll))
             {
                 // vendor DLLs that sit beside msxfs.dll (for example C:\ProBase\bin) must be resolvable too
@@ -52,7 +57,19 @@ public partial class App : Application
             // ATM360_XFS_WINDOW=messageonly switches back.
             var messageOnly = string.Equals(Environment.GetEnvironmentVariable("ATM360_XFS_WINDOW"), "messageonly", StringComparison.OrdinalIgnoreCase);
             Log.Information("XFS event window: {Mode}", messageOnly ? "message-only" : "hidden top-level");
-            var host = ExplorerXfsHost.CreateForWindows(xfsDll, new SafetyAuditLog(), loggers, messageOnly);
+            // ATM360_XFS_EVENTMAP=dn or documented forces the event message numbers when the profile guess is wrong for a machine.
+            var forced = Environment.GetEnvironmentVariable("ATM360_XFS_EVENTMAP");
+            if (string.Equals(forced, "dn", StringComparison.OrdinalIgnoreCase))
+            {
+                profile = Atm360.Xfs.Platform.Profiles.XfsVendorProfiles.ById("DN")!;
+            }
+            else if (string.Equals(forced, "documented", StringComparison.OrdinalIgnoreCase))
+            {
+                profile = Atm360.Xfs.Platform.Profiles.XfsVendorProfiles.Generic;
+            }
+
+            Log.Information("XFS event numbers: {Map}", profile.EventMessages);
+            var host = ExplorerXfsHost.CreateForWindows(xfsDll, new SafetyAuditLog(), loggers, messageOnly, profile);
             var store = new ExplorerStore(paths.Database);
             _ = store.ApplyRetention(RetentionPolicy.Default, DateTimeOffset.UtcNow);
             _session = new ExplorerSession(host, new WindowsRegistryReader(), new PhysicalFileProbe(), new ProcessModuleLister(), store);
