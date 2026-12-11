@@ -76,6 +76,9 @@ public sealed class ExplorerSession : IAsyncDisposable
 
     public string Tester { get; set; } = System.Environment.UserName;
 
+    /// <summary>The vendor profile resolved by the last environment capture (Generic before the first one).</summary>
+    public Atm360.Xfs.Platform.Profiles.IXfsVendorProfile Profile { get; private set; } = Atm360.Xfs.Platform.Profiles.XfsVendorProfiles.Generic;
+
     public EnvironmentDiscoveryOptions DiscoveryOptions { get; } = new();
 
     public CertificationRun? LastCertification { get; private set; }
@@ -143,10 +146,9 @@ public sealed class ExplorerSession : IAsyncDisposable
             }
         }
 
-        if (snap.DetectedVendor?.Contains("Diebold", StringComparison.OrdinalIgnoreCase) == true)
-        {
-            Reader.UseVendor(Atm360.Devices.VendorType.DieboldNixdorf);
-        }
+        Profile = Atm360.Xfs.Platform.Profiles.XfsVendorProfiles.ByDisplayName(snap.DetectedVendor);
+        Reader.UseVendor(Profile.Vendor);
+        Host.Profile = Profile;
 
         Store.SaveSnapshot(SessionId, snap);
         Trace.Record(TraceKind.Note, null, $"Environment captured: {snap.Warnings.Count} warning(s), {Services.Count} logical service(s).");

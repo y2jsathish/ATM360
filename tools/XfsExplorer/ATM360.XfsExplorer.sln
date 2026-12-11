@@ -35,6 +35,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ATM360.XfsExplorer.Integrat
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ATM360.XfsExplorer.UI", "src\UI\ATM360.XfsExplorer.UI.csproj", "{67938BFA-18AD-4F06-A58E-029E93BE9A84}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "XFS.Platform", "..\..\src\Xfs\XFS.Platform\XFS.Platform.csproj", "{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -213,6 +215,18 @@ Global
 		{67938BFA-18AD-4F06-A58E-029E93BE9A84}.Release|x64.Build.0 = Release|Any CPU
 		{67938BFA-18AD-4F06-A58E-029E93BE9A84}.Release|x86.ActiveCfg = Release|Any CPU
 		{67938BFA-18AD-4F06-A58E-029E93BE9A84}.Release|x86.Build.0 = Release|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Debug|x64.Build.0 = Debug|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Debug|x86.Build.0 = Debug|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Release|x64.ActiveCfg = Release|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Release|x64.Build.0 = Release|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Release|x86.ActiveCfg = Release|Any CPU
+		{D2AD06D9-05C4-44AE-AFCF-52874BF4A1EE}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -61,6 +61,22 @@ public class SessionTests
         Assert.Equal(ConnectionState.Error, idc.State);
         Assert.Equal(-43, idc.LastResultCode);
         Assert.Equal(1, fake.Count("Open:IDC30"));
+        // the machine is Diebold Nixdorf: the DN profile tries the swapped words first, so no -47 round trip is needed
+        Assert.Equal(1, fake.Count("Open:CDM30"));
+    }
+
+    [Fact]
+    public async Task Open_WithTheGenericProfile_FallsBackToSwappedWordsAfterAVersionError()
+    {
+        var (session, fake) = Make();
+        await using var disposer = session;
+        fake.RejectDefaultVersionEncoding = true;
+        _ = session.CaptureEnvironment();
+        session.Host.Profile = Atm360.Xfs.Platform.Profiles.XfsVendorProfiles.Generic;
+
+        await session.ConnectAsync("CDM30");
+
+        Assert.Contains("words swapped", session.Host.NegotiatedVersions["CDM30"], StringComparison.Ordinal);
         Assert.Equal(2, fake.Count("Open:CDM30"));
     }
 
