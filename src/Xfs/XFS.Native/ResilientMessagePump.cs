@@ -33,6 +33,7 @@ public sealed class ResilientMessagePump : IXfsMessagePump
 
     /// <param name="create">Creates an unstarted pump; the argument is true for a message-only window.</param>
     /// <param name="requireTopLevel">True when the vendor profile needs a top-level window: no fallback is attempted in either direction.</param>
+    /// <param name="selfTestTimeout">How long a started window may take to handle the self-test message (default 2 seconds).</param>
     public ResilientMessagePump(Func<bool, IXfsMessagePump> create, bool requireTopLevel = false, TimeSpan? selfTestTimeout = null)
     {
         _create = create ?? throw new ArgumentNullException(nameof(create));
