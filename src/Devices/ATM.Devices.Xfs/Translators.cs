@@ -496,7 +496,17 @@ public static class SiuTranslator
 
         var sensors = new List<SensorReading>();
         AddSensor(sensors, SensorType.OperatorSwitch, XfsSiuLayout.AuxOperatorSwitch, auxCodes, sink, raiseOnActive: null);
-        AddSensor(sensors, SensorType.Tamper, XfsSiuLayout.AuxTamper, auxCodes, sink, DeviceSignal.Tamper);
+        if (ctx.Vendor == VendorType.DieboldNixdorf)
+        {
+            // DN200V (export 154228): this word is Active while the safe door is closed and Clear while it is open, so it is a
+            // door-closed contact, not a tamper alarm. It is still reported, as an unclassified sensor, and raises no signal.
+            AddSensor(sensors, SensorType.Other, XfsSiuLayout.AuxTamper, auxCodes, sink, raiseOnActive: null);
+        }
+        else
+        {
+            AddSensor(sensors, SensorType.Tamper, XfsSiuLayout.AuxTamper, auxCodes, sink, DeviceSignal.Tamper);
+        }
+
         AddSensor(sensors, SensorType.InternalTamper, XfsSiuLayout.AuxInternalTamper, auxCodes, sink, DeviceSignal.Tamper);
         AddSensor(sensors, SensorType.Seismic, XfsSiuLayout.AuxSeismic, auxCodes, sink, raiseOnActive: null);
 

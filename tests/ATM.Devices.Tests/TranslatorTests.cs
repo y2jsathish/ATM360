@@ -310,6 +310,22 @@ public class TranslatorTests
         Assert.Equal(SensorState.Active, s.Sensors.Single(x => x.Type == SensorType.OperatorSwitch).State);
     }
 
+    [Theory]
+    [InlineData(1, SensorState.Active)] // safe door closed on the DN200V
+    [InlineData(2, SensorState.Clear)]  // safe door open
+    public void Diebold_SIU_word_that_follows_the_safe_door_is_not_reported_as_tamper(int word, SensorState expected)
+    {
+        using var w = new Wire();
+        var s = SiuTranslator.Translate(View(w, Payloads.Siu(0, doors: [1, 0, 0], aux: [2, word, 0, 2])), DnCtx);
+        Assert.DoesNotContain(DeviceSignal.Tamper, s.Signals);
+        Assert.DoesNotContain(s.Sensors, x => x.Type == SensorType.Tamper);
+        Assert.Equal(expected, s.Sensors.Single(x => x.Type == SensorType.Other).State);
+
+        // every other vendor still reads the same word as a tamper alarm
+        var generic = SiuTranslator.Translate(View(w, Payloads.Siu(0, doors: [1, 0, 0], aux: [2, word, 0, 2])), Ctx);
+        Assert.Equal(word == 1, generic.Signals.Contains(DeviceSignal.Tamper));
+    }
+
     [Fact]
     public void SIU_closed_locked_and_unavailable_doors_raise_nothing_and_unavailable_ones_are_omitted()
     {
