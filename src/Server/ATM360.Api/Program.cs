@@ -48,6 +48,11 @@ services.AddDbContext<Atm360DbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Atm360") ?? throw new InvalidOperationException("ConnectionStrings:Atm360 is not configured.")));
 var remoteOps = services.AddAtm360RemoteOperations(builder.Configuration, builder.Environment.IsDevelopment(),
     builder.Configuration.GetConnectionString("Atm360") ?? throw new InvalidOperationException("ConnectionStrings:Atm360 is not configured."));   // Phase 17, off unless RemoteOperations:Enabled
+if (remoteOps)
+{
+    NotifyingCommandStore.Wrap(services);   // Phase 17J: live command updates for the dashboard
+}
+
 services.AddScoped<AlertService>();
 services.AddScoped<StatusProjector>();
 services.AddScoped<EventIngestService>();
@@ -242,6 +247,7 @@ if (apiOptions.Features.Api)
     if (remoteOps)
     {
         read.MapOperationsEndpoints();
+        read.MapOperationsAnalyticsEndpoints();
     }
 
     if (integrations)

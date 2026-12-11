@@ -20,6 +20,9 @@ public abstract partial class PageViewModel : ObservableObject
 
     public abstract string Title { get; }
 
+    /// <summary>The lowest role rank (0 none, 1 viewer, 2 operator, 3 supervisor) for which the navigation offers this page. The server still decides what the role may do.</summary>
+    public virtual int MinimumRank => 0;
+
     [ObservableProperty]
     private bool _isBusy;
 

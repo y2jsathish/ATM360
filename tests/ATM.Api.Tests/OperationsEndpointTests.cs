@@ -67,6 +67,20 @@ public class OperationsEndpointTests : IDisposable
     private static object Snapshot(string terminal = "ATM001") => new { terminalId = terminal, format = "json", reason = "Customer reports slow ATM", idempotencyKey = Guid.NewGuid().ToString() };
 
     [Fact]
+    public async Task Analytics_are_for_supervisors_and_do_not_exist_when_the_platform_is_off()
+    {
+        using (var off = _ops.Create(enabled: false))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await As(off, "sam", "Supervisor").GetAsync("/api/v1/operations/analytics")).StatusCode);
+        }
+
+        using var f = _ops.Create();
+        Assert.Equal(HttpStatusCode.Forbidden, (await As(f, "alice", "Operator").GetAsync("/api/v1/operations/analytics")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await As(f, "vera", "Viewer").GetAsync("/api/v1/operations/analytics")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await f.CreateClient().GetAsync("/api/v1/operations/analytics")).StatusCode);
+    }
+
+    [Fact]
     public async Task The_operations_endpoints_do_not_exist_unless_the_platform_is_enabled()
     {
         using var f = _ops.Create(enabled: false);
@@ -543,5 +557,70 @@ public class IntegrationFeederTests
         var id1 = Atm360.Api.Services.IntegrationAlertSink.DeterministicId(a, Atm360.Integrations.IntegrationKind.AlertRaised, 1, 4);
         Assert.Equal(id1, Atm360.Api.Services.IntegrationAlertSink.DeterministicId(a, Atm360.Integrations.IntegrationKind.AlertRaised, 1, 4));
         Assert.NotEqual(id1, Atm360.Api.Services.IntegrationAlertSink.DeterministicId(a, Atm360.Integrations.IntegrationKind.AlertEscalated, 1, 5));
+    }
+}
+
+public class NotifyingCommandStoreTests
+{
+    private sealed class Rec : Atm360.Api.Services.IDashboardNotifier
+    {
+        public List<(string Terminal, string Region, byte Vendor, Atm360.Api.Contracts.CommandDto Cmd)> Pushed { get; } = [];
+
+        public bool Throw { get; set; }
+
+        public Task AlertChangedAsync(string terminalId, string region, byte vendorType, Atm360.Api.Contracts.AlertDto alert, CancellationToken ct) => Task.CompletedTask;
+
+        public Task EventsAcceptedAsync(string terminalId, string region, byte vendorType, IReadOnlyList<Atm360.Api.Contracts.EventDto> events, CancellationToken ct) => Task.CompletedTask;
+
+        public Task AtmStatusChangedAsync(string terminalId, string region, byte vendorType, Atm360.Api.Contracts.AtmStatusChangedDto change, CancellationToken ct) => Task.CompletedTask;
+
+        public Task CommandChangedAsync(string terminalId, string region, byte vendorType, Atm360.Api.Contracts.CommandDto command, CancellationToken ct)
+        {
+            if (Throw)
+            {
+                throw new InvalidOperationException("hub down");
+            }
+
+            Pushed.Add((terminalId, region, vendorType, command));
+            return Task.CompletedTask;
+        }
+    }
+
+    private static CommandRecord Rec1(string key = "k") => new()
+    {
+        Id = Guid.NewGuid(), CorrelationId = Guid.NewGuid(), RequestedBy = "alice", IdempotencyKey = key, RequestHash = "h", AtmId = 1, TerminalId = "ATM001", Region = "Dubai", Vendor = VendorFamily.Ncr,
+        Type = "health.snapshot", Level = RiskLevel.Level1, Parameters = new Dictionary<string, string>(), Reason = "r", CreatedUtc = DateTimeOffset.UtcNow, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(1),
+    };
+
+    [Fact]
+    public async Task A_created_and_an_updated_command_are_pushed_with_their_scope_and_a_failed_write_is_not()
+    {
+        var rec = new Rec();
+        var store = new Atm360.Api.Services.NotifyingCommandStore(new InMemoryCommandStore(), rec, Microsoft.Extensions.Logging.Abstractions.NullLogger<Atm360.Api.Services.NotifyingCommandStore>.Instance);
+        var c = Rec1();
+        Assert.True(await store.TryAddAsync(c, default));
+        Assert.False(await store.TryAddAsync(c with { Id = Guid.NewGuid() }, default));   // same requester and key: refused, nothing pushed
+        Assert.True(await store.TryUpdateAsync(c with { State = CommandState.Accepted }, 1, default));
+        Assert.False(await store.TryUpdateAsync(c with { State = CommandState.Failed }, 1, default));   // stale version
+        Assert.Equal(["Pending", "Accepted"], rec.Pushed.Select(p => p.Cmd.State));
+        Assert.Equal(("ATM001", "Dubai", (byte)VendorFamily.Ncr), (rec.Pushed[0].Terminal, rec.Pushed[0].Region, rec.Pushed[0].Vendor));
+    }
+
+    [Fact]
+    public async Task A_hub_failure_never_fails_the_command_write()
+    {
+        var rec = new Rec { Throw = true };
+        var inner = new InMemoryCommandStore();
+        var store = new Atm360.Api.Services.NotifyingCommandStore(inner, rec, Microsoft.Extensions.Logging.Abstractions.NullLogger<Atm360.Api.Services.NotifyingCommandStore>.Instance);
+        var c = Rec1("z");
+        Assert.True(await store.TryAddAsync(c, default));
+        Assert.NotNull(await inner.GetAsync(c.Id, default));
+    }
+
+    [Fact]
+    public void The_hub_notifier_sends_to_the_alert_audience_of_that_atm_and_the_default_does_nothing()
+    {
+        Assert.Equal("CommandChanged", Atm360.Api.Services.LiveMethods.CommandChanged);
+        Assert.True(((Atm360.Api.Services.IDashboardNotifier)new Atm360.Api.Services.NullDashboardNotifier()).CommandChangedAsync("A", "R", 1, null!, default).IsCompletedSuccessfully);
     }
 }

@@ -12,6 +12,12 @@ public enum LiveState
     Reconnecting,
 }
 
+/// <summary>Command changes from the hub (Phase 17J). Separate from <see cref="IDashboardLive"/> so existing implementations and test fakes are unaffected.</summary>
+public interface ICommandFeed
+{
+    event Action<CommandDto>? CommandChanged;
+}
+
 /// <summary>Live deltas from the dashboard hub. The REST API is the source of truth; this only says "something changed".</summary>
 public interface IDashboardLive : IAsyncDisposable
 {
@@ -39,7 +45,7 @@ public interface IDashboardLive : IAsyncDisposable
     Task LeaveAtmAsync(string terminalId, CancellationToken ct);
 }
 
-public sealed class DashboardLiveClient : IDashboardLive
+public sealed class DashboardLiveClient : IDashboardLive, ICommandFeed
 {
     private readonly HubConnection _hub;
     private readonly HashSet<string> _atms = new(StringComparer.OrdinalIgnoreCase);
@@ -51,6 +57,7 @@ public sealed class DashboardLiveClient : IDashboardLive
         _hub.On<AlertDto>("AlertChanged", a => AlertChanged?.Invoke(a));
         _hub.On<List<EventDto>>("EventsAccepted", e => EventsAccepted?.Invoke(e));
         _hub.On<AtmStatusChangedDto>("AtmStatusChanged", c => AtmStatusChanged?.Invoke(c));
+        _hub.On<CommandDto>("CommandChanged", c => CommandChanged?.Invoke(c));
         _hub.Reconnecting += _ => { Set(LiveState.Reconnecting); return Task.CompletedTask; };
         _hub.Reconnected += async _ =>
         {
@@ -68,6 +75,8 @@ public sealed class DashboardLiveClient : IDashboardLive
     public event Action<LiveState>? StateChanged;
 
     public event Action<AlertDto>? AlertChanged;
+
+    public event Action<CommandDto>? CommandChanged;
 
     public event Action<IReadOnlyList<EventDto>>? EventsAccepted;
 

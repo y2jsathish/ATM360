@@ -13,6 +13,9 @@ public interface IDashboardNotifier
     Task EventsAcceptedAsync(string terminalId, string region, byte vendorType, IReadOnlyList<EventDto> events, CancellationToken ct);
 
     Task AtmStatusChangedAsync(string terminalId, string region, byte vendorType, AtmStatusChangedDto change, CancellationToken ct);
+
+    /// <summary>A remote operations command was created or changed state (Phase 17J). Implementations that do not push simply ignore it.</summary>
+    Task CommandChangedAsync(string terminalId, string region, byte vendorType, CommandDto command, CancellationToken ct) => Task.CompletedTask;
 }
 
 public sealed class NullDashboardNotifier : IDashboardNotifier
@@ -45,6 +48,9 @@ public sealed class HubDashboardNotifier(IHubDelivery delivery) : IDashboardNoti
     public Task AlertChangedAsync(string terminalId, string region, byte vendorType, AlertDto alert, CancellationToken ct) =>
         delivery.SendAsync(LiveGroups.ForAlert(terminalId, region, vendorType, string.Equals(alert.Severity, "Critical", StringComparison.Ordinal)), LiveMethods.AlertChanged, alert, ct);
 
+    public Task CommandChangedAsync(string terminalId, string region, byte vendorType, CommandDto command, CancellationToken ct) =>
+        delivery.SendAsync(LiveGroups.ForAlert(terminalId, region, vendorType, false), LiveMethods.CommandChanged, command, ct);
+
     public Task EventsAcceptedAsync(string terminalId, string region, byte vendorType, IReadOnlyList<EventDto> events, CancellationToken ct) =>
         events.Count == 0 ? Task.CompletedTask : delivery.SendAsync(LiveGroups.ForEvent(terminalId, region, vendorType), LiveMethods.EventsAccepted, events, ct);
 
@@ -57,4 +63,5 @@ public static class LiveMethods
     public const string AlertChanged = "AlertChanged";
     public const string EventsAccepted = "EventsAccepted";
     public const string AtmStatusChanged = "AtmStatusChanged";
+    public const string CommandChanged = "CommandChanged";
 }

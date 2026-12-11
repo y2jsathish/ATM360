@@ -42,7 +42,20 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         Atms = new AtmListViewModel(api, id => _ = OpenAtmAsync(id)) { PageSize = options.PageSize };
         Detail = new AtmDetailViewModel(api, live, ui);
         Alerts = new AlertsViewModel(api, () => User, ui) { PageSize = options.PageSize };
-        Pages = [Fleet, Atms, Alerts, Cash];
+        var pages = new List<PageViewModel> { Fleet, Atms, Alerts, Cash };
+        if (api is IOperationsApi ops)
+        {
+            Operations = new OperationsViewModel(ops, () => User, ui);
+            OperationsAnalytics = new OperationsAnalyticsViewModel(ops);
+            pages.Add(Operations);
+            pages.Add(OperationsAnalytics);
+            if (live is ICommandFeed feed)
+            {
+                feed.CommandChanged += Operations.OnCommandChanged;
+            }
+        }
+
+        Pages = pages;
         _current = Fleet;
         _live.StateChanged += s => ui.Post(() => LiveState = s);
         _live.AlertChanged += Alerts.OnAlertChanged;
@@ -59,7 +72,14 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
 
     public AlertsViewModel Alerts { get; }
 
+    public OperationsViewModel? Operations { get; }
+
+    public OperationsAnalyticsViewModel? OperationsAnalytics { get; }
+
     public IReadOnlyList<PageViewModel> Pages { get; }
+
+    /// <summary>The pages the signed-in role is offered. Hiding a page is a convenience; the server enforces access.</summary>
+    public IReadOnlyList<PageViewModel> VisiblePages => [.. Pages.Where(p => p.MinimumRank <= User.Rank)];
 
     [ObservableProperty]
     private PageViewModel _current;
@@ -79,6 +99,12 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     };
 
     partial void OnLiveStateChanged(LiveState value) => OnPropertyChanged(nameof(LiveText));
+
+    partial void OnUserChanged(UserInfo value)
+    {
+        OnPropertyChanged(nameof(VisiblePages));
+        Operations?.RoleChanged();
+    }
 
     public async Task StartAsync(CancellationToken ct)
     {
