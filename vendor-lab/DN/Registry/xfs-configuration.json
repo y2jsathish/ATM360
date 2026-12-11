@@ -1,0 +1,941 @@
+[
+  {
+    "Hive": "HKLM\\SOFTWARE\\XFS",
+    "View": "64-bit",
+    "KeyPresent": false,
+    "LogicalServices": [],
+    "Providers": []
+  },
+  {
+    "Hive": "HKLM\\SOFTWARE\\WOW6432Node\\XFS (32-bit view)",
+    "View": "32-bit",
+    "KeyPresent": true,
+    "LogicalServices": [],
+    "Providers": [
+      {
+        "Name": "DN_ActivCash",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.7.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_ActivEdgeCardRdr",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.8.0.3",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_AdvFuncDisp",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.10.0.3",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_AdvFuncDisp_PIN",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.10.0.3",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_BarCodeScanner2D",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_BarCodeScanner2D_BCR",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_BarCodeScanner3",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.3.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_BarCodeScanner3_BCR",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.3.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_BarCodeScanner4",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.3.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_BarCodeScanner4_BCR",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.3.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_Bcr",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.3.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_Cam1",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.3.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_Cam2",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.3.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CashDispV6A",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.9.0.3",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CashDispV6A_PIN",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.9.0.3",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CdmCng",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.6.1.3",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CdmCout",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.5.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CdmCra",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CdmRm3",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.6.0.4",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CdmRm4H",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.29.0.9",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CdmRm4V",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.29.0.9",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CdmRm4vTcr",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.29.0.9",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CdmV5",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.6.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CdmV6C",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.29.0.9",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_ChkDepMod",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.10.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimCcdm1",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimCcdm2",
+        "DllName": "CCDM2Interceptor.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.4",
+        "FullPath": "C:\\ProBase\\bin\\CCDM2Interceptor.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimCinm",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimCm4",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.15.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimCra",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimRm3",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.6.0.4",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimRm4H",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.29.0.9",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimRm4V",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.29.0.9",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimRm4VTcr",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.29.0.9",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimV5",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.6.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CimV6C",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.29.0.9",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_CoinDisp",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_ContactlessCardRdr2",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_Dep",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.1.0.3",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_DepL",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.1.0.3",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_DIPCardRdr",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.10.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_DIPCardRdr_SAM1",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.10.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_DIPCardRdr_SAM2",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.10.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_DIPCardRdr_SAM3",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.10.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_DIPCardRdr_SAM4",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.10.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_DIPCardRdr_SAM5",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.10.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_EnhCashRec_CDM",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_EnhCashRec_CIM",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_EPP7",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.5.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_EPP75",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.5.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_EPPV8",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.18.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_Idc",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_IdcN",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.12.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_IDCS8700",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.00",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_IdcSam",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_IDMBD",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_IdScanner2",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_IdScanner2_BCR",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_IdScanner2_IDC",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_IpmCcdm1",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_IpmCcdm2",
+        "DllName": "CCDM2Interceptor.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.4",
+        "FullPath": "C:\\ProBase\\bin\\CCDM2Interceptor.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_JournalPtr",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_MotoCardRdr",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.5.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_MotoCardRdrRear",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.5.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_MotoCardRdr_SAM2",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.5.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_MotoCardRdr_SAM3",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.5.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_MotoCardRdr_SAM4",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.5.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_MotoCardRdr_SAM5",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.5.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_NightDropDep2",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.3.0.3",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PassbookPtr2",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.7.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_Pin",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.6.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PinEppJ6",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.1.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PinEppV7",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.5.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PinRm4H",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PinRm4V",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PinV6C",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PtrDcmt",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PtrJrnl",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PtrPsbk",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PtrRcpt",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PtrRcpt2",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PtrScan",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_PtrScanDsik",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_ReceiptPtr2",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.2.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SecCardRdr",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.4.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SecDipCardRdr",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.11.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SecDipCardRdr_SAM1",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.11.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SecMotCardRdr",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.16.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SecMotCardRdrRear",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.16.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SecMotCardRdr_SAM1",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.16.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SecMotCardRdr_SAM2",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.16.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SecMotCardRdr_SAM3",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.16.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SecMotCardRdr_SAM4",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.16.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SecMotCardRdr_SAM5",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.16.0.1",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_Siu",
+        "DllName": "spsiu30.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.8.0.2",
+        "FullPath": "C:\\ProBase\\bin\\spsiu30.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_SystemCtrlInt",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.12.0.4",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_Ttu",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.3.0.3",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "DN_VDM",
+        "DllName": "dbdspi.dll",
+        "Vendor": "Diebold Nixdorf",
+        "Version": "1.1.0.2",
+        "FullPath": "C:\\ProBase\\bin\\dbdspi.dll",
+        "DllFound": true
+      },
+      {
+        "Name": "J6EPPXFS3",
+        "DllName": null,
+        "Vendor": null,
+        "Version": null,
+        "FullPath": null,
+        "DllFound": false
+      }
+    ]
+  },
+  {
+    "Hive": "HKU\\.DEFAULT\\XFS",
+    "View": "HKU .DEFAULT",
+    "KeyPresent": true,
+    "LogicalServices": [
+      {
+        "LogicalName": "DN_BarCodeScanner4",
+        "DeviceClass": "Ptr",
+        "ClassText": "PTR",
+        "ProviderName": "DN_BarCodeScanner4",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.3.0.1",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_BarCodeScanner4_BCR",
+        "DeviceClass": "Bcr",
+        "ClassText": "BCR",
+        "ProviderName": "DN_BarCodeScanner4_BCR",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.3.0.1",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_CdmRm4V",
+        "DeviceClass": "Cdm",
+        "ClassText": "CDM",
+        "ProviderName": "DN_CdmRm4V",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.29.0.9",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_ChkDepMod",
+        "DeviceClass": "Unknown",
+        "ClassText": "IPM",
+        "ProviderName": "DN_ChkDepMod",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.10.0.2",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_CimRm4V",
+        "DeviceClass": "Cim",
+        "ClassText": "CIM",
+        "ProviderName": "DN_CimRm4V",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.29.0.9",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_EPPV8",
+        "DeviceClass": "Pin",
+        "ClassText": "PIN",
+        "ProviderName": "DN_EPPV8",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.18.0.1",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_IDCS8700",
+        "DeviceClass": "Idc",
+        "ClassText": "IDC",
+        "ProviderName": "DN_IDCS8700",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.4.00",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_PinRm4V",
+        "DeviceClass": "Pin",
+        "ClassText": "PIN",
+        "ProviderName": "DN_PinRm4V",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.2.0.1",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_PtrRcpt",
+        "DeviceClass": "Ptr",
+        "ClassText": "PTR",
+        "ProviderName": "DN_PtrRcpt",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.4.0.2",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_SecDipCardRdr",
+        "DeviceClass": "Idc",
+        "ClassText": "IDC",
+        "ProviderName": "DN_SecDipCardRdr",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.11.0.1",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_SecDipCardRdr_SAM1",
+        "DeviceClass": "Idc",
+        "ClassText": "IDC",
+        "ProviderName": "DN_SecDipCardRdr_SAM1",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.11.0.1",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_SystemCtrlInt",
+        "DeviceClass": "Siu",
+        "ClassText": "SIU",
+        "ProviderName": "DN_SystemCtrlInt",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.12.0.4",
+        "DeviceName": null
+      },
+      {
+        "LogicalName": "DN_VDM",
+        "DeviceClass": "Unknown",
+        "ClassText": "VDM",
+        "ProviderName": "DN_VDM",
+        "ProviderDll": "dbdspi.dll",
+        "ProviderVersion": "1.1.0.2",
+        "DeviceName": null
+      }
+    ],
+    "Providers": []
+  },
+  {
+    "Hive": "HKCU\\XFS",
+    "View": "HKCU",
+    "KeyPresent": false,
+    "LogicalServices": [],
+    "Providers": []
+  }
+]

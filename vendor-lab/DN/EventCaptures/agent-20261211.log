@@ -1,0 +1,11 @@
+2026-12-11 16:38:37.861 +04:00 [INF] ADB0XXXX Atm360.Agent.AgentLifecycleService: XFS environment: manager DLL C:\ProBase\bin\msxfs.dll (version 1.12.0.2), vendor profile DN ('Diebold Nixdorf' contains 'diebold'), field verified true.
+2026-12-11 16:38:37.883 +04:00 [INF] ADB0XXXX Atm360.Agent.AgentLifecycleService: ATM360 agent ADB0XXXX version 1.0.0 started (process 8876).
+2026-12-11 16:38:37.910 +04:00 [WRN] ADB0XXXX Microsoft.Extensions.Diagnostics.HealthChecks.DefaultHealthCheckService: Health check xfs with status "Degraded" completed after 1.0177ms with message 'The XFS manager has not started although devices are configured.'
+2026-12-11 16:38:37.919 +04:00 [INF] ADB0XXXX Atm360.Xfs.Core.XfsManager: XFS manager started. Version 3.00: XFS API v2.00 to v3.50
+2026-12-11 16:38:37.919 +04:00 [WRN] ADB0XXXX Atm360.Agent.AgentHealthMonitor: Agent health is "Degraded". xfs: The XFS manager has not started although devices are configured.
+2026-12-11 16:38:37.950 +04:00 [INF] ADB0XXXX Atm360.Xfs.Core.XfsManager: Opened XFS service DN_SecDipCardRdr (handle 315, class "Idc", version 3.50).
+2026-12-11 16:38:37.997 +04:00 [INF] ADB0XXXX Atm360.Xfs.Core.XfsManager: Opened XFS service DN_CdmRm4V (handle 314, class "Cdm", version 3.50).
+2026-12-11 16:38:38.043 +04:00 [INF] ADB0XXXX Atm360.Xfs.Core.XfsManager: Opened XFS service DN_CimRm4V (handle 317, class "Cim", version 3.50).
+2026-12-11 16:38:44.047 +04:00 [INF] ADB0XXXX Atm360.Xfs.Core.XfsManager: Opened XFS service DN_PtrRcpt (handle 313, class "Ptr", version 3.50).
+2026-12-11 16:38:44.051 +04:00 [INF] ADB0XXXX Atm360.Xfs.Core.XfsManager: Opened XFS service DN_SystemCtrlInt (handle 316, class "Siu", version 3.50).
+2026-12-11 16:39:07.889 +04:00 [INF] ADB0XXXX Atm360.Agent.AgentHealthMonitor: Agent health is Healthy.

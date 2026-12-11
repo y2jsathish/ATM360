@@ -167,6 +167,24 @@ public class EventCaptureTests
     }
 
     [Fact]
+    public void StatusChangeDetector_ReadsTheCashUnitList_SoACountOrStateChangeIsADiff()
+    {
+        static StatusCapture Units(int count, string state) => new(DateTimeOffset.UnixEpoch, "CDM", DeviceClassId.Cdm, 303, 5, true, 0, null, null,
+            "[{\"Number\":4,\"Type\":\"Dispense\",\"Currency\":\"AED\",\"Denomination\":100,\"Count\":" + count + ",\"VendorState\":\"" + state + "\",\"State\":\"" + state + "\"},"
+            + "{\"Number\":6,\"Type\":\"Dispense\",\"Currency\":null,\"Denomination\":1000,\"Count\":0,\"VendorState\":\"Missing\",\"State\":\"Missing\"}]",
+            new Dictionary<string, string>(), HealthColor.Green);
+
+        var before = StatusChangeDetector.Flatten(Units(20, "Low"));
+        var after = StatusChangeDetector.Flatten(Units(0, "Empty"));
+
+        Assert.Contains("Count=20", before["unit4"], StringComparison.Ordinal);
+        Assert.Contains("State=Missing", before["unit6"], StringComparison.Ordinal);
+        var diff = StatusChangeDetector.Diff(before, after);
+        Assert.Single(diff, d => d.StartsWith("unit4:", StringComparison.Ordinal));
+        Assert.DoesNotContain(diff, d => d.StartsWith("unit6:", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void StatusChangeDetector_ReportsOnlyRealDifferences_AndIgnoresTimeStamps()
     {
         static StatusCapture Make(string media, string utc) => new(DateTimeOffset.UnixEpoch, "IDC", DeviceClassId.Idc, 201, 5, true, 0, null, null,
