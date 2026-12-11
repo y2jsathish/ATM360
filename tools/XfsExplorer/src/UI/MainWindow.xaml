@@ -25,6 +25,12 @@
                     <Button Content="Disconnect" Command="{Binding DisconnectCommand}"/>
                     <Button Content="Reconnect" Command="{Binding ReconnectCommand}"/>
                 </StackPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Add logical name by hand:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBox Width="220" Text="{Binding ManualName, UpdateSourceTrigger=PropertyChanged}"/>
+                    <ComboBox Width="80" Margin="8,0" ItemsSource="{Binding ManualClasses}" SelectedItem="{Binding ManualClass}"/>
+                    <Button Content="Add" Command="{Binding AddManualCommand}"/>
+                </StackPanel>
                 <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
                     <DataGrid.Columns>
                         <DataGridTemplateColumn Header="State" Width="120">

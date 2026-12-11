@@ -91,6 +91,33 @@ public sealed class ExplorerSession : IAsyncDisposable
         }
     }
 
+    private readonly List<LogicalServiceInfo> _manualServices = [];
+
+    /// <summary>
+    /// Adds a logical service name typed by the operator, for machines (some ProBase images) where the names are not
+    /// under LOGICAL_SERVICES. It is only a name to pass to WFSOpen; the read-only guard applies to it like any other.
+    /// </summary>
+    public LogicalServiceInfo AddManualService(string logicalName, DeviceClassId deviceClass)
+    {
+        var name = (logicalName ?? string.Empty).Trim();
+        if (name.Length == 0 || name.Length > 64 || name.Any(char.IsControl))
+        {
+            throw new ArgumentException("Enter a logical service name (1 to 64 characters).", nameof(logicalName));
+        }
+
+        var info = new LogicalServiceInfo(name, deviceClass, DeviceClasses.ShortName(deviceClass), string.Empty, null, null, "manual");
+        lock (_gate)
+        {
+            _services.RemoveAll(s => string.Equals(s.LogicalName, name, StringComparison.OrdinalIgnoreCase));
+            _manualServices.RemoveAll(s => string.Equals(s.LogicalName, name, StringComparison.OrdinalIgnoreCase));
+            _services.Add(info);
+            _manualServices.Add(info);
+        }
+
+        Trace.Record(TraceKind.Note, null, $"Manual logical service added: {name} ({DeviceClasses.ShortName(deviceClass)}).");
+        return info;
+    }
+
     public IReadOnlyList<StatusCapture> Statuses
     {
         get
@@ -110,6 +137,10 @@ public sealed class ExplorerSession : IAsyncDisposable
         {
             _services.Clear();
             _services.AddRange(EnvironmentDiscovery.LogicalServices(snap));
+            foreach (var manual in _manualServices.Where(m => _services.All(s => !string.Equals(s.LogicalName, m.LogicalName, StringComparison.OrdinalIgnoreCase))))
+            {
+                _services.Add(manual);
+            }
         }
 
         Store.SaveSnapshot(SessionId, snap);
