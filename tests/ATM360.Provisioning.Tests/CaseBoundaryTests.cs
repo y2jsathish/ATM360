@@ -78,4 +78,27 @@ public class CaseBoundaryTests
             Assert.Equal(steps.Count, steps.Select(s => s.Key).Distinct().Count());
         }
     }
+
+    [Fact]
+    public void Release_and_change_script_has_no_such_columns_no_delete_grant_and_matches_the_enums()
+    {
+        var sql = File.ReadAllText(Path.Combine(Root(), "db", "26_Release_Change.sql"));
+        foreach (var m in Regex.Matches(sql, @"^\s{4}([A-Za-z][A-Za-z0-9]*)\s+(?:INT|BIGINT|SMALLINT|TINYINT|NVARCHAR|VARCHAR|CHAR|BIT|DATETIME2|UNIQUEIDENTIFIER)", RegexOptions.Multiline).Select(m => m.Groups[1].Value))
+        {
+            Assert.False(Words(m).Any(w => Banned.Contains(w)), $"Column {m} looks financial or secret.");
+        }
+
+        Assert.DoesNotMatch(new Regex(@"^\s*GRANT[^\r\n]*\bDELETE\b", RegexOptions.Multiline), sql);
+        Assert.Contains("DENY DELETE", sql);
+        Assert.Contains("-- 1 Standard, 2 Normal, 3 Emergency", sql);
+        Assert.Contains("-- 1 Draft, 2 Submitted, 3 Approved, 4 Rejected, 5 Implemented, 6 Failed, 7 Cancelled", sql);
+        Assert.Contains("-- 1 Draft, 2 Approved, 3 InProgress, 4 Completed, 5 Halted, 6 Cancelled", sql);
+        Assert.Contains("-- 1 Pending, 2 Active, 3 Done, 4 Failed", sql);
+        Assert.Contains("-- 1 Firmware, 2 Baseline, 3 Other", sql);
+        Assert.Equal(new byte[] { 1, 2, 3 }, Enum.GetValues<ChangeType>().Select(v => (byte)v).ToArray());
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6, 7 }, Enum.GetValues<ChangeState>().Select(v => (byte)v).ToArray());
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6 }, Enum.GetValues<ReleaseState>().Select(v => (byte)v).ToArray());
+        Assert.Equal(new byte[] { 1, 2, 3, 4 }, Enum.GetValues<RingState>().Select(v => (byte)v).ToArray());
+        Assert.Equal(new byte[] { 1, 2, 3 }, Enum.GetValues<ReleaseItemKind>().Select(v => (byte)v).ToArray());
+    }
 }

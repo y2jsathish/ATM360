@@ -276,6 +276,7 @@ if (apiOptions.Features.Api)
         if (builder.Configuration.GetValue<bool>("FleetManagement:Provisioning:Enabled"))
         {
             read.MapFleetCaseEndpoints();   // Phase 18G/18H
+            read.MapFleetChangeEndpoints();   // Phase 18I/18N
         }
     }
 }

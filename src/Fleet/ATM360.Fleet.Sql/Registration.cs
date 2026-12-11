@@ -68,6 +68,11 @@ public static class FleetRegistration
         {
             services.AddSingleton<ICaseStore>(new SqlCaseStore(connectionString));
             services.AddSingleton<CaseService>();
+            services.AddSingleton<IChangeStore>(new SqlChangeStore(connectionString));
+            services.AddSingleton<IReleaseStore>(new SqlReleaseStore(connectionString));
+            services.AddSingleton<IReleaseItemVerifier>(sp => new CatalogueItemVerifier(sp.GetService<FirmwareCatalogue>(), sp.GetService<BaselineService>()));
+            services.AddSingleton<ChangeService>();
+            services.AddSingleton<ReleaseService>();
         }
 
         if (inv.Enabled)
