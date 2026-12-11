@@ -1,0 +1,53 @@
+# ATM360 continuous integration. Verified by YAML parsing only (tests\Test-Release.ps1); never run on GitHub by the author. First run may need fixes.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    name: Deployment scripts (offline tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the PowerShell tests for every Phase 19 package
+        shell: pwsh
+        run: |
+          $fail = 0
+          foreach ($t in Get-ChildItem deploy -Recurse -Filter 'Test-*.ps1' | Where-Object { $_.FullName -match '[\\/]tests[\\/]' }) {
+            Write-Host "== $($t.FullName)"
+            pwsh -NoProfile -File $t.FullName
+            if ($LASTEXITCODE -ne 0) { $fail++ }
+          }
+          if ($fail) { throw "$fail test script(s) failed" }
+
+  build-test:
+    name: Build and test (.NET)
+    runs-on: windows-latest
+    needs: scripts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = ./deploy/Get-Version.ps1 -Mode CI -BuildNumber $env:GITHUB_RUN_NUMBER -Quiet
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - run: dotnet restore ATM360.sln
+      - run: dotnet build ATM360.sln -c Release --no-restore -p:Version=${{ steps.ver.outputs.version }}
+      # Tests that need SQL Server skip themselves unless ATM360_TEST_SQL is set (see DEVOPS-PIPELINE.md). They are NOT run here.
+      - run: dotnet test ATM360.sln -c Release --no-build --logger "trx;LogFileName=results.trx"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: '**/TestResults/*.trx'

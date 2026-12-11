@@ -75,9 +75,9 @@ Test 'Verify -ConfigOnly: exit 0 on good files, exit 1 on a broken one' {
     $d = Join-Path $tmp 'cfg'; New-Item -ItemType Directory $d | Out-Null
     Cfg User production | Set-Content "$d\user.json"; Cfg Agent production | Set-Content "$d\agent.json"
     $v = Join-Path $root 'Verify-Atm360Server.ps1'
-    & /tmp/pwdir/pwsh -NoProfile -File $v -ConfigOnly -MultiNode -UserConfig "$d\user.json" -AgentConfig "$d\agent.json" *>$null; if ($LASTEXITCODE -ne 0) { throw "good config exit $LASTEXITCODE" }
+    & (Get-Process -Id $PID).Path -NoProfile -File $v -ConfigOnly -MultiNode -UserConfig "$d\user.json" -AgentConfig "$d\agent.json" *>$null; if ($LASTEXITCODE -ne 0) { throw "good config exit $LASTEXITCODE" }
     (Mut (Cfg User production) { param($o) $o.Api.Features.OpenApi = $true }) | Set-Content "$d\user.json"
-    & /tmp/pwdir/pwsh -NoProfile -File $v -ConfigOnly -MultiNode -UserConfig "$d\user.json" -AgentConfig "$d\agent.json" *>$null; if ($LASTEXITCODE -ne 1) { throw "bad config exit $LASTEXITCODE" }
+    & (Get-Process -Id $PID).Path -NoProfile -File $v -ConfigOnly -MultiNode -UserConfig "$d\user.json" -AgentConfig "$d\agent.json" *>$null; if ($LASTEXITCODE -ne 1) { throw "bad config exit $LASTEXITCODE" }
 }
 Test 'Rollback and publish dry runs' {
     $o = (& (Join-Path $root 'Rollback-Atm360Server.ps1') -Site User -SitesRoot "$tmp\none" -DryRun *>&1 | ForEach-Object { "$_" }) -join "`n"; if ($o -notmatch 'previous release') { throw $o }

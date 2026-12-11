@@ -1,0 +1,117 @@
+# ATM360 Azure DevOps pipeline: build, test, package on Windows; gated deployments to LAB, UAT and PRODUCTION through environments with approvals.
+# Never run on Azure DevOps by the author. Configure the Environments (LAB, UAT, PRODUCTION) with approvals and Windows deployment targets (or self-hosted
+# agents in each network). Signing is a deliberate gap: add your signing task where marked.
+trigger:
+  branches:
+    include: [main]
+  tags:
+    include: ['v*']
+pr:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: windows-latest
+
+variables:
+  buildConfiguration: Release
+
+stages:
+  - stage: Build
+    jobs:
+      - job: BuildTest
+        steps:
+          - task: UseDotNet@2
+            inputs:
+              packageType: sdk
+              version: 10.0.x
+          - task: PowerShell@2
+            displayName: Deployment script tests (offline)
+            inputs:
+              pwsh: true
+              targetType: inline
+              script: |
+                $fail = 0
+                foreach ($t in Get-ChildItem deploy -Recurse -Filter 'Test-*.ps1' | Where-Object { $_.FullName -match '[\\/]tests[\\/]' }) {
+                  pwsh -NoProfile -File $t.FullName; if ($LASTEXITCODE -ne 0) { $fail++ }
+                }
+                if ($fail) { throw "$fail test script(s) failed" }
+          - task: PowerShell@2
+            name: ver
+            displayName: Compute version
+            inputs:
+              pwsh: true
+              targetType: inline
+              script: |
+                if ($env:BUILD_SOURCEBRANCH -like 'refs/tags/v*') { $v = (./deploy/Get-Version.ps1 -Mode Release -Tag ($env:BUILD_SOURCEBRANCH -replace '^refs/tags/') | ConvertFrom-Json).Version }
+                else { $v = ./deploy/Get-Version.ps1 -Mode CI -BuildNumber $env:BUILD_BUILDID -Quiet }
+                Write-Host "##vso[task.setvariable variable=atmVersion;isOutput=true]$v"
+                Write-Host "##vso[build.updatebuildnumber]$v"
+          - script: dotnet restore ATM360.sln
+          - script: dotnet build ATM360.sln -c $(buildConfiguration) --no-restore -p:Version=$(ver.atmVersion)
+          # SQL-dependent tests skip themselves unless ATM360_TEST_SQL is set; they are not run here (see DEVOPS-PIPELINE.md).
+          - task: DotNetCoreCLI@2
+            displayName: Test
+            inputs:
+              command: test
+              projects: ATM360.sln
+              arguments: -c $(buildConfiguration) --no-build
+          - script: dotnet tool install --global wix
+            displayName: Install WiX
+          - task: PowerShell@2
+            displayName: Build every package
+            inputs:
+              pwsh: true
+              targetType: inline
+              script: ./deploy/installers/New-ReleaseLayout.ps1 -Version $(ver.atmVersion) -OutputRoot $(Build.ArtifactStagingDirectory)/artifacts
+          # >>> SIGNING GOES HERE (code-signing task for the executables and .msi files), then regenerate RELEASE-MANIFEST.json and SHA256SUMS.txt.
+          - publish: $(Build.ArtifactStagingDirectory)/artifacts
+            artifact: atm360-release
+
+  - stage: DeployLab
+    dependsOn: Build
+    condition: and(succeeded(), startsWith(variables['Build.SourceBranch'], 'refs/tags/v'))
+    jobs:
+      - deployment: Lab
+        environment: LAB
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: atm360-release
+                - task: PowerShell@2
+                  displayName: Verify the downloaded release
+                  inputs:
+                    pwsh: true
+                    targetType: inline
+                    script: |
+                      $root = Get-ChildItem "$(Pipeline.Workspace)/atm360-release" -Directory | Select-Object -First 1
+                      & ./deploy/installers/Verify-ReleasePackage.ps1 -Root $root.FullName
+                # Deployment steps run on the target (see RUNBOOK.md): database, user node(s), agent node(s). Start with -DryRun.
+
+  - stage: DeployUat
+    dependsOn: DeployLab
+    jobs:
+      - deployment: Uat
+        environment: UAT
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: atm360-release
+                - script: echo "Run the UAT deployment per RUNBOOK.md, then the smoke tests in GO-LIVE-CHECKLIST.md"
+
+  - stage: DeployProduction
+    dependsOn: DeployUat
+    jobs:
+      - deployment: Production
+        environment: PRODUCTION      # require approvals (change manager and operations) on this environment
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: atm360-release
+                - script: echo "Run the production deployment per RUNBOOK.md inside the approved change window"

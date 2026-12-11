@@ -1,6 +1,6 @@
 # Phase 19: Deployment architecture
 
-Status: **PR 1 to 4 of 5 delivered** (PR 2: `DEV-PACKAGE.md`; PR 3: `ATM-PACKAGE.md`; PR 4: `SERVER-PACKAGE.md`). This file is the anchor for the other Phase 19 documents. It defines the three packages, how the product's components map onto them, the four environments, versioning, artifact layout and the database package. PR 1 also ships the database package (`deploy/database/`). The rest is delivered in the order in section 9.
+Status: **PR 1 to 5 of 5 delivered.** Companion documents: `DEV-PACKAGE.md`, `ATM-PACKAGE.md`, `SERVER-PACKAGE.md`, `DEVOPS-PIPELINE.md`, `INSTALLERS.md`, `RUNBOOK.md`, `GO-LIVE-CHECKLIST.md`. This file is the anchor for the other Phase 19 documents. It defines the three packages, how the product's components map onto them, the four environments, versioning, artifact layout and the database package. PR 1 also ships the database package (`deploy/database/`). The rest is delivered in the order in section 9.
 
 Phase 19 extends what exists: `docs/architecture/PHASE-15-DEPLOYMENT-GUIDE.md`, `deploy/` (windows, server, sql, live, remote-operations, fleet), `db/`, `vendor-lab/`, `tools/XfsExplorer` and the Agent publish steps. It redesigns no module and changes no application code.
 
@@ -110,7 +110,7 @@ The database scripts enforce the environment rules that can be enforced in code:
 ```
 artifacts/<version>/
   database/ATM360-database-<version>.zip         deploy/database (built in PR 1)
-  server/ATM360-server-<version>.zip|.msi        Api publish (win-x64), site templates, IIS scripts      (PR 4)
+  server/ATM360-server-<version>.zip|.msi        Api publish (win-x64), IIS scripts, SQL, examples; MSI = file layout only (PR 4, 5)
   agent/ATM360-agent-<version>-win-x86.msi       Agent, self-contained, win-x86                          (PR 3)
   lab/ATM360-lab-<version>-win-x86.msi           Agent + XfsExplorer + VendorCertification + templates   (PR 3)
   dev/ATM360-dev-<version>.zip                   scripts, profiles, compose files, sample data           (PR 2)
@@ -147,6 +147,6 @@ The server layout keeps Phase 15's two sites and three database logins (`atm360_
 | 2 (delivered) | `DEV-PACKAGE.md`, developer ZIP, `Setup-DevWorkstation.ps1`, Visual Studio launch profiles, local config, docker-compose for SQL, dev certificates and tokens, sample data, small-file dev database | Docker SQL image is Microsoft's SQL Server 2022 Linux image; LocalDB works only with `-SkipAgentJobs` |
 | 3 (delivered) | `ATM-PACKAGE.md`, WiX source for the lab MSI, build script, silent install, upgrade, rollback, health verification, lab restriction checks | WiX v4/v5 and a Windows build runner; code-signing certificate owner. A separate production-ATM agent MSI is not built: the lab MSI contains the same Agent; decide in PR 5 whether a lean Agent-only MSI is wanted |
 | 4 (delivered) | `SERVER-PACKAGE.md`, IIS install, release folders and rollback, load balancer and Redis examples, SQL setup, backup jobs and restore test, failover strategy, hardening and its verifier | Windows service host: IIS only was implemented; adding `AddWindowsService` to the Api remains a code-change option (see SERVER-PACKAGE.md section 4) |
-| 5 | `DEVOPS-PIPELINE.md`, Azure DevOps and GitHub Actions, `INSTALLERS.md` (offline, upgrade, rollback packages), `RUNBOOK.md`, `GO-LIVE-CHECKLIST.md` | Whether to add a `SchemaVersion` record; artifact store |
+| 5 (delivered) | `DEVOPS-PIPELINE.md`, Azure DevOps and GitHub Actions, version script, release layout, `INSTALLERS.md` (server MSI, offline, upgrade, rollback packages), `RUNBOOK.md`, `GO-LIVE-CHECKLIST.md` | Signing; whether to add a `SchemaVersion` record; artifact store; a lean Agent-only MSI for production ATMs; Windows service host for the Api |
 
 Each PR will list what was not verified. None will claim an installer was built, signed or installed unless a Windows machine actually did it.

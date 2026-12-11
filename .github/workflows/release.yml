@@ -1,0 +1,45 @@
+# ATM360 release build: runs when a version tag is pushed (v<deploy/VERSION>). Produces unsigned packages and a DRAFT GitHub release; it deploys nothing.
+# Never run on GitHub by the author. Signing is a deliberate gap: add your signing step where marked.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Version (fails if the tag differs from deploy/VERSION)
+        id: ver
+        shell: pwsh
+        run: |
+          $v = ./deploy/Get-Version.ps1 -Mode Release -Tag $env:GITHUB_REF_NAME | ConvertFrom-Json
+          "version=$($v.Version)" >> $env:GITHUB_OUTPUT
+      - name: Install WiX
+        run: dotnet tool install --global wix
+      - run: dotnet restore ATM360.sln
+      - run: dotnet test ATM360.sln -c Release
+      - name: Build every package
+        shell: pwsh
+        run: ./deploy/installers/New-ReleaseLayout.ps1 -Version ${{ steps.ver.outputs.version }} -OutputRoot artifacts
+      # >>> SIGNING GOES HERE: sign ATM360.Agent.exe, XfsExplorer, the certification tool and every .msi with your code-signing certificate, then rebuild
+      # RELEASE-MANIFEST.json and SHA256SUMS.txt. The packages in this run are unsigned.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm360-${{ steps.ver.outputs.version }}
+          path: artifacts/${{ steps.ver.outputs.version }}
+      - name: Draft GitHub release (a person publishes it)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          $files = Get-ChildItem "artifacts/$v" -Recurse -File | Where-Object { $_.Extension -in '.zip', '.msi' -or $_.Name -in 'RELEASE-MANIFEST.json', 'SHA256SUMS.txt' } | ForEach-Object FullName
+          gh release create "v$v" @files --draft --title "ATM360 $v (unsigned)" --notes-file "artifacts/$v/RELEASE-NOTES.md" $(if ($v -match '-') { '--prerelease' })

@@ -49,6 +49,7 @@ Run 'write SHA256SUMS.txt' {
     Set-Content (Join-Path $stage 'SHA256SUMS.txt') -Value $sums -Encoding ascii
     Copy-Item (Join-Path $stage 'SHA256SUMS.txt') -Destination (Join-Path $stage 'root')
 }
+Run 'zip the staged tree (installs without an MSI via Install-Atm360Lab.ps1 -PackageFolder)' { Compress-Archive -Path (Join-Path $stage '*') -DestinationPath "$stage.zip" -Force }
 if ($NoMsi) { Write-Host '[ATM360] -NoMsi: staged tree only.' }
 elseif ($DryRun -or (Get-Command wix -ErrorAction SilentlyContinue)) {
     $msi = Join-Path $OutputRoot "$name-win-x86.msi"
