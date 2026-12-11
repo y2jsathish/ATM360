@@ -471,6 +471,9 @@ public class LabAndCliTests
         using var t = new TempLab();
         t.PassEverything(VendorType.DieboldNixdorf);
         t.GoodPilot(VendorType.DieboldNixdorf);
+        var env = Path.Combine(t.Root, "DN", "Environment");
+        Directory.CreateDirectory(env);
+        File.WriteAllText(Path.Combine(env, "environment.md"), "field capture");
         Assert.Equal(0, Program.Run(["report", "--root", t.Root], new StringWriter(), new StringWriter()));
         using (var wb = new XLWorkbook(Path.Combine(t.Root, "VendorCertificationReport.xlsx")))
         {
@@ -491,6 +494,17 @@ public class LabAndCliTests
         var summary = JsonDocument.Parse(File.ReadAllText(Path.Combine(t.Root, "summary.json"))).RootElement;
         Assert.Equal(5, summary.GetArrayLength());
         Assert.Equal("Certified", summary[0].GetProperty("verdict").GetString());
+    }
+
+    [Fact]
+    public void A_field_verified_profile_without_captures_stops_certification()
+    {
+        using var t = new TempLab();
+        t.PassEverything(VendorType.DieboldNixdorf);
+        t.GoodPilot(VendorType.DieboldNixdorf);
+        var state = Reports.Load(new Lab(t.Root)).Single(x => x.Vendor == VendorType.DieboldNixdorf);
+        Assert.Equal(Verdict.NotCertified, state.Verdict.Verdict);
+        Assert.Contains(state.Verdict.Blockers, b => b.StartsWith("PROFILE-EVIDENCE", StringComparison.Ordinal));
     }
 
     [Fact]
