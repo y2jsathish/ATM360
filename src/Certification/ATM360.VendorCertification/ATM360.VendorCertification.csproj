@@ -7,6 +7,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\Xfs\XFS.Platform\XFS.Platform.csproj" />
     <ProjectReference Include="..\..\Devices\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
     <PackageReference Include="ClosedXML" />
   </ItemGroup>
