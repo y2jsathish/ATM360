@@ -44,11 +44,19 @@ public readonly record struct XfsVersionRange
 
     public XfsVersion High { get; }
 
-    public uint ToDword() => ((uint)High.ToWord() << 16) | Low.ToWord();
+    /// <summary>
+    /// Default encoding: high word = highest, low word = lowest. When true the words are exchanged (high word = lowest). Some XFS
+    /// managers read the range the other way round; the Explorer tries both on a version error and reports which one worked.
+    /// </summary>
+    public bool WordsSwapped { get; init; }
+
+    public uint ToDword() => WordsSwapped
+        ? ((uint)Low.ToWord() << 16) | High.ToWord()
+        : ((uint)High.ToWord() << 16) | Low.ToWord();
 
     public bool Contains(XfsVersion version) => version >= Low && version <= High;
 
-    public override string ToString() => $"{Low}-{High}";
+    public override string ToString() => WordsSwapped ? $"{Low}-{High} (words swapped)" : $"{Low}-{High}";
 }
 
 /// <summary>Version information returned by WFSStartUp and WFSOpen (WFSVERSION).</summary>

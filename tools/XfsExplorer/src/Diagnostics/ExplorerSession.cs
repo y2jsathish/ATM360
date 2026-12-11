@@ -150,14 +150,26 @@ public sealed class ExplorerSession : IAsyncDisposable
 
     private static bool XfsLoadable() => OperatingSystem.IsWindows() && Atm360.Xfs.Native.XfsLibraryResolver.IsAvailable();
 
-    public Task<ConnectionInfo> ConnectAsync(string logicalName, TimeSpan? timeout = null, CancellationToken ct = default) =>
-        Connectivity.ConnectAsync(Find(logicalName), timeout, ct);
+    public async Task<ConnectionInfo> ConnectAsync(string logicalName, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        var info = await Connectivity.ConnectAsync(Find(logicalName), timeout, ct).ConfigureAwait(false);
+        NoteNegotiation(info);
+        return info;
+    }
+
+    private void NoteNegotiation(ConnectionInfo info)
+    {
+        if (info.State == ConnectionState.Connected && Host.NegotiatedVersions.TryGetValue(info.LogicalName, out var range))
+        {
+            Trace.Record(TraceKind.Note, info.LogicalName, $"WFSOpen accepted the version range {range}.");
+        }
+    }
 
     public async Task ConnectAllAsync(TimeSpan? timeout = null, CancellationToken ct = default)
     {
         foreach (var s in Services.Where(s => s.DeviceClass != DeviceClassId.Unknown))
         {
-            _ = await Connectivity.ConnectAsync(s, timeout, ct).ConfigureAwait(false);
+            NoteNegotiation(await Connectivity.ConnectAsync(s, timeout, ct).ConfigureAwait(false));
         }
     }
 

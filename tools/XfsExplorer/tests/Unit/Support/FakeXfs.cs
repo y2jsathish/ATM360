@@ -18,6 +18,9 @@ public sealed class FakeXfsNative : IXfsNativeApi
 
     public int OpenResult { get; set; }
 
+    /// <summary>Simulates a manager that reads the version range with the words exchanged: the default encoding gets -47.</summary>
+    public bool RejectDefaultVersionEncoding { get; set; }
+
     /// <summary>Open results per logical name (overrides OpenResult).</summary>
     public Dictionary<string, int> OpenResultByName { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -67,6 +70,11 @@ public sealed class FakeXfsNative : IXfsNativeApi
         serviceVersion = spiVersion = null;
         serviceHandle = 0;
         var rc = OpenResultByName.TryGetValue(logicalName, out var r) ? r : OpenResult;
+        if (rc == 0 && RejectDefaultVersionEncoding && !serviceVersions.WordsSwapped)
+        {
+            rc = -47;
+        }
+
         if (rc < 0)
         {
             return rc;
