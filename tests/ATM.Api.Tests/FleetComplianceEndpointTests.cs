@@ -110,7 +110,7 @@ public class FleetComplianceEndpointTests
         Assert.Equal(HttpStatusCode.Forbidden, (await As(f, "sue", "Supervisor").PostAsJsonAsync("/api/v1/fleet/compliance/exceptions", body)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await As(f, "sue", "Supervisor").PostAsync("/api/v1/fleet/compliance/snapshots", null)).StatusCode);
 
-        var bankA = f.CreateClient().WithToken(ApiFactory.Token("ann", ["Supervisor"], ["North"], null, false, "BANKA"));
+        var bankA = f.CreateClient().WithToken(ApiFactory.Token("ann", ["Supervisor"], ["North"], null, false, ["BANKA"]));
         var report = await Json(await bankA.GetAsync("/api/v1/fleet/compliance/report"));
         Assert.Equal(1, report.GetProperty("assetsChecked").GetInt32());
         Assert.Equal(HttpStatusCode.NotFound, (await bankA.GetAsync($"/api/v1/fleet/compliance/assets/{b}")).StatusCode);

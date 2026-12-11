@@ -84,7 +84,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public HttpClient ClientFor(string user, string[] roles, string[]? regions = null, string[]? vendors = null, bool all = false, string[]? banks = null)
     {
         var c = CreateClient();
-        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(user, roles, regions, vendors, all));
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(user, roles, regions, vendors, all, banks));
         return c;
     }
 
@@ -95,7 +95,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         return c;
     }
 
-    public static string Token(string user, string[] roles, string[]? regions = null, string[]? vendors = null, bool all = false)
+    public static string Token(string user, string[] roles, string[]? regions = null, string[]? vendors = null, bool all = false, string[]? banks = null)
     {
         var claims = new Dictionary<string, object> { ["preferred_username"] = user, ["roles"] = roles };
         if (regions is not null)
