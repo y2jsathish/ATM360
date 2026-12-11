@@ -70,3 +70,19 @@
 | [ ] | Decide who may approve (today any Administrator other than the opener) and whether approvers must be in the same bank | Security and operations |
 | [ ] | Decide whether checklists must be configurable per bank | Product |
 | [ ] | Asset write and case write are two stores and not one transaction; operators know a retry is safe | Operations. Each step accepts an asset already in the target state |
+
+## 18I/18N Release and change management
+
+| Done | Item | Evidence or owner |
+|---|---|---|
+| [x] | Off unless `FleetManagement:Provisioning:Enabled`; endpoints do not exist otherwise | `FleetChangeEndpointTests` (written, not yet run) |
+| [x] | A change is decided by someone other than the requester; a release is approved by someone other than its creator; both come from the token | `ChangeReleaseTests`, `FleetChangeEndpointTests` (written, not yet run) |
+| [x] | A normal change cannot be approved inside a freeze; an emergency change needs a note and is flagged | `ChangeReleaseTests` (written, not yet run) |
+| [x] | A ring starts only in order, after the soak time, inside the change's window, with the change still approved and no freeze | `ChangeReleaseTests` (written, not yet run) |
+| [x] | Release items point at approved firmware or baselines only | `ChangeReleaseTests` with a test verifier. `CatalogueItemVerifier` is untested |
+| [x] | Script has no secret or financial columns and no DELETE grant | `CaseBoundaryTests` (written, not yet run) |
+| [ ] | `db/26_Release_Change.sql` applied to SQL Server | DBA. Never run |
+| [ ] | `SqlChangeStore` and `SqlReleaseStore` tested against SQL Server | No SQL tests exist yet |
+| [ ] | Decide how a ring is actually carried out (Remote Operations command, vendor tool) and who records it | Operations. The platform tracks the plan only |
+| [ ] | Decide whether freeze windows should also apply to Remote Operations commands (not done: Phase 17 is unchanged) | Separate reviewed change |
+| [ ] | Decide whether emergency changes need a named second approver role | Security and change board |
