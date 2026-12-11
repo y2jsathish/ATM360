@@ -160,6 +160,15 @@ internal static class StatusMapping
         _ => sink.Unrecognized(MediaState.Unknown),
     };
 
+    /// <summary>
+    /// Diebold Nixdorf ProBase dip card reader (DN200V, SPI 3.00), observed on the real machine with a card put in and taken out:
+    /// the media word is 1 with no card and 2 with a card in the slot, and the retain bin word is a constant 2 on a reader that has
+    /// no retain bin. Only those two values are overridden. The code DN uses for a real jam has not been observed, so it is not mapped.
+    /// </summary>
+    public static MediaState IdcMediaDn(ushort raw, SignalSink sink) => raw == 2 ? MediaState.Present : IdcMedia(raw, sink);
+
+    public static RetainBinState RetainBinDn(ushort raw, SignalSink sink) => raw == 2 ? RetainBinState.NotSupported : RetainBin(raw, sink);
+
     public static MediaState PtrMedia(ushort raw, SignalSink sink) => raw switch
     {
         XfsPtrCodes.MediaPresent => MediaState.Present,

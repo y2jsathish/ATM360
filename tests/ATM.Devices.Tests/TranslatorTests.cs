@@ -46,6 +46,30 @@ public class TranslatorTests
         Assert.Throws<XfsProtocolException>(() => CardReaderTranslator.Translate(new XfsResultView(result), Ctx));
     }
 
+    private static readonly TranslationContext DnCtx = TranslationContext.Generic with { Vendor = VendorType.DieboldNixdorf };
+
+    [Theory]
+    [InlineData(1, MediaState.NotPresent)]
+    [InlineData(2, MediaState.Present)]
+    public void Diebold_dip_reader_media_words_seen_on_the_DN200V(int media, MediaState expected)
+    {
+        using var w = new Wire();
+        var s = CardReaderTranslator.Translate(View(w, Payloads.Idc(0, media: media, retain: 2)), DnCtx);
+        Assert.Equal(expected, s.Media);
+        Assert.Equal(RetainBinState.NotSupported, s.RetainBin);
+        Assert.False(s.Has(DeviceSignal.MediaJam));
+        Assert.False(s.Has(DeviceSignal.RetainBinFull));
+    }
+
+    [Fact]
+    public void Other_vendors_still_read_media_2_as_jammed_and_retain_2_as_full()
+    {
+        using var w = new Wire();
+        var s = CardReaderTranslator.Translate(View(w, Payloads.Idc(0, media: 2, retain: 2)), Ctx);
+        Assert.True(s.Has(DeviceSignal.MediaJam));
+        Assert.True(s.Has(DeviceSignal.RetainBinFull));
+    }
+
     [Fact]
     public void Card_reader_reports_media_retain_bin_and_card_count()
     {

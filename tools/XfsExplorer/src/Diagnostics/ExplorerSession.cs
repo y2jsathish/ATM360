@@ -143,6 +143,11 @@ public sealed class ExplorerSession : IAsyncDisposable
             }
         }
 
+        if (snap.DetectedVendor?.Contains("Diebold", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            Reader.UseVendor(Atm360.Devices.VendorType.DieboldNixdorf);
+        }
+
         Store.SaveSnapshot(SessionId, snap);
         Trace.Record(TraceKind.Note, null, $"Environment captured: {snap.Warnings.Count} warning(s), {Services.Count} logical service(s).");
         return snap;

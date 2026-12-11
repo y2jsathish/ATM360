@@ -60,8 +60,9 @@ public static class CardReaderTranslator
         var sink = new SignalSink();
         var raw = r.U16();
         var state = StatusMapping.DeviceState(raw, sink);
-        var media = StatusMapping.IdcMedia(r.U16(), sink);
-        var retain = StatusMapping.RetainBin(r.U16(), sink);
+        var dn = ctx.Vendor == VendorType.DieboldNixdorf;
+        var media = dn ? StatusMapping.IdcMediaDn(r.U16(), sink) : StatusMapping.IdcMedia(r.U16(), sink);
+        var retain = dn ? StatusMapping.RetainBinDn(r.U16(), sink) : StatusMapping.RetainBin(r.U16(), sink);
         r.U16(); // fwSecurity: reported by vendors inconsistently; not used for monitoring
         var cards = r.U16();
 
