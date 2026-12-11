@@ -1,6 +1,6 @@
 # Phase 17: Remote operations platform
 
-Status: pull requests 1 and 2 of 6 delivered (1: command framework, security, approvals, prohibited-commands control; 2: diagnostics, log collection, evidence, the SQL store, REST endpoints and the agent poller, see `PHASE-17-DIAGNOSTICS-EVIDENCE.md`). Later pull requests add diagnostics and evidence, service and application management, self-healing, Vynamic View and enterprise integrations, the dashboard and analytics, and the operator documentation.
+Status: all 6 pull requests delivered; see PHASE-17-DIAGRAMS.md and the operations guides (1: command framework, security, approvals, prohibited-commands control; 2: diagnostics, log collection, evidence, the SQL store, REST endpoints and the agent poller, see `PHASE-17-DIAGNOSTICS-EVIDENCE.md`). Later pull requests add diagnostics and evidence, service and application management, self-healing, Vynamic View and enterprise integrations, the dashboard and analytics, and the operator documentation.
 
 **Naming.** The request for this work called it "Phase 16" with sub-phases 16A to 16O. The repository already has a merged Phase 16 (status derivation), so this work is **Phase 17**, with sub-phases **17A to 17O** in the same order as the request (17A control plane, 17B command framework, 17C diagnostics, 17D log collection, 17E self-healing, 17F service management, 17G application management, 17H Vynamic View, 17I evidence, 17J dashboard, 17K security controls, 17L approvals, 17M prohibited commands, 17N integrations, 17O analytics).
 
