@@ -1,3 +1,4 @@
+using SimProvisioning = Atm360.XfsSimulator.Provisioning;
 using System.Text.Json;
 using Atm360.Api.Contracts;
 using Atm360.Devices;
@@ -92,7 +93,7 @@ public class SimulatorIntegrationTests(ApiFactory f, ITestOutputHelper output) :
     {
         try
         {
-            Db.Exec(Provisioning.Cleanup(prefix));
+            Db.Exec(SimProvisioning.Cleanup(prefix));
         }
         catch (SqlException ex)
         {
@@ -107,7 +108,7 @@ public class SimulatorIntegrationTests(ApiFactory f, ITestOutputHelper output) :
         // Scenarios share one clock and run back to back, about 31 minutes each: start early enough that the last event is not in the future (the server quarantines those).
         var clock = new ManualClock(DateTimeOffset.UtcNow.AddHours(-12));
         var fleet = FleetGenerator.Generate(new FleetSpec { Count = 20, Prefix = prefix, Seed = 11 }, clock);
-        Db.Exec(Provisioning.Script(fleet));
+        Db.Exec(SimProvisioning.Script(fleet));
         try
         {
             var metrics = new RunMetrics();
@@ -145,7 +146,7 @@ public class SimulatorIntegrationTests(ApiFactory f, ITestOutputHelper output) :
         var prefix = NewPrefix();
         var clock = new ManualClock(DateTimeOffset.UtcNow.AddMinutes(-30));
         var fleet = FleetGenerator.Generate(new FleetSpec { Count = 1, Prefix = prefix }, clock);
-        Db.Exec(Provisioning.Script(fleet));
+        Db.Exec(SimProvisioning.Script(fleet));
         try
         {
             var atm = fleet[0];
@@ -174,7 +175,7 @@ public class SimulatorIntegrationTests(ApiFactory f, ITestOutputHelper output) :
         var prefix = NewPrefix();
         var clock = new ManualClock(DateTimeOffset.UtcNow.AddHours(-1));
         var fleet = FleetGenerator.Generate(new FleetSpec { Count = 100, Prefix = prefix, Seed = 2026 }, clock);
-        Db.Exec(Provisioning.Script(fleet));
+        Db.Exec(SimProvisioning.Script(fleet));
         try
         {
             var metrics = new RunMetrics();
@@ -207,7 +208,7 @@ public class SimulatorIntegrationTests(ApiFactory f, ITestOutputHelper output) :
         var prefix = NewPrefix();
         var clock = new ManualClock(DateTimeOffset.UtcNow.AddMinutes(-40));
         var fleet = FleetGenerator.Generate(new FleetSpec { Count = 1, Prefix = prefix }, clock);
-        Db.Exec(Provisioning.Script(fleet));
+        Db.Exec(SimProvisioning.Script(fleet));
         try
         {
             var atm = fleet[0];
@@ -241,7 +242,7 @@ public class SimulatorIntegrationTests(ApiFactory f, ITestOutputHelper output) :
         var prefix = NewPrefix();
         var clock = new ManualClock(DateTimeOffset.UtcNow.AddMinutes(-5));
         var fleet = FleetGenerator.Generate(new FleetSpec { Count = 3, Prefix = prefix, UnmonitoredDevicesShare = 0 }, clock);
-        Db.Exec(Provisioning.Script(fleet));
+        Db.Exec(SimProvisioning.Script(fleet));
         try
         {
             var transport = new HttpIngestTransport(f.AgentClient);
@@ -272,7 +273,7 @@ public class SimulatorIntegrationTests(ApiFactory f, ITestOutputHelper output) :
         var prefix = NewPrefix();
         var clock = new ManualClock(DateTimeOffset.UtcNow.AddHours(-2));
         var fleet = FleetGenerator.Generate(new FleetSpec { Count = 1000, Prefix = prefix, Seed = 1000 }, clock);
-        Db.Exec(Provisioning.Script(fleet));
+        Db.Exec(SimProvisioning.Script(fleet));
         try
         {
             var metrics = new RunMetrics();
