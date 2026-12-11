@@ -18,7 +18,7 @@
 - [x] E1 Explorer event map from the profile
 - [x] `ATM.Devices.Vendors/VendorProfile.cs` duplicate removed
 - [x] `ctx.Vendor == DieboldNixdorf` in `Translators.cs` replaced (2 places)
-- [ ] `ICertificationRule/Provider/Runner` extracted from `Evaluator`
+- [x] `ICertificationRule/Provider/Runner` added (evaluator checks not yet split into rules)
 
 ## Compliance checklist (each is a test or a review item)
 - [x] No vendor DLL path in code outside `XfsPlatformOptions` defaults (Explorer: checked by `DiscoveryTests`; Agent: open)

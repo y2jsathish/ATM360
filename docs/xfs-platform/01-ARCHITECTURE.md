@@ -104,7 +104,7 @@ Exists: `ATM360.VendorCertification` with `Catalog` (test cases), `Lab` (folders
 | `ICertificationProvider` | `Catalog.For(vendor)` | C2: interface over Catalog and Explorer checklists (`DnProBaseValidator`), 1 day |
 | `ICertificationRunner` | `Program` commands (init, evaluate, report) | C3: runner class, 1 day |
 
-Pipeline: Explorer export (Environment, Registry, StatusCaptures, EventCaptures) lands in `vendor-lab/<vendor>/` folders, the runner loads `results.json` and evidence (SHA-256 per file via `EvidenceRef`), rules produce outcomes, `Reports` writes compliance outputs. Not done now: the interfaces are not coded, because the evaluator is production-tested and the rule split should be done once the NCR run shows which rules differ per vendor.
+Pipeline: Explorer export (Environment, Registry, StatusCaptures, EventCaptures) lands in `vendor-lab/<vendor>/` folders, the runner loads `results.json` and evidence (SHA-256 per file via `EvidenceRef`), rules produce outcomes, `Reports` writes compliance outputs. Done in a later PR: `ICertificationRule`, `ICertificationProvider`, `ICertificationRunner` (`Rules.cs`). The runner runs the existing `Evaluator` unchanged and then adds rule findings (Blocker, Condition, DataIssue); with no rules the verdict is identical. `ProfileEvidenceRule` (a FieldVerified profile needs captures in its lab folder) exists but is not in the default set, so no current verdict changes. The evaluator's own checks are not yet split into rules; do that once the NCR run shows which checks differ per vendor.
 
 ## 9. vendor-lab layout
 
