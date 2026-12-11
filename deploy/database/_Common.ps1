@@ -1,0 +1,60 @@
+# Shared helpers for the ATM360 database package scripts. Dot-source it: . "$PSScriptRoot\_Common.ps1"
+Set-StrictMode -Version Latest
+
+function Get-Manifest([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { throw "Manifest not found: $Path" }
+    Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+}
+
+# Resolves where the SQL files live: a built package (db\ and deploy-sql\ next to the scripts) or a repository checkout.
+function Resolve-SqlRoots([string]$ScriptRoot, [string]$SqlRoot, [string]$DeploySqlRoot) {
+    if (-not $SqlRoot) {
+        $candidates = @((Join-Path $ScriptRoot 'db'), (Join-Path $ScriptRoot '..\..\db'))
+        $SqlRoot = $candidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ '00_Create_Database.sql') } | Select-Object -First 1
+    }
+    if (-not $DeploySqlRoot) {
+        $candidates = @((Join-Path $ScriptRoot 'deploy-sql'), (Join-Path $ScriptRoot '..\sql'))
+        $DeploySqlRoot = $candidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'Verify-Deployment.sql') } | Select-Object -First 1
+    }
+    if (-not $SqlRoot) { throw 'The database scripts (00_Create_Database.sql ...) were not found. Pass -SqlRoot.' }
+    if (-not $DeploySqlRoot) { throw 'Verify-Deployment.sql was not found. Pass -DeploySqlRoot.' }
+    [pscustomobject]@{ Db = (Resolve-Path -LiteralPath $SqlRoot).Path; Deploy = (Resolve-Path -LiteralPath $DeploySqlRoot).Path }
+}
+
+# Runs one script with sqlcmd, or only prints the command when -DryRun is set. -b makes a SQL error a non-zero exit code; -I sets QUOTED_IDENTIFIER ON,
+# which the filtered and computed-column indexes need. Authentication is Windows integrated (-E) unless -SqlUser is given (the password is then read
+# from the environment variable named by -SqlPasswordEnv, never from the command line of this script).
+function Invoke-SqlFile {
+    param(
+        [Parameter(Mandatory)][string]$Server,
+        [Parameter(Mandatory)][string]$File,
+        [hashtable]$Variables = @{},
+        [switch]$DryRun,
+        [string]$SqlCmd = 'sqlcmd',
+        [string]$SqlUser,
+        [string]$SqlPasswordEnv = 'ATM360_SQL_PASSWORD',
+        [string]$Journal
+    )
+    $sqlArgs = @('-S', $Server, '-b', '-I')
+    if ($SqlUser) { $sqlArgs += @('-U', $SqlUser) } else { $sqlArgs += '-E' }
+    if ($Variables.Count -gt 0) { $sqlArgs += '-v'; $sqlArgs += ($Variables.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) }
+    $sqlArgs += @('-i', $File)
+    $display = "$SqlCmd " + (($sqlArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' ')
+    if ($DryRun) { Write-Host "[dry run] $display"; Write-Journal $Journal 'dry-run' $File; return }
+    Write-Host "[ATM360] $(Split-Path $File -Leaf)"
+    $env:SQLCMDPASSWORD = if ($SqlUser) { [Environment]::GetEnvironmentVariable($SqlPasswordEnv) } else { $null }
+    try { & $SqlCmd @sqlArgs; $code = $LASTEXITCODE } finally { Remove-Item Env:\SQLCMDPASSWORD -ErrorAction SilentlyContinue }
+    if ($code -ne 0) { Write-Journal $Journal 'failed' $File; throw "sqlcmd failed for $(Split-Path $File -Leaf) with exit code $code." }
+    Write-Journal $Journal 'ok' $File
+}
+
+function Write-Journal([string]$Journal, [string]$Outcome, [string]$File) {
+    if (-not $Journal) { return }
+    $line = [ordered]@{ utc = [DateTime]::UtcNow.ToString('o'); user = [Environment]::UserName; outcome = $Outcome; file = (Split-Path $File -Leaf) } | ConvertTo-Json -Compress
+    Add-Content -LiteralPath $Journal -Value $line
+}
+
+function Assert-EnvironmentRules([string]$Environment, [switch]$IncludeDevSeed, [switch]$SkipBackup, [string]$Mode) {
+    if ($IncludeDevSeed -and $Environment -ne 'Dev') { throw "The sample data (10_Sample_Data_DEV_ONLY.sql) is fictional and is allowed in Dev only, not in $Environment." }
+    if ($SkipBackup -and $Environment -in @('Uat', 'Production')) { throw "-SkipBackup is not allowed in $Environment. An upgrade without a backup has no rollback." }
+}

@@ -1,0 +1,100 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Creates or upgrades the ATM360 database from the scripts in the package (or in a repository checkout).
+
+.DESCRIPTION
+    Create  : runs 00..09 (first install), 11..29, 99, then deploy-sql\Create-DatabaseUsers.sql when logins are given, then Verify-Deployment.sql.
+    Upgrade : takes a verified copy-only backup (the rollback point), runs only the re-runnable scripts 11..29, then 99 and Verify-Deployment.sql.
+              Scripts 00..09 are never run again.
+    Nothing here changes the database at application start-up. A DBA runs this, or a release pipeline running as a DBA-approved identity.
+    Use -DryRun first: it prints every command and runs none.
+
+    Not executed against SQL Server from the environment that wrote it. Run -DryRun, then a Create on a throw-away server, before trusting it.
+
+.EXAMPLE
+    .\Deploy-Database.ps1 -Mode Create -Environment Lab -Server SQLLAB01 -DatabaseName ATM360 -DataPath 'D:\SQLData\' -LogPath 'L:\SQLLogs\' `
+        -AgentSiteLogin 'CORP\svc-atm360-agent$' -UserSiteLogin 'CORP\svc-atm360-user$' -WorkerLogin 'CORP\svc-atm360-user$' -DryRun
+.EXAMPLE
+    .\Deploy-Database.ps1 -Mode Upgrade -Environment Production -Server SQLPRD01 -DatabaseName ATM360 -BackupFile 'D:\Backup\ATM360-pre-1.4.0.bak'
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidateSet('Create', 'Upgrade')][string]$Mode,
+    [Parameter(Mandatory)][ValidateSet('Dev', 'Lab', 'Uat', 'Production')][string]$Environment,
+    [Parameter(Mandatory)][string]$Server,
+    [string]$DatabaseName = 'ATM360',
+    [string]$DataPath,
+    [string]$LogPath,
+    [string]$BackupFile,
+    [string]$AgentSiteLogin,
+    [string]$UserSiteLogin,
+    [string]$WorkerLogin,
+    [ValidateSet('WINDOWS', 'EXISTING')][string]$LoginKind = 'WINDOWS',
+    [switch]$IncludeDevSeed,
+    [switch]$SkipBackup,
+    [switch]$DryRun,
+    [string]$SqlRoot,
+    [string]$DeploySqlRoot,
+    [string]$SqlCmd = 'sqlcmd',
+    [string]$SqlUser,
+    [string]$LogDirectory = (Join-Path (Get-Location) 'logs')
+)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '_Common.ps1')
+
+Assert-EnvironmentRules -Environment $Environment -IncludeDevSeed:$IncludeDevSeed -SkipBackup:$SkipBackup -Mode $Mode
+$manifest = Get-Manifest (Join-Path $PSScriptRoot 'manifest.json')
+$roots = Resolve-SqlRoots -ScriptRoot $PSScriptRoot -SqlRoot $SqlRoot -DeploySqlRoot $DeploySqlRoot
+
+New-Item -ItemType Directory -Force -Path $LogDirectory | Out-Null
+$journal = Join-Path $LogDirectory ("db-deploy-{0}-{1:yyyyMMddTHHmmssZ}.jsonl" -f $Mode.ToLower(), [DateTime]::UtcNow)
+$common = @{ Server = $Server; DryRun = $DryRun; SqlCmd = $SqlCmd; SqlUser = $SqlUser; Journal = $journal }
+$vars = @{ DatabaseName = $DatabaseName }
+
+function Run([string]$Folder, [string]$Name, [hashtable]$ExtraVars = @{}) {
+    $v = $vars.Clone(); foreach ($k in $ExtraVars.Keys) { $v[$k] = $ExtraVars[$k] }
+    Invoke-SqlFile @common -File (Join-Path $Folder $Name) -Variables $v
+}
+
+if ($Mode -eq 'Create') {
+    if (-not $DataPath -or -not $LogPath) { throw 'Create needs -DataPath and -LogPath (existing folders on the SQL Server, with a trailing backslash). 00_Create_Database.sql pre-allocates about 46 GB of data and 4 GB of log; edit sizes first if that does not fit.' }
+}
+elseif (-not $SkipBackup) {
+    if (-not $BackupFile) { throw 'Upgrade needs -BackupFile (a path on the SQL Server), or -SkipBackup in Dev or Lab only. The backup is the rollback point.' }
+}
+
+try {
+    if ($Mode -eq 'Create') {
+        foreach ($s in $manifest.scripts | Where-Object { $_.mode -eq 'FirstInstall' }) {
+            $extra = @{}; if ($s.file -like '00_*') { $extra = @{ DataPath = $DataPath; LogPath = $LogPath } }
+            Run $roots.Db $s.file $extra
+        }
+    }
+    elseif (-not $SkipBackup) { Run (Join-Path $PSScriptRoot 'sql') 'Backup-Database.sql' @{ BackupFile = $BackupFile } }
+    foreach ($s in $manifest.scripts | Where-Object { $_.mode -eq 'Rerunnable' }) { Run $roots.Db $s.file }
+    Run $roots.Db '99_Validate.sql'
+}
+catch {
+    Write-Host ''
+    Write-Host "[ATM360] The $Mode failed: $($_.Exception.Message)" -ForegroundColor Red
+    if ($Mode -eq 'Upgrade' -and -not $SkipBackup) {
+        Write-Host "[ATM360] Roll back with:  .\Rollback-Database.ps1 -Server $Server -DatabaseName $DatabaseName -BackupFile '$BackupFile' -ConfirmDatabaseName $DatabaseName   (stop all ATM360 sites first)" -ForegroundColor Yellow
+    }
+    elseif ($Mode -eq 'Create') {
+        Write-Host '[ATM360] A failed Create leaves a partly built database. Drop it and start again; there is nothing to roll back to.' -ForegroundColor Yellow
+    }
+    throw
+}
+
+if ($Mode -eq 'Create' -and $AgentSiteLogin -and $UserSiteLogin -and $WorkerLogin) {
+    Run $roots.Deploy 'Create-DatabaseUsers.sql' @{ LoginKind = $LoginKind; AgentSiteLogin = $AgentSiteLogin; UserSiteLogin = $UserSiteLogin; WorkerLogin = $WorkerLogin }
+}
+elseif ($Mode -eq 'Create') {
+    Write-Host '[ATM360] No logins given: run deploy-sql\Create-DatabaseUsers.sql before the sites start.' -ForegroundColor Yellow
+}
+
+if ($IncludeDevSeed) { Run $roots.Db '10_Sample_Data_DEV_ONLY.sql' }
+
+Run $roots.Deploy 'Verify-Deployment.sql'
+Write-Host "[ATM360] $Mode finished. Journal: $journal$(if ($DryRun) { ' (dry run: nothing was executed)' })"
