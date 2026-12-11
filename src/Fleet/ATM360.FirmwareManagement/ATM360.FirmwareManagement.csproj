@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.FirmwareManagement</AssemblyName>
+    <RootNamespace>Atm360.FirmwareManagement</RootNamespace>
+    <Description>Phase 18D/18E: firmware catalogue (metadata, hashes, approval, compatibility), firmware advice, and configuration baselines with drift detection. It records and compares; it never sends firmware or settings to a terminal.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.AssetManagement\ATM360.AssetManagement.csproj" />
+    <ProjectReference Include="..\ATM360.Inventory\ATM360.Inventory.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.FirmwareManagement.Tests" />
+  </ItemGroup>
+</Project>

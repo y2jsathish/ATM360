@@ -1,6 +1,6 @@
 # Phase 18: Fleet Management Platform
 
-Status: **18A (asset repository, merged), 18B and 18C (inventory, see [PHASE-18B-18C-INVENTORY.md](PHASE-18B-18C-INVENTORY.md)). 18D to 18O are designed here and delivered in later pull requests, one reviewable PR each.**
+Status: **18A (asset repository, merged), 18B and 18C (inventory, see [PHASE-18B-18C-INVENTORY.md](PHASE-18B-18C-INVENTORY.md)). 18D and 18E (firmware and configuration, see [PHASE-18D-18E-FIRMWARE-CONFIGURATION.md](PHASE-18D-18E-FIRMWARE-CONFIGURATION.md)). 18F to 18O are designed here and delivered in later pull requests, one reviewable PR each.**
 
 Phase 18 turns ATM360 from a monitoring and remote-operations platform into a fleet management platform: what we own (assets, hardware, software, firmware, certificates), what state it should be in (configuration, compliance, releases), and how it gets there and out again (provisioning, decommissioning, change control). It extends the existing platform and does not replace any part of it.
 
@@ -24,7 +24,7 @@ Diebold Nixdorf, NCR, Hyosung, GRG and OKI, plus GenericXfs. Values match `ref.V
 |---|---|---|---|---|
 | **1** | Architecture + **18A Asset Repository** | `ATM360.AssetManagement` | `21_AssetRepository.sql` | This document, ER diagram, bank/region/site/asset tables, lifecycle state machine, scoping, reconciliation with monitored ATMs, tests |
 | 2 | 18B Hardware, 18C Software inventory | `ATM360.Inventory`, `ATM360.Fleet.Sql` | `22_Inventory.sql` | Component and software tables, inventory built from data the platform already collects, change log, version summaries; SQL stores and the first REST endpoints (assets, locations, inventory, reconciliation) |
-| 3 | 18D Firmware, 18E Configuration | `ATM360.FirmwareManagement` | `23_Firmware_Configuration.sql` | Firmware catalogue and compatibility, configuration baselines and drift |
+| 3 | 18D Firmware, 18E Configuration | `ATM360.FirmwareManagement` | `23_Firmware_Configuration.sql` | Firmware catalogue (metadata, hashes, approval, revoke), firmware advice, configuration baselines and drift |
 | 4 | 18F Certificates | `ATM360.CertificateManagement` | `24_Certificates.sql` | Inventory, expiry and lifecycle workflow, renewal tracking (no private keys held) |
 | 5 | 18G Provisioning, 18H Decommissioning | `ATM360.Provisioning` | `25_Provisioning.sql` | Workflow engine with approvals, checklists, evidence |
 | 6 | 18I Release, 18N Change | `ATM360.Provisioning` | `26_Release_Change.sql` | Release trains, rings, change requests, freeze windows |
