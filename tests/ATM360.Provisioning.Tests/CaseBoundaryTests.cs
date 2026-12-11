@@ -48,7 +48,7 @@ public class CaseBoundaryTests
         var csproj = File.ReadAllText(Path.Combine(Root(), "src", "Fleet", "ATM360.Provisioning", "ATM360.Provisioning.csproj"));
         var refs = Regex.Matches(csproj, "<ProjectReference\\s+Include=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
         Assert.Equal(new[] { "..\\ATM360.AssetManagement\\ATM360.AssetManagement.csproj" }, refs.ToArray());
-        Assert.Empty(typeof(WorkflowCase).Assembly.GetReferencedAssemblies().Where(a => a.Name!.Contains("Gateway", StringComparison.OrdinalIgnoreCase) || a.Name.Contains("Agent", StringComparison.OrdinalIgnoreCase) || a.Name.StartsWith("XFS", StringComparison.OrdinalIgnoreCase)));
+        Assert.DoesNotContain(typeof(WorkflowCase).Assembly.GetReferencedAssemblies(), a => a.Name!.Contains("Gateway", StringComparison.OrdinalIgnoreCase) || a.Name.Contains("Agent", StringComparison.OrdinalIgnoreCase) || a.Name.StartsWith("XFS", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
