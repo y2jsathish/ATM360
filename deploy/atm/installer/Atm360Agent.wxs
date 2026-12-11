@@ -50,7 +50,7 @@
     </Component>
 
     <!-- Data folder survives uninstall (logs, journal, site configuration); only Uninstall with -RemoveData deletes it. -->
-    <Component Id="DataFolder" Directory="DataDir" Permanent="yes">
+    <Component Id="DataFolder" Directory="DataDir" Guid="6E1B3C52-9D47-4A0E-8F25-C3A7D90B14E8" Permanent="yes">
       <CreateFolder />
     </Component>
     <Component Id="VersionKey" Directory="INSTALLFOLDER">
