@@ -1,3 +1,4 @@
+using Atm360.Xfs.Platform.Registry;
 using System.Runtime.InteropServices;
 using Atm360.Xfs;
 using Atm360.Xfs.Events;
@@ -121,7 +122,7 @@ public class CertificationTests
     [Fact]
     public void DnChecklist_PassesOnAHealthyMachine_AndExplainsEachFailure()
     {
-        var reg = new InMemoryRegistry().Set(RegistryViewKind.Wow6432, @"SOFTWARE\Wincor Nixdorf\ProTopas\CurrentVersion", new Dictionary<string, string> { ["Version"] = "1.2/20" });
+        var reg = new InMemoryXfsRegistry().Set(XfsRegistryViewKind.Wow6432, @"SOFTWARE\Wincor Nixdorf\ProTopas\CurrentVersion", new Dictionary<string, string> { ["Version"] = "1.2/20" });
         var validator = new DnProBaseValidator(reg, new DnProBaseOptions { ExpectedClasses = { } });
         var items = validator.Validate(Env(), [Conn("CDM30", DeviceClassId.Cdm)], [Status("CDM30", DeviceClassId.Cdm)]);
 
@@ -141,7 +142,7 @@ public class CertificationTests
     [Fact]
     public void DnChecklist_DoesNotGuessTheProBaseVersion()
     {
-        var items = new DnProBaseValidator(new InMemoryRegistry()).Validate(Env(), [], []);
+        var items = new DnProBaseValidator(new InMemoryXfsRegistry()).Validate(Env(), [], []);
         var v = items.Single(i => i.Id == "DN-V02");
         Assert.Equal(CheckOutcome.Manual, v.Outcome);
         Assert.Contains("unconfirmed", v.Detail, StringComparison.Ordinal);

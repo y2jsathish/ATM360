@@ -1,3 +1,4 @@
+using Atm360.Xfs.Platform.Registry;
 using System.Runtime.InteropServices;
 using Atm360.Xfs.Platform.Configuration;
 using Atm360.Xfs.Platform.Discovery;
@@ -36,7 +37,7 @@ public sealed class EnvironmentDiscoveryOptions
     public List<(string Key, string Value)> ModelRegistryCandidates { get; } = [];
 }
 
-public sealed class EnvironmentDiscovery(IRegistryReader registry, IFileProbe files, IModuleLister modules, MachineFacts? machine = null, TimeProvider? time = null, Func<bool>? xfsLoadable = null)
+public sealed class EnvironmentDiscovery(IXfsRegistryReader registry, IFileProbe files, IModuleLister modules, MachineFacts? machine = null, TimeProvider? time = null, Func<bool>? xfsLoadable = null)
 {
     private readonly MachineFacts _machine = machine ?? MachineFacts.Current();
     private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -86,7 +87,7 @@ public sealed class EnvironmentDiscovery(IRegistryReader registry, IFileProbe fi
         string? model = null;
         foreach (var (key, value) in options.ModelRegistryCandidates)
         {
-            foreach (var view in new[] { RegistryViewKind.Native64, RegistryViewKind.Wow6432 })
+            foreach (var view in new[] { XfsRegistryViewKind.Native64, XfsRegistryViewKind.Wow6432 })
             {
                 if (registry.Values(view, key).TryGetValue(value, out var m) && !string.IsNullOrWhiteSpace(m))
                 {

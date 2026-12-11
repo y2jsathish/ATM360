@@ -1,3 +1,4 @@
+using Atm360.Xfs.Platform.Registry;
 using Atm360.XfsExplorer.Core;
 
 namespace Atm360.XfsExplorer.Diagnostics.Certification;
@@ -22,7 +23,7 @@ public sealed class DnProBaseOptions
 }
 
 /// <summary>Diebold Nixdorf ProBase validation checklist: what the machine has, before ATM360.Agent is installed.</summary>
-public sealed class DnProBaseValidator(IRegistryReader registry, DnProBaseOptions? options = null)
+public sealed class DnProBaseValidator(IXfsRegistryReader registry, DnProBaseOptions? options = null)
 {
     private readonly DnProBaseOptions _options = options ?? new DnProBaseOptions();
 
@@ -39,7 +40,7 @@ public sealed class DnProBaseValidator(IRegistryReader registry, DnProBaseOption
         string? version = null;
         foreach (var (key, value) in _options.VersionCandidates)
         {
-            foreach (var view in new[] { RegistryViewKind.Native64, RegistryViewKind.Wow6432 })
+            foreach (var view in new[] { XfsRegistryViewKind.Native64, XfsRegistryViewKind.Wow6432 })
             {
                 if (registry.Values(view, key).TryGetValue(value, out var v) && !string.IsNullOrWhiteSpace(v))
                 {

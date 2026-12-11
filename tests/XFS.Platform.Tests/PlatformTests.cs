@@ -285,3 +285,28 @@ public sealed class NegotiatorTests
     [InlineData(0, false)]
     public void ClassifiesVersionErrors(int code, bool expected) => Assert.Equal(expected, new XfsVersionNegotiator().IsVersionError(code));
 }
+
+public sealed class RegistryCatalogTests
+{
+    private sealed class NoFiles : Atm360.Xfs.Platform.Discovery.IXfsFileProbe
+    {
+        public string? Resolve(string nameOrPath, IReadOnlyList<string> extraDirectories) => null;
+
+        public Atm360.Xfs.Platform.Discovery.XfsFileFacts? Describe(string path) => null;
+    }
+
+    [Fact]
+    public void The_catalog_reads_logical_services_from_the_user_hive_and_links_providers_from_HKLM()
+    {
+        var reg = new Atm360.Xfs.Platform.Registry.InMemoryXfsRegistry()
+            .Set(Atm360.Xfs.Platform.Registry.XfsRegistryViewKind.Native64, @"SOFTWARE\XFS\SERVICE_PROVIDERS\DN_CdmRm4V", new Dictionary<string, string> { ["dllname"] = "DN_CDM.dll", ["version"] = "3.0" })
+            .Set(Atm360.Xfs.Platform.Registry.XfsRegistryViewKind.UsersDefault, @"XFS\LOGICAL_SERVICES\CashRecycler", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "DN_CdmRm4V" });
+
+        var catalog = new Atm360.Xfs.Platform.Registry.XfsRegistryCatalog(reg, new NoFiles());
+        var names = catalog.LogicalServiceNames();
+        Assert.Equal(["CashRecycler"], names);
+        var svc = catalog.Scan().SelectMany(v => v.LogicalServices).Single();
+        Assert.Equal("DN_CDM.dll", svc.ProviderDll);
+        Assert.Equal("CDM", svc.ClassText);
+    }
+}

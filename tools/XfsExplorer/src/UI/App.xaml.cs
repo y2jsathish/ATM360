@@ -1,3 +1,4 @@
+using Atm360.Xfs.Platform.Registry;
 using System.IO;
 using System.Windows;
 using Atm360.XfsExplorer.Core;
@@ -72,7 +73,7 @@ public partial class App : Application
             var host = ExplorerXfsHost.CreateForWindows(xfsDll, new SafetyAuditLog(), loggers, messageOnly, profile);
             var store = new ExplorerStore(paths.Database);
             _ = store.ApplyRetention(RetentionPolicy.Default, DateTimeOffset.UtcNow);
-            _session = new ExplorerSession(host, new WindowsRegistryReader(), new PhysicalFileProbe(), new ProcessModuleLister(), store);
+            _session = new ExplorerSession(host, new WindowsXfsRegistryReader(), new PhysicalFileProbe(), new ProcessModuleLister(), store);
             var window = new MainWindow { DataContext = new MainViewModel(_session, paths) };
             window.Show();
         }

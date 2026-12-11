@@ -58,7 +58,10 @@ public sealed class AgentLifecycleService(
     IHostApplicationLifetime lifetime,
     TimeProvider time,
     ILogger<AgentLifecycleService>? logger = null,
-    Atm360.Xfs.Platform.Discovery.IXfsEnvironmentDiscovery? xfsDiscovery = null) : IHostedService
+    Atm360.Xfs.Platform.Discovery.IXfsEnvironmentDiscovery? xfsDiscovery = null,
+    Microsoft.Extensions.Options.IOptions<Atm360.Monitoring.MonitoringOptions>? monitoring = null,
+    Atm360.Xfs.Platform.Registry.IXfsRegistryReader? xfsRegistry = null,
+    Atm360.Xfs.Platform.Discovery.IXfsFileProbe? files = null) : IHostedService
 {
     private CancellationTokenRegistration _stopping;
 
@@ -82,6 +85,15 @@ public sealed class AgentLifecycleService(
             foreach (var warning in env.Warnings)
             {
                 logger.LogWarning("XFS environment: {Warning}", warning);
+            }
+
+            if (monitoring is not null && xfsRegistry is not null && files is not null)
+            {
+                var known = new Atm360.Xfs.Platform.Registry.XfsRegistryCatalog(xfsRegistry, files).LogicalServiceNames();
+                foreach (var message in XfsLogicalNameAudit.Check([.. monitoring.Value.Devices.Select(d => d.LogicalName)], known))
+                {
+                    logger.LogWarning("XFS environment: {Warning}", message);
+                }
             }
         }
 
@@ -175,5 +187,30 @@ public sealed class AgentHeartbeatService(
         {
             return false;
         }
+    }
+}
+
+/// <summary>Compares the configured XFS logical names with the ones in the XFS registry, so a typo or a missing service shows in the log at start-up.</summary>
+public static class XfsLogicalNameAudit
+{
+    public static IReadOnlyList<string> Check(IReadOnlyList<string> configured, IReadOnlyList<string> inRegistry)
+    {
+        if (configured.Count == 0)
+        {
+            return [];
+        }
+
+        if (inRegistry.Count == 0)
+        {
+            return ["no XFS logical services were found in the registry; the configured devices cannot be checked."];
+        }
+
+        return
+        [
+            .. configured
+                .Where(n => !string.IsNullOrWhiteSpace(n) && !inRegistry.Contains(n, StringComparer.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(n => $"configured logical service '{n}' is not in the XFS registry (found: {string.Join(", ", inRegistry)})."),
+        ];
     }
 }

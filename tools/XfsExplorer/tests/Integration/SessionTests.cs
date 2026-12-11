@@ -1,3 +1,4 @@
+using Atm360.Xfs.Platform.Registry;
 using System.IO.Compression;
 using Atm360.Xfs;
 using Atm360.XfsExplorer.Core;
@@ -13,10 +14,10 @@ public class SessionTests
 {
     private static (ExplorerSession Session, FakeXfsNative Fake) Make()
     {
-        var registry = new InMemoryRegistry();
-        registry.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\LOGICAL_SERVICES\CDM30", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "DN_CDM" });
-        registry.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\LOGICAL_SERVICES\IDC30", new Dictionary<string, string> { ["class"] = "IDC", ["provider"] = "DN_IDC" });
-        registry.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\SERVICE_PROVIDERS\DN_CDM", new Dictionary<string, string> { ["dllname"] = "dn_cdm.dll", ["vendor_name"] = "Diebold Nixdorf", ["version"] = "3.30" });
+        var registry = new InMemoryXfsRegistry();
+        registry.Set(XfsRegistryViewKind.Wow6432, @"SOFTWARE\XFS\LOGICAL_SERVICES\CDM30", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "DN_CDM" });
+        registry.Set(XfsRegistryViewKind.Wow6432, @"SOFTWARE\XFS\LOGICAL_SERVICES\IDC30", new Dictionary<string, string> { ["class"] = "IDC", ["provider"] = "DN_IDC" });
+        registry.Set(XfsRegistryViewKind.Wow6432, @"SOFTWARE\XFS\SERVICE_PROVIDERS\DN_CDM", new Dictionary<string, string> { ["dllname"] = "dn_cdm.dll", ["vendor_name"] = "Diebold Nixdorf", ["version"] = "3.30" });
         var fake = new FakeXfsNative();
         fake.Payloads[201] = Payloads.Words(0, 1, 0, 0, 0);
         fake.Payloads[301] = Payloads.Words(0, 0, 0, 0, 0, 0, 0, 0);
