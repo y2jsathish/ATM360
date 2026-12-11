@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.SelfHealing</AssemblyName>
+    <RootNamespace>Atm360.SelfHealing</RootNamespace>
+    <Description>Phase 17E: bounded self-healing for the ATM360 agent. Detect, debounce, act (Level 1 or 2 only, pre-authorised by site policy), verify, back off, escalate. Off by default.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
+    <ProjectReference Include="..\ATM360.Diagnostics\ATM360.Diagnostics.csproj" />
+    <ProjectReference Include="..\ATM360.ServiceManagement\ATM360.ServiceManagement.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.SelfHealing.Tests" />
+  </ItemGroup>
+</Project>

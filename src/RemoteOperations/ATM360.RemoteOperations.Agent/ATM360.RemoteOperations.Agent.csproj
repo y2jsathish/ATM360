@@ -7,6 +7,9 @@
   <ItemGroup>
     <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
     <ProjectReference Include="..\ATM360.Diagnostics\ATM360.Diagnostics.csproj" />
+    <ProjectReference Include="..\ATM360.ServiceManagement\ATM360.ServiceManagement.csproj" />
+    <ProjectReference Include="..\ATM360.AppManagement\ATM360.AppManagement.csproj" />
+    <ProjectReference Include="..\ATM360.SelfHealing\ATM360.SelfHealing.csproj" />
     <ProjectReference Include="..\..\Host\ATM.Agent.Transport\ATM.Agent.Transport.csproj" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Options" />

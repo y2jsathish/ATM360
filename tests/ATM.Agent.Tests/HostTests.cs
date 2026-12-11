@@ -190,4 +190,23 @@ public class ProgramTests
         Assert.Equal(0, await task.WaitAsync(TimeSpan.FromSeconds(15)));
         Assert.Equal("Stopped", JsonDocument.Parse(File.ReadAllText(hb)).RootElement.GetProperty("State").GetString());
     }
+
+    [Fact]
+    public void Self_healing_is_off_by_default_and_adds_no_hosted_service()
+    {
+        using var dir = new TempDir();
+        using var host = AgentComposition.Build([$"--Agent:DataDirectory={dir.Path}", "--Agent:AgentId=ATM-TEST"], s => s.AddSingleton<IDeviceFactory>(new FakeDeviceFactory()), useEventLog: false);
+        Assert.DoesNotContain(host.Services.GetServices<IHostedService>(), h => h.GetType().Name is "SelfHealingService" or "CommandPollerService");
+    }
+
+    [Fact]
+    public void Self_healing_refuses_to_start_without_agent_operations_and_refuses_level_three_policy()
+    {
+        using var dir = new TempDir();
+        var ex = Assert.Throws<InvalidOperationException>(() => AgentComposition.Build(
+            [$"--Agent:DataDirectory={dir.Path}", "--Agent:AgentId=ATM-TEST", "--RemoteOperations:Agent:SelfHealing:Enabled=true", "--RemoteOperations:Agent:SelfHealing:AllowedAutoActions:0=middleware.restart:x"],
+            s => s.AddSingleton<IDeviceFactory>(new FakeDeviceFactory()), useEventLog: false));
+        Assert.Contains("needs RemoteOperations:Agent:Enabled", ex.Message);
+        Assert.Contains("Level 3", ex.Message);
+    }
 }
