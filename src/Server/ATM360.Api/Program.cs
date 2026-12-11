@@ -288,6 +288,11 @@ if (apiOptions.Features.Api)
         {
             read.MapFleetCapacityEndpoints();   // Phase 18K/18L
         }
+
+        if (builder.Configuration.GetValue<bool>("FleetManagement:Reporting:Enabled"))
+        {
+            read.MapFleetReportEndpoints();   // Phase 18O
+        }
     }
 }
 

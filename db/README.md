@@ -35,6 +35,7 @@ sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 25_Provisioning.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 26_Release_Change.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 27_Compliance_Vendors.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 28_FleetHealth_Capacity.sql
+sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 29_FleetReporting.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 99_Validate.sql
 ```
 

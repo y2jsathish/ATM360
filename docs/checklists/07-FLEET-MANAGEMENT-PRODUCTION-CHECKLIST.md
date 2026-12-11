@@ -120,3 +120,30 @@
 | [ ] | Agree the refresh age and fill in commissioning dates and vendor end-of-support dates | Asset and vendor managers |
 | [ ] | Decide whether growth should use the asset state history for removals (today: last change date) | Product |
 
+
+## 18O Enterprise reporting and dashboard screens
+
+| Done | Item | Evidence or owner |
+|---|---|---|
+| [x] | Off unless `FleetManagement:Reporting:Enabled`; endpoints do not exist otherwise | `FleetReportEndpointTests` (written, not yet run) |
+| [x] | Reports read only through the fleet services, so bank, region and vendor scope applies | `ReportTests` (written, not yet run) |
+| [x] | A schedule can never read more than its creator could | `ReportTests` (written, not yet run) |
+| [x] | CSV cells that start like a formula are defused | `RendererTests` (written, not yet run) |
+| [x] | Project has no device, agent or Remote Operations reference; script has no secret or financial columns and no DELETE grant | `ReportBoundaryTests` (written, not yet run) |
+| [x] | Dashboard pages appear only when the server offers them and the role allows | `FleetPageTests` (written, not yet run) |
+| [ ] | `db/29_FleetReporting.sql` applied to SQL Server | DBA. Never run |
+| [ ] | `SqlReportStore` and `ReportSchedulerJob` tested against SQL Server | No SQL tests exist yet |
+| [ ] | XAML views opened on Windows and checked with a screen reader | UI owner. Never opened |
+| [ ] | Time the largest report at the real fleet size and tune `MaxRows` and `MaxOutputChars` | Operations |
+| [ ] | Decide how long scheduled output is kept and who may fetch it | Security and compliance owners |
+
+## Phase 18 sign-off
+
+| Done | Item | Owner |
+|---|---|---|
+| [ ] | Solution builds and every test project passes on a machine with the .NET SDK | Engineering. Nothing in Phase 18 has been compiled |
+| [ ] | Scripts 21 to 29 applied in order on a copy of production, then re-applied to prove they are re-runnable | DBA |
+| [ ] | Phase 17 prohibition and command allow-list tests still pass unchanged | Engineering |
+| [ ] | Penetration test of the fleet endpoints, including cross-bank access | Security |
+| [ ] | Load test at 100,000 assets | Operations |
+| [ ] | Security, operations and compliance sign-off against the three Phase 18 guides | Bank |

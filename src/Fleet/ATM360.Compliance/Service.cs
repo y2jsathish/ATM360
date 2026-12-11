@@ -164,6 +164,7 @@ public sealed class FleetComplianceSource(AssetService assets, InventoryService?
             after = n;
         }
 
+        truncated |= list.Count > take;
         list = [.. list.Take(take)];
         var now = time.GetUtcNow();
         var assessable = new HashSet<string> { ComplianceEngine.Linked, ComplianceEngine.Warranty, ComplianceEngine.Lease, ComplianceEngine.VendorSupport };

@@ -12,6 +12,10 @@
         <DataTemplate DataType="{x:Type vm:CashAttentionViewModel}"><views:CashView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:OperationsViewModel}"><views:OperationsView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:OperationsAnalyticsViewModel}"><views:OperationsAnalyticsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FleetHealthViewModel}"><views:FleetHealthView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FleetComplianceViewModel}"><views:FleetComplianceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FleetCapacityViewModel}"><views:FleetCapacityView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FleetReportsViewModel}"><views:FleetReportsView/></DataTemplate>
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>

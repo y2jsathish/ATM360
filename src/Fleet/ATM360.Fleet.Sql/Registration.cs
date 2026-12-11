@@ -1,6 +1,7 @@
 using Atm360.AssetManagement;
 using Atm360.CapacityPlanning;
 using Atm360.CertificateManagement;
+using Atm360.FleetReporting;
 using Atm360.Compliance;
 using Atm360.FirmwareManagement;
 using Atm360.Inventory;
@@ -38,6 +39,9 @@ public static class FleetRegistration
         services.AddSingleton(fleet);
         services.AddSingleton(comp);
         services.AddSingleton(cap);
+        var rep = new ReportingOptions();
+        configuration.GetSection($"{FleetManagementOptions.SectionName}:Reporting").Bind(rep);
+        services.AddSingleton(rep);
         services.AddSingleton(prov);
         services.AddSingleton(cert);
         services.AddSingleton(inv);
@@ -47,7 +51,7 @@ public static class FleetRegistration
             return false;
         }
 
-        var errors = fleet.Assets.Validate().Concat(inv.Validate()).Concat(cert.Enabled ? cert.Validate() : []).Concat(comp.Enabled ? comp.Validate() : []).Concat(cap.Enabled ? cap.Validate() : []).ToList();
+        var errors = fleet.Assets.Validate().Concat(inv.Validate()).Concat(cert.Enabled ? cert.Validate() : []).Concat(comp.Enabled ? comp.Validate() : []).Concat(cap.Enabled ? cap.Validate() : []).Concat(rep.Enabled ? rep.Validate() : []).ToList();
         if (errors.Count > 0)
         {
             throw new InvalidOperationException("Fleet management configuration is invalid: " + string.Join(" ", errors));
@@ -97,6 +101,30 @@ public static class FleetRegistration
             if (cap.SnapshotInterval > TimeSpan.Zero)
             {
                 services.AddHostedService<HealthSnapshotJob>();
+            }
+        }
+
+        if (rep.Enabled)
+        {
+            // Reports exist only for the modules that are switched on.
+            services.AddSingleton<IReportStore>(new SqlReportStore(connectionString));
+            services.AddSingleton<IReportProvider>(sp => new AssetRegisterReport(sp.GetRequiredService<AssetService>(), sp.GetRequiredService<TimeProvider>()));
+            if (cap.Enabled)
+            {
+                services.AddSingleton<IReportProvider>(sp => new FleetHealthReportProvider(sp.GetRequiredService<FleetHealthService>(), sp.GetRequiredService<TimeProvider>()));
+                services.AddSingleton<IReportProvider>(sp => new RefreshForecastReportProvider(sp.GetRequiredService<CapacityService>(), sp.GetRequiredService<TimeProvider>()));
+            }
+
+            if (comp.Enabled)
+            {
+                services.AddSingleton<IReportProvider>(sp => new ComplianceReportProvider(sp.GetRequiredService<ComplianceService>(), sp.GetRequiredService<TimeProvider>()));
+                services.AddSingleton<IReportProvider>(sp => new VendorSupportReportProvider(sp.GetRequiredService<AssetService>(), sp.GetRequiredService<VendorService>(), sp.GetRequiredService<TimeProvider>()));
+            }
+
+            services.AddSingleton<ReportService>();
+            if (rep.SchedulerInterval > TimeSpan.Zero)
+            {
+                services.AddHostedService<ReportSchedulerJob>();
             }
         }
 
@@ -208,6 +236,35 @@ public sealed class HealthSnapshotJob(FleetHealthService service, CapacityOption
             catch (Exception ex)
             {
                 log.LogError(ex, "Health snapshot failed; it will try again at the next interval.");
+            }
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+}
+
+/// <summary>Runs due report schedules at the configured interval. Each run reads only what its schedule's scope allows and the output is kept in the database; nothing is sent anywhere and no terminal is contacted.</summary>
+public sealed class ReportSchedulerJob(ReportService service, ReportingOptions options, ILogger<ReportSchedulerJob> log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(options.SchedulerInterval);
+        do
+        {
+            try
+            {
+                var ran = await service.RunDueAsync(stoppingToken);
+                if (ran > 0)
+                {
+                    log.LogInformation("Ran {Count} scheduled fleet reports.", ran);
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Scheduled report run failed; it will try again at the next interval.");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));

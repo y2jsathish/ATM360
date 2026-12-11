@@ -55,6 +55,18 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
             }
         }
 
+        if (api is IFleetManagementApi fleetApi)
+        {
+            FleetHealth = new FleetHealthViewModel(fleetApi);
+            FleetCompliance = new FleetComplianceViewModel(fleetApi);
+            FleetCapacity = new FleetCapacityViewModel(fleetApi);
+            FleetReports = new FleetReportsViewModel(fleetApi);
+            pages.Add(FleetHealth);
+            pages.Add(FleetCompliance);
+            pages.Add(FleetCapacity);
+            pages.Add(FleetReports);
+        }
+
         Pages = pages;
         _current = Fleet;
         _live.StateChanged += s => ui.Post(() => LiveState = s);
@@ -75,6 +87,14 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     public OperationsViewModel? Operations { get; }
 
     public OperationsAnalyticsViewModel? OperationsAnalytics { get; }
+
+    public FleetHealthViewModel? FleetHealth { get; }
+
+    public FleetComplianceViewModel? FleetCompliance { get; }
+
+    public FleetCapacityViewModel? FleetCapacity { get; }
+
+    public FleetReportsViewModel? FleetReports { get; }
 
     public IReadOnlyList<PageViewModel> Pages { get; }
 

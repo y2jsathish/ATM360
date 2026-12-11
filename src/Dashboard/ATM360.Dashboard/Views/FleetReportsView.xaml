@@ -1,0 +1,43 @@
+<UserControl x:Class="Atm360.Dashboard.Views.FleetReportsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Fleet reports" Style="{StaticResource Heading}"/>
+        <Border DockPanel.Dock="Top" Background="#FDECEA" Padding="10,6" Margin="0,0,0,8" Visibility="{Binding ErrorMessage, Converter={StaticResource NullToCollapsed}}">
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" AutomationProperties.Name="Error"/>
+        </Border>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Report" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ComboBox ItemsSource="{Binding Definitions}" SelectedItem="{Binding Selected}" DisplayMemberPath="Title" Width="260" AutomationProperties.Name="Report"/>
+            <TextBlock Text="Bank" VerticalAlignment="Center" Margin="16,0,8,0"/>
+            <TextBox Text="{Binding Bank, UpdateSourceTrigger=PropertyChanged}" Width="120" AutomationProperties.Name="Bank code filter"/>
+            <Button Content="Run" Command="{Binding RunSelectedCommand}" Margin="8,0,0,0" Padding="16,2" AutomationProperties.Name="Run report"/>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Selected.Description}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <GroupBox DockPanel.Dock="Bottom" Header="Recent runs" MaxHeight="200">
+            <DataGrid ItemsSource="{Binding Runs}" AutoGenerateColumns="False" IsReadOnly="True" AutomationProperties.Name="Recent report runs">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Report" Binding="{Binding ReportId}"/>
+                    <DataGridTextColumn Header="When (UTC)" Binding="{Binding AtUtc}"/>
+                    <DataGridTextColumn Header="By" Binding="{Binding RequestedBy}"/>
+                    <DataGridTextColumn Header="Bank" Binding="{Binding Bank}"/>
+                    <DataGridTextColumn Header="Rows" Binding="{Binding Rows}"/>
+                    <DataGridTextColumn Header="Status" Binding="{Binding Status}"/>
+                    <DataGridCheckBoxColumn Header="Output kept" Binding="{Binding HasContent}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </GroupBox>
+        <StackPanel>
+            <TextBlock Text="{Binding NotesText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+            <ListView ItemsSource="{Binding TableRows}" MaxHeight="420" AutomationProperties.Name="Report result">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <ItemsControl ItemsSource="{Binding}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" MinWidth="110" Margin="0,0,12,0"/></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <TextBlock Text="To save a report as a file, use the API: POST /api/v1/fleet/reports/{id}/run with format Csv." Style="{StaticResource Caption}" Margin="0,8,0,0"/>
+        </StackPanel>
+    </DockPanel>
+</UserControl>
