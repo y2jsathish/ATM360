@@ -7,7 +7,8 @@ namespace Atm360.Xfs.Platform.Profiles;
 /// <param name="CardReaderPushesIdleEvents">False when the card reader sends no media events unless a command is pending (DN200V: field-proven). Callers then poll.</param>
 /// <param name="SiuAuxTamperIsReliable">False when the SIU aux word at the tamper index is not a tamper alarm (DN200V: it mirrors the safe door).</param>
 /// <param name="CdmIsAuthoritativeForSafeDoor">True when the CDM safeDoor word, not the SIU, tells the safe door state.</param>
-public sealed record XfsCapabilityRules(bool CardReaderPushesIdleEvents, bool SiuAuxTamperIsReliable, bool CdmIsAuthoritativeForSafeDoor)
+/// <param name="EventWindowTopLevel">True when the manager posts events only to a top-level window, not to a message-only window (DN200V: field-proven).</param>
+public sealed record XfsCapabilityRules(bool CardReaderPushesIdleEvents, bool SiuAuxTamperIsReliable, bool CdmIsAuthoritativeForSafeDoor, bool EventWindowTopLevel = false)
 {
     public static XfsCapabilityRules Default { get; } = new(true, true, false);
 }

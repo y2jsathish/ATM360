@@ -10,7 +10,7 @@ namespace DeviceTests;
 
 public class AdapterFactoryTests
 {
-    private static IVendorAdapterFactory Factory(Action<VendorAdapterOptions>? configure = null)
+    internal static IVendorAdapterFactory Factory(Action<VendorAdapterOptions>? configure = null)
     {
         var services = new ServiceCollection().AddAtm360DeviceAdapters(configure);
         return services.BuildServiceProvider().GetRequiredService<IVendorAdapterFactory>();
@@ -262,5 +262,54 @@ public class DeviceFactoryTests
         using var provider = services.BuildServiceProvider();
         Assert.Equal(6, provider.GetServices<IVendorAdapter>().Count());
         Assert.Equal(TimeSpan.FromSeconds(2), provider.GetRequiredService<IOptions<VendorAdapterOptions>>().Value.CallTimeout);
+    }
+
+    private sealed class FixedDiscovery(Atm360.Xfs.Platform.Profiles.IXfsVendorProfile profile) : Atm360.Xfs.Platform.Discovery.IXfsEnvironmentDiscovery
+    {
+        public Atm360.Xfs.Platform.Discovery.XfsEnvironment Discover(bool refresh = false) =>
+            new(DateTimeOffset.UnixEpoch, null, null, null, [], profile, "test", []);
+    }
+
+    [Fact]
+    public async Task On_a_DN_profile_WFSOpen_uses_the_swapped_words_first_and_the_DN_adapter_is_chosen()
+    {
+        await using var f = new DeviceTestsFixture();
+        var manager = new FakeManager(f.Wire, f.Bus) { RejectUnswappedWords = true };
+        var factory = new XfsDeviceFactory(manager, AdapterFactoryTests.Factory(), new FixedDiscovery(Atm360.Xfs.Platform.Profiles.XfsVendorProfiles.ById("DN")!), new Atm360.Xfs.Platform.Negotiation.XfsVersionNegotiator());
+        var descriptor = new DeviceDescriptor { DeviceId = "CR", DeviceClass = DeviceClass.CardReader, LogicalName = "IDC30" };
+
+        await using var device = await factory.CreateAsync(descriptor);
+
+        Assert.Single(manager.Attempts);
+        Assert.True(manager.Attempts[0].WordsSwapped);
+        Assert.Equal(VendorType.DieboldNixdorf, device.Vendor);
+    }
+
+    [Fact]
+    public async Task On_a_generic_profile_a_version_error_falls_back_to_the_swapped_words()
+    {
+        await using var f = new DeviceTestsFixture();
+        var manager = new FakeManager(f.Wire, f.Bus) { RejectUnswappedWords = true };
+        var factory = new XfsDeviceFactory(manager, AdapterFactoryTests.Factory(), new FixedDiscovery(Atm360.Xfs.Platform.Profiles.XfsVendorProfiles.Generic), new Atm360.Xfs.Platform.Negotiation.XfsVersionNegotiator());
+        var descriptor = new DeviceDescriptor { DeviceId = "CR", DeviceClass = DeviceClass.CardReader, LogicalName = "IDC30" };
+
+        await using var device = await factory.CreateAsync(descriptor);
+
+        Assert.Equal([false, true], manager.Attempts.Select(a => a.WordsSwapped));
+        Assert.NotNull(device);
+    }
+
+    [Fact]
+    public async Task Without_the_platform_the_factory_opens_once_with_the_default_range()
+    {
+        await using var f = new DeviceTestsFixture();
+        var manager = new FakeManager(f.Wire, f.Bus);
+        var factory = new XfsDeviceFactory(manager, AdapterFactoryTests.Factory());
+        var descriptor = new DeviceDescriptor { DeviceId = "CR", DeviceClass = DeviceClass.CardReader, LogicalName = "IDC30" };
+
+        await using var device = await factory.CreateAsync(descriptor);
+
+        Assert.Single(manager.Attempts);
+        Assert.False(manager.Attempts[0].WordsSwapped);
     }
 }

@@ -193,7 +193,7 @@ Per-ATM configuration is `%ProgramData%\ATM360\appsettings.Local.json`, starting
 | `Transport:Enabled`, `ServerUrl`, `CertificateThumbprint` | `true`, the agent-site URL, thumbprint from section 6. |
 | `Monitoring:Devices[]` | One entry per XFS logical service: `DeviceId`, `AtmId`, `DeviceClass`, `LogicalName`, `Vendor`. |
 | `HostMonitor:*` | Enabled, service names and applications to watch, vendor baseline. |
-| `Xfs:LibraryPath` | Only if the vendor's `msxfs.dll` is not on the default path. |
+| `Xfs:DllPath` (old name `Xfs:LibraryPath`, still read) | Only if the vendor msxfs.dll is not found by discovery. Discovery looks in SysWOW64, System32, `Xfs:CustomVendorPaths`, `Xfs:AdditionalDllPaths` (default `C:\ProBase\bin\msxfs.dll`) and PATH. |
 
 Check before starting: `ATM360.Agent.exe --validate-config`. Exit code 0 means valid, 78 means invalid and the reasons are printed. Configuration order is the package `appsettings.json`, then the local file, then `ATM360_` environment variables, then the command line.
 

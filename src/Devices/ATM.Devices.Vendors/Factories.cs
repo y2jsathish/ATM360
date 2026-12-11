@@ -1,4 +1,6 @@
 using Atm360.Xfs;
+using Atm360.Xfs.Platform.Discovery;
+using Atm360.Xfs.Platform.Negotiation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -53,7 +55,12 @@ public interface IDeviceFactory
     Task<IATMDevice> CreateAsync(DeviceDescriptor descriptor, CancellationToken cancellationToken = default);
 }
 
-public sealed class XfsDeviceFactory(IXfsManager manager, IVendorAdapterFactory adapters) : IDeviceFactory
+/// <summary>
+/// Opens the sessions and builds the device. When the shared XFS platform is registered, the vendor profile found by discovery decides the
+/// WFSOpen version attempts (the DN manager answers -47 to the default words) and, when the descriptor names no vendor, the vendor.
+/// Without the platform the behaviour is the original single open with the default range.
+/// </summary>
+public sealed class XfsDeviceFactory(IXfsManager manager, IVendorAdapterFactory adapters, IXfsEnvironmentDiscovery? discovery = null, IXfsVersionNegotiator? negotiator = null) : IDeviceFactory
 {
     private const XfsEventClass MonitoredEvents = XfsEventClass.System | XfsEventClass.Service | XfsEventClass.User;
 
@@ -73,9 +80,12 @@ public sealed class XfsDeviceFactory(IXfsManager manager, IVendorAdapterFactory 
                 cashIn = await OpenAsync(descriptor.CashInLogicalName, XfsServiceClass.Cim, cancellationToken).ConfigureAwait(false);
             }
 
+            var profile = discovery?.Discover().Profile;
             var adapter = descriptor.Vendor is { } explicitVendor
                 ? adapters.Get(explicitVendor)
-                : adapters.Detect(session.ServiceVersion, session.SpiVersion);
+                : profile is not null && profile.Vendor != VendorType.GenericXfs
+                    ? adapters.Get(profile.Vendor)
+                    : adapters.Detect(session.ServiceVersion, session.SpiVersion);
 
             return adapter.CreateDevice(descriptor, session, cashIn, manager.Events, ownsSessions: true);
         }
@@ -105,9 +115,22 @@ public sealed class XfsDeviceFactory(IXfsManager manager, IVendorAdapterFactory 
         _ => throw new NotSupportedException($"Device class {deviceClass} is not monitored."),
     };
 
+    private async Task<IXfsSession> OpenSessionAsync(string logicalName, XfsServiceClass serviceClass, CancellationToken ct)
+    {
+        var profile = discovery?.Discover().Profile;
+        if (negotiator is null || profile is null)
+        {
+            return await manager.OpenSessionAsync(new XfsOpenOptions { LogicalName = logicalName, ServiceClass = serviceClass }, ct).ConfigureAwait(false);
+        }
+
+        var result = await negotiator.NegotiateAsync(logicalName, profile.OpenVersionAttempts, (range, token) =>
+            manager.OpenSessionAsync(new XfsOpenOptions { LogicalName = logicalName, ServiceClass = serviceClass, ServiceVersions = range }, token).AsTask(), ct).ConfigureAwait(false);
+        return result.Value;
+    }
+
     private async Task<IXfsSession> OpenAsync(string logicalName, XfsServiceClass serviceClass, CancellationToken ct)
     {
-        var session = await manager.OpenSessionAsync(new XfsOpenOptions { LogicalName = logicalName, ServiceClass = serviceClass }, ct).ConfigureAwait(false);
+        var session = await OpenSessionAsync(logicalName, serviceClass, ct).ConfigureAwait(false);
         try
         {
             await session.RegisterAsync(MonitoredEvents, ct).ConfigureAwait(false);

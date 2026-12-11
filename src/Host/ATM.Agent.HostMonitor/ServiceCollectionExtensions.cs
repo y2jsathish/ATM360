@@ -10,11 +10,19 @@ namespace Atm360.Agent.HostMonitor;
 
 public static class HostMonitorServiceCollectionExtensions
 {
-    /// <summary>Registers the host monitor when <c>HostMonitor:Enabled</c> is true. Returns whether it did.</summary>
-    public static bool AddAtm360HostMonitor(this IServiceCollection services, IConfiguration configuration, string atmId)
+    /// <summary>
+    /// Registers the host monitor when <c>HostMonitor:Enabled</c> is true. Returns whether it did. <paramref name="discoveredXfsManagerPath"/> is where
+    /// the shared XFS discovery found msxfs.dll; it is used when <c>HostMonitor:XfsManagerPath</c> is not set, so the probe looks where the Agent loads from.
+    /// </summary>
+    public static bool AddAtm360HostMonitor(this IServiceCollection services, IConfiguration configuration, string atmId, string? discoveredXfsManagerPath = null)
     {
         var o = new HostMonitorOptions();
         configuration.GetSection(HostMonitorOptions.SectionName).Bind(o);
+        if (string.IsNullOrWhiteSpace(o.XfsManagerPath) && !string.IsNullOrWhiteSpace(discoveredXfsManagerPath))
+        {
+            o.XfsManagerPath = discoveredXfsManagerPath;
+        }
+
         if (!o.Enabled)
         {
             return false;

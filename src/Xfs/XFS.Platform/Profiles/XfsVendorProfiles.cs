@@ -42,8 +42,8 @@ public sealed class DieboldNixdorfProfile : XfsVendorProfileBase
             "DN200V field test 2026-12-11: StartUp ok unswapped; Open -47 unswapped, ok swapped; 11 of 11 services opened"),
     ];
 
-    /// <summary>Card reader sends no idle events; SIU aux tamper index mirrors the safe door; CDM safeDoor is the authority.</summary>
-    public override XfsCapabilityRules Capabilities { get; } = new(CardReaderPushesIdleEvents: false, SiuAuxTamperIsReliable: false, CdmIsAuthoritativeForSafeDoor: true);
+    /// <summary>Card reader sends no idle events; SIU aux tamper index mirrors the safe door; CDM safeDoor is the authority; events reach only a top-level window.</summary>
+    public override XfsCapabilityRules Capabilities { get; } = new(CardReaderPushesIdleEvents: false, SiuAuxTamperIsReliable: false, CdmIsAuthoritativeForSafeDoor: true, EventWindowTopLevel: true);
 }
 
 /// <summary>NCR APTRA. Not field-verified: documented defaults until a real NCR machine has been certified.</summary>
