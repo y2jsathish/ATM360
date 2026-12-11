@@ -219,6 +219,24 @@ public sealed class ExplorerSession : IAsyncDisposable
     /// <summary>What the last <see cref="StartEventsAsync"/> established, for the report and the Events tab.</summary>
     public string? EventDiagnostics { get; private set; }
 
+    private readonly HashSet<string> _registered = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Live counters that separate "the manager never posted anything" from "it posted but nothing was delivered".</summary>
+    public string EventStatistics()
+    {
+        var d = Host.Dispatcher.GetStatistics();
+        var pumpText = "pump counters unavailable";
+        if (OperatingSystem.IsWindows() && Host.Pump is Atm360.Xfs.Native.Win32MessagePump win)
+        {
+            var counts = win.MessageCounts;
+            pumpText = counts.Count == 0
+                ? "window received NO XFS messages"
+                : "window received " + string.Join(", ", counts.OrderBy(c => c.Key).Select(c => $"WM_USER+{c.Key - 0x400}: {c.Value}"));
+        }
+
+        return $"{pumpText}; dispatcher received {d.Received}, delivered {d.Delivered}, decoder failures {d.DecoderFailures}; {Events.Snapshot().Count} events in the list; registered services: {_registered.Count}.";
+    }
+
     /// <summary>
     /// WFSRegister for all event classes on a connected service (read-only). Also proves that the window and message loop work
     /// (a private message posted to our own window) and records the window mode, so a silent Events tab can be told apart from
@@ -227,6 +245,11 @@ public sealed class ExplorerSession : IAsyncDisposable
     public async Task StartEventsAsync(string logicalName, CancellationToken ct = default)
     {
         var session = Connectivity.GetSession(logicalName) ?? throw new InvalidOperationException($"{logicalName} is not connected.");
+        if (_registered.Contains(logicalName))
+        {
+            return; // already registered; a second WFSRegister would only duplicate every event
+        }
+
         var pump = Host.Pump;
         var window = pump.WindowHandle;
         string mode = "unknown";
@@ -238,6 +261,7 @@ public sealed class ExplorerSession : IAsyncDisposable
         }
 
         await EventMonitor.RegisterAsync(session, Atm360.Xfs.XfsEventClass.All, ct).ConfigureAwait(false);
+        _ = _registered.Add(logicalName);
         EventDiagnostics = $"WFSRegister ok for {logicalName}; event window 0x{window:X} ({mode}); message loop: {loop}. If no event ever arrives, restart with the environment variable ATM360_XFS_WINDOW=toplevel.";
         Trace.Record(TraceKind.Note, logicalName, EventDiagnostics);
     }
@@ -268,6 +292,7 @@ public sealed class ExplorerSession : IAsyncDisposable
     public IReadOnlyList<ExportedFile> Export(string folder, string vendorFolder = "DN")
     {
         _ = Directory.CreateDirectory(folder);
+        Trace.Record(TraceKind.Note, null, "Event statistics at export: " + EventStatistics());
         var written = new List<ExportedFile>();
         var input = BuildReportInput();
 
