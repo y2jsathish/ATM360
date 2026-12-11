@@ -12,6 +12,7 @@
     <ProjectReference Include="..\ATM360.CertificateManagement\ATM360.CertificateManagement.csproj" />
     <ProjectReference Include="..\ATM360.Provisioning\ATM360.Provisioning.csproj" />
     <ProjectReference Include="..\ATM360.Compliance\ATM360.Compliance.csproj" />
+    <ProjectReference Include="..\ATM360.CapacityPlanning\ATM360.CapacityPlanning.csproj" />
     <ProjectReference Include="..\..\Server\ATM.Server.Data\ATM.Server.Data.csproj" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Options" />
