@@ -21,7 +21,10 @@ public static class Reports
             var results = blank ? Lab.Template(v) : lab.LoadResults(v) ?? Lab.Template(v);
             var pilot = blank ? null : lab.LoadPilot(v);
             var issues = blank ? [] : Evidence.Verify(lab.VendorDir(v), results);
-            states.Add(new LabState(v, cases, results, pilot, Evaluator.Evaluate(v, cases, results, pilot, criteria, issues)));
+            var verdict = blank
+                ? Evaluator.Evaluate(v, cases, results, pilot, criteria, issues)
+                : new CertificationRunner(CertificationProvider.Default).Run(new CertificationContext(v, cases, results, pilot, criteria, lab.VendorDir(v)));
+            states.Add(new LabState(v, cases, results, pilot, verdict));
         }
 
         return states;

@@ -53,6 +53,9 @@ public sealed class CertificationProvider(IEnumerable<ICertificationRule>? rules
     private readonly IReadOnlyList<ICertificationRule> _rules = rules?.ToList() ?? [];
 
     public IReadOnlyList<ICertificationRule> RulesFor(VendorType vendor) => _rules;
+
+    /// <summary>The rules every lab run applies: today the profile-evidence rule, which keeps a FieldVerified profile honest.</summary>
+    public static CertificationProvider Default { get; } = new([new ProfileEvidenceRule()]);
 }
 
 public sealed class CertificationRunner(ICertificationProvider? provider = null) : ICertificationRunner
@@ -84,8 +87,7 @@ public sealed class CertificationRunner(ICertificationProvider? provider = null)
 }
 
 /// <summary>
-/// A vendor profile may say it was verified on real hardware only if the vendor's lab folder holds captures. Not part of the default
-/// rule set: add it to <see cref="CertificationProvider"/> once the lab folders are populated.
+/// A vendor profile may say it was verified on real hardware only if the vendor's lab folder holds captures. Part of <see cref="CertificationProvider.Default"/>.
 /// </summary>
 public sealed class ProfileEvidenceRule : ICertificationRule
 {
