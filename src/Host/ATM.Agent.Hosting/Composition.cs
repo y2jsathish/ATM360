@@ -4,8 +4,13 @@ using Atm360.Agent.HostMonitor;
 using Atm360.Agent.Transport;
 using Atm360.Monitoring;
 using Atm360.Xfs.Core;
+using Atm360.Xfs.Platform;
+using Atm360.Xfs.Platform.Configuration;
+using Atm360.Xfs.Platform.Discovery;
+using Atm360.Xfs.Native;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -105,15 +110,38 @@ public static class AgentComposition
         services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<AgentLifecycleService>());
 
         // 2. event engine, 3. monitoring
+        // Shared XFS platform: the same discovery, profiles and version negotiation the XFS Explorer uses. The vendor profile decides the event
+        // message numbers, the event window kind and the WFSOpen version attempts; nothing vendor specific is read from configuration.
+        var platform = BindXfsPlatform(configuration);
+        var discovery = new XfsEnvironmentDiscovery(platform, new PhysicalXfsFileProbe());
+        services.TryAddSingleton<IXfsFileProbe, PhysicalXfsFileProbe>();
+        services.TryAddSingleton<IXfsEnvironmentDiscovery>(discovery);
+        services.AddXfsPlatform(platform);
+        var xfsEnvironment = discovery.Discover();
+        var profile = xfsEnvironment.Profile;
+        if (OperatingSystem.IsWindows() && Path.IsPathRooted(xfsEnvironment.DllPath ?? string.Empty))
+        {
+            // vendor DLLs beside msxfs.dll (for example C:\ProBase\bin) must be resolvable when it loads
+            var dir = Path.GetDirectoryName(xfsEnvironment.DllPath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Environment.SetEnvironmentVariable("PATH", dir + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"));
+            }
+        }
+
+        services.TryAddSingleton<IXfsMessagePump>(_ =>
+            OperatingSystem.IsWindows()
+                ? new Win32MessagePump(messageOnly: !profile.Capabilities.EventWindowTopLevel)
+                : throw new PlatformNotSupportedException("The XFS message pump is only available on Windows."));
         services.AddAtm360Xfs(
-            o => ApplyXfs(o, configuration),
+            o =>
+            {
+                ApplyXfs(o, configuration);
+                o.EventMessages = profile.EventMessages;
+            },
             n =>
             {
-                var path = configuration["Xfs:LibraryPath"];
-                if (!string.IsNullOrWhiteSpace(path))
-                {
-                    n.LibraryPath = path;
-                }
+                n.LibraryPath = xfsEnvironment.DllPath is { } found && Path.IsPathRooted(found) ? found : null;
             });
         services.AddAtm360DeviceAdapters();
         services.AddAtm360EventProcessing(o => ApplyEventProcessing(o, configuration, agent));
@@ -123,7 +151,7 @@ public static class AgentComposition
         services.AddAtm360Transport(configuration, agent.EffectiveDataDirectory);
 
         // 3c. the computer inside the ATM (off unless HostMonitor:Enabled): conditions go into the event journal, snapshots go to the transport.
-        services.AddAtm360HostMonitor(configuration, agent.EffectiveAgentId);
+        services.AddAtm360HostMonitor(configuration, agent.EffectiveAgentId, xfsEnvironment.DllPath);
 
         // 3d. cash levels for the forecasts (Phase 14): offered to the transport, which sends them only when it is enabled.
         services.AddSingleton<Atm360.Agent.Transport.ICashLevelSource, CashLevelSource>();
@@ -179,6 +207,38 @@ public static class AgentComposition
         o.CancelGrace = s.GetValue("CancelGrace", o.CancelGrace);
         o.CloseTimeout = s.GetValue("CloseTimeout", o.CloseTimeout);
         o.TraceLevel = s.GetValue("TraceLevel", o.TraceLevel);
+    }
+
+    /// <summary>
+    /// Binds the <c>Xfs</c> section into the shared platform options. A list in configuration replaces the default list (the binder would append).
+    /// <c>Xfs:LibraryPath</c> is the old name of <c>Xfs:DllPath</c> and is still read.
+    /// </summary>
+    internal static XfsPlatformOptions BindXfsPlatform(IConfiguration configuration)
+    {
+        var section = configuration.GetSection("Xfs");
+        var o = new XfsPlatformOptions();
+        foreach (var name in new[] { nameof(XfsPlatformOptions.AdditionalDllPaths), nameof(XfsPlatformOptions.RegistrySearchRoots) })
+        {
+            if (section.GetSection(name).Exists())
+            {
+                if (name == nameof(XfsPlatformOptions.AdditionalDllPaths))
+                {
+                    o.AdditionalDllPaths.Clear();
+                }
+                else
+                {
+                    o.RegistrySearchRoots.Clear();
+                }
+            }
+        }
+
+        section.Bind(o, b => b.ErrorOnUnknownConfiguration = false);
+        if (string.IsNullOrWhiteSpace(o.DllPath) && !string.IsNullOrWhiteSpace(section["LibraryPath"]))
+        {
+            o.DllPath = section["LibraryPath"];
+        }
+
+        return o;
     }
 
     /// <summary>Builds the host. The caller runs it.</summary>

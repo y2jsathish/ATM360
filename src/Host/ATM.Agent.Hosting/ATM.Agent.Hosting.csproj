@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Xfs\XFS.Core\XFS.Core.csproj" />
+    <ProjectReference Include="..\..\Xfs\XFS.Platform\XFS.Platform.csproj" />
     <ProjectReference Include="..\..\Devices\ATM.Devices.Vendors\ATM.Devices.Vendors.csproj" />
     <ProjectReference Include="..\..\Monitoring\ATM.Monitoring.Core\ATM.Monitoring.Core.csproj" />
     <ProjectReference Include="..\..\Events\ATM.EventProcessing.Core\ATM.EventProcessing.Core.csproj" />

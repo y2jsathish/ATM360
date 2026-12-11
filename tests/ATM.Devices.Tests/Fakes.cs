@@ -87,6 +87,11 @@ internal sealed class FakeManager(Wire wire, XfsEventDispatcher events) : IXfsMa
 
     public List<FakeSession> Opened { get; } = [];
 
+    /// <summary>Behaves like the DN manager: WFSOpen with the default (unswapped) version words answers -47.</summary>
+    public bool RejectUnswappedWords { get; set; }
+
+    public List<XfsVersionRange> Attempts { get; } = [];
+
     private ushort _next = 10;
 
     public bool IsStarted { get; private set; }
@@ -103,6 +108,12 @@ internal sealed class FakeManager(Wire wire, XfsEventDispatcher events) : IXfsMa
 
     public ValueTask<IXfsSession> OpenSessionAsync(XfsOpenOptions options, CancellationToken cancellationToken = default)
     {
+        Attempts.Add(options.ServiceVersions);
+        if (RejectUnswappedWords && !options.ServiceVersions.WordsSwapped)
+        {
+            throw new XfsConfigurationException("Service version too low.", (int)XfsResultCode.ServiceVersionTooLow, "WFSOpen");
+        }
+
         if (FailOpen.Contains(options.LogicalName))
         {
             throw new XfsConfigurationException("Service not found.", (int)XfsResultCode.ServiceNotFound, "WFSOpen");

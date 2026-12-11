@@ -5,7 +5,8 @@
 - [x] M2 Explorer uses shared locator, resolver, negotiator
 - [ ] M3 registry scan moved to `XFS.Platform`, honours `Xfs:RegistrySearchRoots`
 - [ ] M4 `ATM.Devices.Vendors` tokens from profiles (Agent, needs go-ahead)
-- [ ] M5 Agent: discovery, profile event map, open and start-up negotiation, DLL path (Agent, needs go-ahead)
+- [x] M5 (part) Agent: discovery, DLL path, profile event map, top-level event window, WFSOpen negotiation, host monitor probe path, config validation
+- [ ] M5 (rest) WFSStartUp negotiation
 - [ ] M6 VendorCertification reads Explorer exports
 - [ ] M7 XfsSimulator replays profile behaviour
 - [ ] M8 translators use capability rules (Agent, needs go-ahead)

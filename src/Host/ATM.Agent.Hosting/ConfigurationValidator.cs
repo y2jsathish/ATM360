@@ -27,6 +27,15 @@ public static class ConfigurationValidator
             errors.AddRange(transport.Validate());
         }
 
+        try
+        {
+            errors.AddRange(Atm360.Xfs.Platform.Configuration.XfsPlatformOptionsValidator.Validate(AgentComposition.BindXfsPlatform(configuration)));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException or ArgumentException)
+        {
+            errors.Add($"Xfs: {ex.GetBaseException().Message}");
+        }
+
         var host = Bind<Atm360.Agent.HostMonitor.HostMonitorOptions>(configuration, Atm360.Agent.HostMonitor.HostMonitorOptions.SectionName, errors);
         if (host is { Enabled: true })
         {

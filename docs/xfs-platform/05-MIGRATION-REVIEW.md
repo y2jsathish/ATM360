@@ -1,6 +1,9 @@
 # Agent and Explorer migration review
 
-## Agent (no code changed in this phase)
+## Agent
+
+**Status (PR after #55): A1, A2, A3 (event map and top-level event window), A5, A7, A9 and the DN adapter choice are done.** Not done: A4 (`XfsManager.StartAsync` still uses the default StartUp version range; it works on DN, and XFS.Core cannot reference XFS.Platform without a cycle, so the attempt list must be passed in through `XfsOptions`), A6 (duplicate token list), A8 (translator vendor branches), A10. The Agent logs nothing about the chosen profile yet.
+
 
 Checklist of what the Agent hardcodes and what replaces it. Effort is engineering days including tests.
 

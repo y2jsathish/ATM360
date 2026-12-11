@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
     <ProjectReference Include="..\ATM.Devices.Xfs\ATM.Devices.Xfs.csproj" />
+    <ProjectReference Include="..\..\Xfs\XFS.Platform\XFS.Platform.csproj" />
     <ProjectReference Include="..\..\Xfs\XFS.Contracts\XFS.Contracts.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Options" />
