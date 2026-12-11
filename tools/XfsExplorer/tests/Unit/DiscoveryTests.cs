@@ -49,6 +49,22 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void Scanner_FindsLogicalServicesUnderHkuDefault_AndLinksProvidersFromHklm()
+    {
+        var r = new InMemoryRegistry();
+        r.Set(RegistryViewKind.UsersDefault, @"XFS\LOGICAL_SERVICES\DN_CdmRm4V", new Dictionary<string, string> { ["class"] = "CDM", ["provider"] = "DN_CdmRm4V" });
+        r.Set(RegistryViewKind.Wow6432, @"SOFTWARE\XFS\SERVICE_PROVIDERS\DN_CdmRm4V", new Dictionary<string, string> { ["dllname"] = "dbdspi.dll", ["version"] = "1.29.0.9" });
+
+        var views = new XfsRegistryScanner(r, new Files("dbdspi.dll")).Scan();
+
+        var svc = Assert.Single(views.SelectMany(v => v.LogicalServices));
+        Assert.Equal("DN_CdmRm4V", svc.LogicalName);
+        Assert.Equal(DeviceClassId.Cdm, svc.DeviceClass);
+        Assert.Equal("1.29.0.9", svc.ProviderVersion);
+        Assert.Contains(views, v => v.View == "HKU .DEFAULT" && v.KeyPresent);
+    }
+
+    [Fact]
     public void Scanner_ReadsLogicalServicesAndProviders_PerRegistryView()
     {
         var views = new XfsRegistryScanner(Dn(), new Files("dn_cdm.dll")).Scan();

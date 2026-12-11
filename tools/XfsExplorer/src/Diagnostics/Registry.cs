@@ -8,6 +8,12 @@ public enum RegistryViewKind
 {
     Native64,
     Wow6432,
+
+    /// <summary>HKEY_USERS\.DEFAULT. Some ProBase images keep XFS\LOGICAL_SERVICES here (confirmed on a DN200V).</summary>
+    UsersDefault,
+
+    /// <summary>HKEY_CURRENT_USER.</summary>
+    CurrentUser,
 }
 
 /// <summary>Read-only registry access. The interface has no write members by design; the Explorer never changes ATM configuration.</summary>
@@ -20,7 +26,7 @@ public interface IRegistryReader
     IReadOnlyDictionary<string, string> Values(RegistryViewKind view, string keyPath);
 }
 
-/// <summary>HKEY_LOCAL_MACHINE, opened read-only in either registry view.</summary>
+/// <summary>HKLM (either view), HKEY_USERS\.DEFAULT and HKCU, opened read-only.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsRegistryReader : IRegistryReader
 {
@@ -64,8 +70,15 @@ public sealed class WindowsRegistryReader : IRegistryReader
     {
         try
         {
-            using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view == RegistryViewKind.Native64 ? RegistryView.Registry64 : RegistryView.Registry32);
-            return hklm.OpenSubKey(keyPath, writable: false);
+            var (hive, regView) = view switch
+            {
+                RegistryViewKind.Native64 => (RegistryHive.LocalMachine, RegistryView.Registry64),
+                RegistryViewKind.Wow6432 => (RegistryHive.LocalMachine, RegistryView.Registry32),
+                RegistryViewKind.UsersDefault => (RegistryHive.Users, RegistryView.Registry64),
+                _ => (RegistryHive.CurrentUser, RegistryView.Registry64),
+            };
+            using var baseKey = RegistryKey.OpenBaseKey(hive, regView);
+            return baseKey.OpenSubKey(view == RegistryViewKind.UsersDefault ? @".DEFAULT\" + keyPath : keyPath, writable: false);
         }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
