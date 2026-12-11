@@ -1,6 +1,6 @@
 # Phase 19: Deployment architecture
 
-Status: **PR 1 to 3 of 5 delivered** (PR 2: developer package, `DEV-PACKAGE.md`; PR 3: ATM lab package, `ATM-PACKAGE.md`). This file is the anchor for the other Phase 19 documents. It defines the three packages, how the product's components map onto them, the four environments, versioning, artifact layout and the database package. PR 1 also ships the database package (`deploy/database/`). The rest is delivered in the order in section 9.
+Status: **PR 1 to 4 of 5 delivered** (PR 2: `DEV-PACKAGE.md`; PR 3: `ATM-PACKAGE.md`; PR 4: `SERVER-PACKAGE.md`). This file is the anchor for the other Phase 19 documents. It defines the three packages, how the product's components map onto them, the four environments, versioning, artifact layout and the database package. PR 1 also ships the database package (`deploy/database/`). The rest is delivered in the order in section 9.
 
 Phase 19 extends what exists: `docs/architecture/PHASE-15-DEPLOYMENT-GUIDE.md`, `deploy/` (windows, server, sql, live, remote-operations, fleet), `db/`, `vendor-lab/`, `tools/XfsExplorer` and the Agent publish steps. It redesigns no module and changes no application code.
 
@@ -146,7 +146,7 @@ The server layout keeps Phase 15's two sites and three database logins (`atm360_
 | **1 (this)** | `DEPLOYMENT-ARCHITECTURE.md`, database package, `deploy/VERSION` | Approve the component map in section 2 (especially: no web dashboard, no separate Runner project) |
 | 2 (delivered) | `DEV-PACKAGE.md`, developer ZIP, `Setup-DevWorkstation.ps1`, Visual Studio launch profiles, local config, docker-compose for SQL, dev certificates and tokens, sample data, small-file dev database | Docker SQL image is Microsoft's SQL Server 2022 Linux image; LocalDB works only with `-SkipAgentJobs` |
 | 3 (delivered) | `ATM-PACKAGE.md`, WiX source for the lab MSI, build script, silent install, upgrade, rollback, health verification, lab restriction checks | WiX v4/v5 and a Windows build runner; code-signing certificate owner. A separate production-ATM agent MSI is not built: the lab MSI contains the same Agent; decide in PR 5 whether a lean Agent-only MSI is wanted |
-| 4 | `SERVER-PACKAGE.md`, IIS site scripts, load balancer and Redis configuration, SQL setup, backup and failover, hardening and its verifier | Windows service host: add `AddWindowsService` to the Api (code change) or IIS only (recommended) |
+| 4 (delivered) | `SERVER-PACKAGE.md`, IIS install, release folders and rollback, load balancer and Redis examples, SQL setup, backup jobs and restore test, failover strategy, hardening and its verifier | Windows service host: IIS only was implemented; adding `AddWindowsService` to the Api remains a code-change option (see SERVER-PACKAGE.md section 4) |
 | 5 | `DEVOPS-PIPELINE.md`, Azure DevOps and GitHub Actions, `INSTALLERS.md` (offline, upgrade, rollback packages), `RUNBOOK.md`, `GO-LIVE-CHECKLIST.md` | Whether to add a `SchemaVersion` record; artifact store |
 
 Each PR will list what was not verified. None will claim an installer was built, signed or installed unless a Windows machine actually did it.

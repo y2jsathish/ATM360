@@ -1,0 +1,14 @@
+{
+  "$comment": "PRODUCTION: two or more user-site nodes behind a TCP pass-through load balancer, Redis (or Azure SignalR) backplane, SQL Server availability group listener. Placeholders only; no secrets. The Redis connection string arrives as the machine environment variable Live__Redis__ConnectionString.",
+  "Environment": "Production",
+  "SqlServer": "sql-prod-listener.example.bank",
+  "Database": "ATM360",
+  "Authority": "https://login.example.bank/realms/atm360",
+  "Audience": "atm360-api",
+  "LogRoot": "D:\\Logs\\ATM360",
+  "Backplane": "Redis",
+  "AgentRevocationMode": "Online",
+  "MultiSubnetFailover": true,
+  "UserNodes": 2,
+  "FleetManagement": { "Enabled": true }
+}
