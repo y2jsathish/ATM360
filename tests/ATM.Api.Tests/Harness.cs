@@ -81,7 +81,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         });
     }
 
-    public HttpClient ClientFor(string user, string[] roles, string[]? regions = null, string[]? vendors = null, bool all = false)
+    public HttpClient ClientFor(string user, string[] roles, string[]? regions = null, string[]? vendors = null, bool all = false, string[]? banks = null)
     {
         var c = CreateClient();
         c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(user, roles, regions, vendors, all));
@@ -106,6 +106,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         if (vendors is not null)
         {
             claims["atm360_vendor"] = vendors;
+        }
+
+        if (banks is not null)
+        {
+            claims["atm360_bank"] = banks;
         }
 
         if (all)

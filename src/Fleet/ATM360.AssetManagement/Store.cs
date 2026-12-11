@@ -8,6 +8,9 @@ public enum StoreOutcome
     DuplicateSerial,
     DuplicateTag,
     DuplicateTerminalLink,
+
+    /// <summary>The bank, region or site code is not defined.</summary>
+    UnknownLocation,
 }
 
 /// <summary>
@@ -20,16 +23,16 @@ public interface IAssetStore
 
     Task<Asset?> FindByTerminalAsync(string terminalId, CancellationToken ct);
 
-    Task<StoreOutcome> AddAsync(Asset asset, CancellationToken ct);
+    /// <summary>Adds the asset and its first history row as one unit.</summary>
+    Task<StoreOutcome> AddAsync(Asset asset, AssetStateChange firstState, CancellationToken ct);
 
-    /// <summary>Replaces the asset only if the stored version equals <paramref name="expectedVersion"/>. The caller sets the new version.</summary>
-    Task<StoreOutcome> ReplaceAsync(Asset asset, long expectedVersion, CancellationToken ct);
+    /// <summary>
+    /// Replaces the asset only if the stored version equals <paramref name="expectedVersion"/>, and appends the history rows in the same unit, so the record and its
+    /// history cannot disagree. The caller sets the new version (the old one plus one).
+    /// </summary>
+    Task<StoreOutcome> ReplaceAsync(Asset asset, long expectedVersion, AssetStateChange? state, IReadOnlyList<AssetFieldChange> fields, CancellationToken ct);
 
     Task<IReadOnlyList<Asset>> QueryAsync(AssetQuery query, FleetScope scope, int limit, CancellationToken ct);
-
-    Task AppendStateChangeAsync(AssetStateChange change, CancellationToken ct);
-
-    Task AppendFieldChangesAsync(IReadOnlyList<AssetFieldChange> changes, CancellationToken ct);
 
     Task<IReadOnlyList<AssetStateChange>> StateHistoryAsync(Guid assetId, CancellationToken ct);
 
@@ -61,7 +64,7 @@ public sealed class InMemoryAssetStore : IAssetStore
         }
     }
 
-    public Task<StoreOutcome> AddAsync(Asset asset, CancellationToken ct)
+    public Task<StoreOutcome> AddAsync(Asset asset, AssetStateChange firstState, CancellationToken ct)
     {
         lock (_gate)
         {
@@ -72,11 +75,12 @@ public sealed class InMemoryAssetStore : IAssetStore
             }
 
             _assets[asset.Id] = asset with { Seq = ++_seq };
+            _states.Add(firstState);
             return Task.FromResult(StoreOutcome.Ok);
         }
     }
 
-    public Task<StoreOutcome> ReplaceAsync(Asset asset, long expectedVersion, CancellationToken ct)
+    public Task<StoreOutcome> ReplaceAsync(Asset asset, long expectedVersion, AssetStateChange? state, IReadOnlyList<AssetFieldChange> fields, CancellationToken ct)
     {
         lock (_gate)
         {
@@ -97,6 +101,12 @@ public sealed class InMemoryAssetStore : IAssetStore
             }
 
             _assets[asset.Id] = asset with { Seq = current.Seq };
+            if (state is not null)
+            {
+                _states.Add(state);
+            }
+
+            _fields.AddRange(fields);
             return Task.FromResult(StoreOutcome.Ok);
         }
     }
@@ -170,26 +180,6 @@ public sealed class InMemoryAssetStore : IAssetStore
             IReadOnlyList<Asset> result = [.. rows.OrderBy(a => a.Seq).Take(limit)];
             return Task.FromResult(result);
         }
-    }
-
-    public Task AppendStateChangeAsync(AssetStateChange change, CancellationToken ct)
-    {
-        lock (_gate)
-        {
-            _states.Add(change);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    public Task AppendFieldChangesAsync(IReadOnlyList<AssetFieldChange> changes, CancellationToken ct)
-    {
-        lock (_gate)
-        {
-            _fields.AddRange(changes);
-        }
-
-        return Task.CompletedTask;
     }
 
     public Task<IReadOnlyList<AssetStateChange>> StateHistoryAsync(Guid assetId, CancellationToken ct)

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.Fleet.Sql</AssemblyName>
+    <RootNamespace>Atm360.Fleet.Sql</RootNamespace>
+    <Description>Phase 18: SQL Server stores for the fleet projects (db/21_AssetRepository.sql, db/22_Inventory.sql), the inventory sync job and service registration. Not verified against a SQL Server in the build environment.</Description>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.AssetManagement\ATM360.AssetManagement.csproj" />
+    <ProjectReference Include="..\ATM360.Inventory\ATM360.Inventory.csproj" />
+    <ProjectReference Include="..\..\Server\ATM.Server.Data\ATM.Server.Data.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.Fleet.Sql.Tests" />
+  </ItemGroup>
+</Project>

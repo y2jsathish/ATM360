@@ -57,13 +57,12 @@ public sealed class AssetService(IAssetStore store, FleetManagementOptions optio
             ModifiedUtc = now,
         };
 
-        var outcome = await store.AddAsync(asset, ct);
+        var outcome = await store.AddAsync(asset, new AssetStateChange(asset.Id, null, AssetState.Ordered, now, asset.CreatedBy, null, "Registered", null), ct);
         if (outcome != StoreOutcome.Ok)
         {
             return Map<Asset>(outcome);
         }
 
-        await store.AppendStateChangeAsync(new AssetStateChange(asset.Id, null, AssetState.Ordered, now, asset.CreatedBy, null, "Registered", null), ct);
         return FleetResult<Asset>.Success(asset);
     }
 
@@ -154,13 +153,12 @@ public sealed class AssetService(IAssetStore store, FleetManagementOptions optio
         }
 
         next = next with { ModifiedUtc = now, Version = cur.Version + 1 };
-        var outcome = await store.ReplaceAsync(next, u.ExpectedVersion, ct);
+        var outcome = await store.ReplaceAsync(next, u.ExpectedVersion, null, changes, ct);
         if (outcome != StoreOutcome.Ok)
         {
             return Map<Asset>(outcome);
         }
 
-        await store.AppendFieldChangesAsync(changes, ct);
         return FleetResult<Asset>.Success(next);
     }
 
@@ -215,13 +213,12 @@ public sealed class AssetService(IAssetStore store, FleetManagementOptions optio
             ReceivedUtc = to == AssetState.Received ? cur.ReceivedUtc ?? now : cur.ReceivedUtc,
             CommissionedUtc = to == AssetState.Active ? cur.CommissionedUtc ?? now : cur.CommissionedUtc,
         };
-        var outcome = await store.ReplaceAsync(next, expectedVersion, ct);
+        var outcome = await store.ReplaceAsync(next, expectedVersion, new AssetStateChange(id, cur.State, to, now, requestedBy.Trim(), Clean(approvedBy), Clean(reason), Clean(changeRef)), [], ct);
         if (outcome != StoreOutcome.Ok)
         {
             return Map<Asset>(outcome);
         }
 
-        await store.AppendStateChangeAsync(new AssetStateChange(id, cur.State, to, now, requestedBy.Trim(), Clean(approvedBy), Clean(reason), Clean(changeRef)), ct);
         return FleetResult<Asset>.Success(next);
     }
 
@@ -248,13 +245,12 @@ public sealed class AssetService(IAssetStore store, FleetManagementOptions optio
         var now = time.GetUtcNow();
         var tid = AssetValidation.NormaliseTerminalId(terminalId);
         var next = cur with { TerminalId = tid, AtmId = atmId, ModifiedUtc = now, Version = cur.Version + 1 };
-        var outcome = await store.ReplaceAsync(next, expectedVersion, ct);
+        var outcome = await store.ReplaceAsync(next, expectedVersion, null, [new AssetFieldChange(id, now, actor.Trim(), nameof(Asset.TerminalId), cur.TerminalId, tid)], ct);
         if (outcome != StoreOutcome.Ok)
         {
             return Map<Asset>(outcome);
         }
 
-        await store.AppendFieldChangesAsync([new AssetFieldChange(id, now, actor.Trim(), nameof(Asset.TerminalId), cur.TerminalId, tid)], ct);
         return FleetResult<Asset>.Success(next);
     }
 
@@ -299,6 +295,7 @@ public sealed class AssetService(IAssetStore store, FleetManagementOptions optio
         StoreOutcome.VersionConflict => FleetResult<T>.Fail(FleetError.Conflict, "The asset was changed by someone else. Reload and try again."),
         StoreOutcome.DuplicateSerial => FleetResult<T>.Fail(FleetError.Duplicate, "Another asset from this vendor already has this serial number."),
         StoreOutcome.DuplicateTag => FleetResult<T>.Fail(FleetError.Duplicate, "Another asset in this bank already has this asset tag."),
+        StoreOutcome.UnknownLocation => FleetResult<T>.Fail(FleetError.Invalid, "The bank, region or site is not defined."),
         StoreOutcome.DuplicateTerminalLink => FleetResult<T>.Fail(FleetError.Duplicate, "Another asset is already linked to this terminal."),
         _ => FleetResult<T>.Fail(FleetError.Invalid, "The change was not applied."),
     };

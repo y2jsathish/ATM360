@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.Inventory</AssemblyName>
+    <RootNamespace>Atm360.Inventory</RootNamespace>
+    <Description>Phase 18B/18C: hardware and software inventory per asset, change detection and version summaries. Reads what the platform already collects; it never contacts a terminal.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.AssetManagement\ATM360.AssetManagement.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.Inventory.Tests" />
+  </ItemGroup>
+</Project>

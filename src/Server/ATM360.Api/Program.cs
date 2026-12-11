@@ -11,6 +11,7 @@ using Atm360.Api.Live;
 using Atm360.Api.Security;
 using Atm360.Api.Services;
 using Atm360.CommandGateway;
+using Atm360.Fleet.Sql;
 using Atm360.Integrations;
 using Atm360.Server.Data;
 using Microsoft.AspNetCore.Authentication.Certificate;
@@ -52,6 +53,9 @@ if (remoteOps)
 {
     NotifyingCommandStore.Wrap(services);   // Phase 17J: live command updates for the dashboard
 }
+
+var fleet = services.AddAtm360Fleet(builder.Configuration,
+    builder.Configuration.GetConnectionString("Atm360") ?? throw new InvalidOperationException("ConnectionStrings:Atm360 is not configured."));   // Phase 18, off unless FleetManagement:Enabled
 
 services.AddScoped<AlertService>();
 services.AddScoped<StatusProjector>();
@@ -191,6 +195,7 @@ services.AddAuthorizationBuilder()
     .AddPolicy(Policies.Viewer, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Viewer))))
     .AddPolicy(Policies.Operator, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Operator))))
     .AddPolicy(Policies.Supervisor, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Supervisor))))
+    .AddPolicy(Policies.FleetAdministrator, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Administrator))))
     .AddPolicy(Policies.Agent, p => p.AddAuthenticationSchemes(Policies.AgentScheme).RequireAuthenticatedUser().RequireClaim(IngestEndpoints.TerminalClaim))
     .SetFallbackPolicy(new AuthorizationPolicyBuilder(Policies.UserScheme).RequireAuthenticatedUser().Build());
 
@@ -253,6 +258,11 @@ if (apiOptions.Features.Api)
     if (integrations)
     {
         read.MapIntegrationEndpoints();
+    }
+
+    if (fleet)
+    {
+        read.MapFleetEndpoints();
     }
 }
 

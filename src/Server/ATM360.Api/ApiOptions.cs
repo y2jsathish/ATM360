@@ -28,6 +28,9 @@ public sealed class AuthOptions
 
     public string VendorClaim { get; set; } = "atm360_vendor";
 
+    /// <summary>Phase 18: the bank codes a user may see in fleet management. With neither this claim nor the all-scope claim, the fleet endpoints show nothing.</summary>
+    public string BankClaim { get; set; } = "atm360_bank";
+
     /// <summary>A claim with the value "true" gives access to every ATM. Without it a user sees only the regions and vendors in their claims, and with neither sees nothing.</summary>
     public string AllScopeClaim { get; set; } = "atm360_scope_all";
 
