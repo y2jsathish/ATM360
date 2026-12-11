@@ -60,6 +60,7 @@ public enum XfsDiagnosticKind
     CriticalEventOverflow = 3,
     MessagePumpFaulted = 4,
     DecoderFailed = 5,
+    UnrecognisedMessage = 6,
 }
 
 /// <summary>Events raised by the framework itself (never by hardware), delivered through the same bus so monitors see them in order.</summary>
