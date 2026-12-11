@@ -15,6 +15,8 @@
 | GEN-003 fails | Blank model, firmware or ATM360 build | Fill the fields on the Certification tab |
 | Vendor shows "unknown" | The registry has no recognisable vendor text | Enter the expected vendor; detection is a hint, not a fact |
 | No events appear | Not registered, or the device raised none | Press *Register for events*; check the Trace tab for the registration note |
+| Events tab says registered but stays empty | The XFS manager may not post to a message-only window | Read the Trace note (window mode and "message loop self-test"). Close the tool, set the environment variable `ATM360_XFS_WINDOW=toplevel`, start again, register, and trigger a card insert or door change. Send the export either way |
+| Event name looks like `IDC_SERVICE_EVENT_201 (+1)` | Event ids are not named yet; the number after + is the offset in the class specification | The `Data` column holds the raw payload bytes as hex; send the export |
 | "database is locked" | Two Explorer instances share the database | Close the other instance |
 
 ## Where to look

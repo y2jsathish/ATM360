@@ -15,7 +15,7 @@ public sealed class ExplorerXfsHost : IAsyncDisposable
 {
     public const string AppId = "ATM360.XfsExplorer";
 
-    public ExplorerXfsHost(IXfsNativeApi native, IXfsMessagePump pump, SafetyAuditLog? audit = null, TimeProvider? time = null, ILoggerFactory? loggers = null)
+    public ExplorerXfsHost(IXfsNativeApi native, IXfsMessagePump pump, SafetyAuditLog? audit = null, TimeProvider? time = null, ILoggerFactory? loggers = null, IMemoryProbe? probe = null)
     {
         ArgumentNullException.ThrowIfNull(native);
         ArgumentNullException.ThrowIfNull(pump);
@@ -24,8 +24,14 @@ public sealed class ExplorerXfsHost : IAsyncDisposable
         Native = native as ReadOnlyNativeApi ?? new ReadOnlyNativeApi(native, Audit);
         Options = new XfsOptions { AppId = AppId, EnableExecute = false, ExecutePolicy = DenyAllExecutePolicy.Instance };
         Dispatcher = new XfsEventDispatcher(new XfsEventDispatcherOptions(), time, loggers?.CreateLogger<XfsEventDispatcher>());
-        Manager = new XfsManager(Native, pump, Dispatcher, new XfsEventDecoderRegistry(), Options, time, loggers?.CreateLogger<XfsManager>());
+        Pump = pump;
+        var decoders = new XfsEventDecoderRegistry();
+        var eventProbe = probe ?? MemoryProbes.CreateDefault();
+        decoders.SetFallback((scoped in XfsResultView v) => RawEventDecoder.Decode(in v, eventProbe));
+        Manager = new XfsManager(Native, pump, Dispatcher, decoders, Options, time, loggers?.CreateLogger<XfsManager>());
     }
+
+    public IXfsMessagePump Pump { get; }
 
     public SafetyAuditLog Audit { get; }
 
@@ -38,7 +44,7 @@ public sealed class ExplorerXfsHost : IAsyncDisposable
     public XfsManager Manager { get; }
 
     /// <summary>Host over the real msxfs.dll. Throws <see cref="PlatformNotSupportedException"/> off Windows.</summary>
-    public static ExplorerXfsHost CreateForWindows(string? xfsDllPath = null, SafetyAuditLog? audit = null, ILoggerFactory? loggers = null)
+    public static ExplorerXfsHost CreateForWindows(string? xfsDllPath = null, SafetyAuditLog? audit = null, ILoggerFactory? loggers = null, bool messageOnlyWindow = true)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -50,7 +56,7 @@ public sealed class ExplorerXfsHost : IAsyncDisposable
             XfsLibraryResolver.Configure(xfsDllPath);
         }
 
-        return new ExplorerXfsHost(new XfsNativeApi(new XfsNativeOptions { LibraryPath = xfsDllPath }), new Win32MessagePump(), audit, null, loggers);
+        return new ExplorerXfsHost(new XfsNativeApi(new XfsNativeOptions { LibraryPath = xfsDllPath }), new Win32MessagePump(messageOnlyWindow), audit, null, loggers);
     }
 
     public ValueTask StartAsync(CancellationToken cancellationToken = default) => Manager.StartAsync(cancellationToken);

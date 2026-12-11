@@ -4,7 +4,7 @@ using System.Runtime.Versioning;
 
 namespace Atm360.Xfs.Native;
 
-/// <summary>Message-only window plus message loop on a dedicated thread.</summary>
+/// <summary>Hidden window (message-only by default) plus message loop on a dedicated thread.</summary>
 [SupportedOSPlatform("windows")]
 public sealed unsafe class Win32MessagePump : IXfsMessagePump
 {
@@ -22,7 +22,30 @@ public sealed unsafe class Win32MessagePump : IXfsMessagePump
     private volatile bool _running;
     private int _disposed;
 
+    /// <summary>Private message used by <see cref="SelfTest"/>; handled inside the window procedure and never forwarded.</summary>
+    public const uint SelfTestMessage = Win32.WmUser + 0x3000;
+
+    private readonly bool _messageOnly;
+    private readonly ManualResetEventSlim _selfTestSeen = new(false);
+
+    /// <param name="messageOnly">True (default): message-only window (HWND_MESSAGE parent). False: hidden top-level window, for XFS managers that do not post to message-only windows.</param>
+    public Win32MessagePump(bool messageOnly = true) => _messageOnly = messageOnly;
+
+    public bool IsMessageOnly => _messageOnly;
+
     public nint WindowHandle => _hwnd;
+
+    /// <summary>Posts a private message to the pump window and waits until the pump thread has handled it. Proves the window and loop work, not that the XFS manager posts to it.</summary>
+    public bool SelfTest(TimeSpan timeout)
+    {
+        if (_hwnd == 0 || !_running)
+        {
+            return false;
+        }
+
+        _selfTestSeen.Reset();
+        return Win32.PostMessage(_hwnd, SelfTestMessage, 0, 0) && _selfTestSeen.Wait(timeout);
+    }
 
     public bool IsRunning => _running;
 
@@ -69,6 +92,7 @@ public sealed unsafe class Win32MessagePump : IXfsMessagePump
         }
 
         _ready.Dispose();
+        _selfTestSeen.Dispose();
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
@@ -76,6 +100,12 @@ public sealed unsafe class Win32MessagePump : IXfsMessagePump
     {
         if (message >= Win32.WmUser && Pumps.TryGetValue(hwnd, out var pump))
         {
+            if (message == SelfTestMessage)
+            {
+                pump._selfTestSeen.Set();
+                return 0;
+            }
+
             pump.Deliver(new XfsWindowMessage(message, wParam, lParam));
             return 0;
         }
@@ -127,7 +157,7 @@ public sealed unsafe class Win32MessagePump : IXfsMessagePump
                 throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
             }
 
-            _hwnd = Win32.CreateWindowEx(0, _className, "ATM360 XFS", 0, 0, 0, 0, 0, Win32.HwndMessage, 0, _instance, 0);
+            _hwnd = Win32.CreateWindowEx(0, _className, "ATM360 XFS", 0, 0, 0, 0, 0, _messageOnly ? Win32.HwndMessage : 0, 0, _instance, 0);
             if (_hwnd == 0)
             {
                 throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());

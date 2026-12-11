@@ -13,6 +13,14 @@ public sealed class XfsEventDecoderRegistry
 {
     private readonly ConcurrentDictionary<(XfsServiceClass, XfsEventClass, uint), XfsEventDecoder> _decoders = new();
 
+    private XfsEventDecoder? _fallback;
+
+    /// <summary>
+    /// Decoder used for every event that has no specific decoder. Intended for diagnostic tools that want the raw payload of
+    /// events nobody has mapped yet. The Agent does not set one.
+    /// </summary>
+    public void SetFallback(XfsEventDecoder? decoder) => _fallback = decoder;
+
     public void Register(XfsServiceClass serviceClass, XfsEventClass eventClass, uint eventId, XfsEventDecoder decoder)
     {
         ArgumentNullException.ThrowIfNull(decoder);
@@ -27,6 +35,13 @@ public sealed class XfsEventDecoderRegistry
         if (_decoders.TryGetValue((serviceClass, eventClass, eventId), out var decoder))
         {
             payload = decoder(in result);
+            return true;
+        }
+
+        var fallback = _fallback;
+        if (fallback is not null)
+        {
+            payload = fallback(in result);
             return true;
         }
 
