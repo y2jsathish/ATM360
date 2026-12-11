@@ -27,6 +27,24 @@ public class SessionTests
     }
 
     [Fact]
+    public async Task ManualService_IsConnectableAndSurvivesRecapture_AndRejectsBadNames()
+    {
+        var (session, fake) = Make();
+        await using var disposer = session;
+        fake.Payloads[301] = Payloads.Words(0, 0, 0, 0, 0, 0, 0, 0);
+
+        _ = session.CaptureEnvironment();
+        _ = session.AddManualService("DN_CdmRm4V", DeviceClassId.Cdm);
+        _ = session.CaptureEnvironment();
+
+        Assert.Contains(session.Services, s => s.LogicalName == "DN_CdmRm4V" && s.DeviceClass == DeviceClassId.Cdm);
+        var info = await session.ConnectAsync("DN_CdmRm4V");
+        Assert.Equal(ConnectionState.Connected, info.State);
+        _ = Assert.Throws<ArgumentException>(() => session.AddManualService("  ", DeviceClassId.Cdm));
+        _ = Assert.Throws<ArgumentException>(() => session.AddManualService("bad\nname", DeviceClassId.Cdm));
+    }
+
+    [Fact]
     public async Task WholeVisit_Capture_Connect_Read_Certify_Export()
     {
         var (session, fake) = Make();

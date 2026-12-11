@@ -83,6 +83,30 @@ public sealed partial class LogicalServicesViewModel : TabViewModel
 
     public ObservableCollection<ServiceRowViewModel> Rows { get; } = [];
 
+    public IReadOnlyList<DeviceClassId> ManualClasses { get; } = [DeviceClassId.Cdm, DeviceClassId.Idc, DeviceClassId.Ptr, DeviceClassId.Pin, DeviceClassId.Siu, DeviceClassId.Cim];
+
+    [ObservableProperty]
+    private string _manualName = string.Empty;
+
+    [ObservableProperty]
+    private DeviceClassId _manualClass = DeviceClassId.Cdm;
+
+    [RelayCommand]
+    private void AddManual()
+    {
+        try
+        {
+            _ = _session.AddManualService(ManualName, ManualClass);
+            Reload();
+            _status($"Added logical service '{ManualName.Trim()}' ({DeviceClasses.ShortName(ManualClass)}). Select it and press Connect.");
+            ManualName = string.Empty;
+        }
+        catch (ArgumentException ex)
+        {
+            _status(ex.Message);
+        }
+    }
+
     [ObservableProperty]
     private ServiceRowViewModel? _selected;
 
