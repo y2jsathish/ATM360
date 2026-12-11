@@ -278,6 +278,11 @@ if (apiOptions.Features.Api)
             read.MapFleetCaseEndpoints();   // Phase 18G/18H
             read.MapFleetChangeEndpoints();   // Phase 18I/18N
         }
+
+        if (builder.Configuration.GetValue<bool>("FleetManagement:Compliance:Enabled"))
+        {
+            read.MapFleetComplianceEndpoints();   // Phase 18J/18M
+        }
     }
 }
 
