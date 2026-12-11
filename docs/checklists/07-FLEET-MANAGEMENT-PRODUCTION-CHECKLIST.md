@@ -86,3 +86,20 @@
 | [ ] | Decide how a ring is actually carried out (Remote Operations command, vendor tool) and who records it | Operations. The platform tracks the plan only |
 | [ ] | Decide whether freeze windows should also apply to Remote Operations commands (not done: Phase 17 is unchanged) | Separate reviewed change |
 | [ ] | Decide whether emergency changes need a named second approver role | Security and change board |
+
+## 18J/18M Compliance and vendor management
+
+| Done | Item | Evidence or owner |
+|---|---|---|
+| [x] | Off unless `FleetManagement:Compliance:Enabled`; endpoints do not exist otherwise | `FleetComplianceEndpointTests` (written, not yet run) |
+| [x] | Compliance reads fleet records only; the project has no device, agent, gateway or Remote Operations reference | `ComplianceBoundaryTests` (written, not yet run) |
+| [x] | A control whose module is off is "not assessed", never counted as passed | `EngineTests`, `ServiceTests` (written, not yet run) |
+| [x] | An exception is approved by someone other than the requester, expires, and can be revoked; a waived finding stays visible on the asset | `ServiceTests`, `FleetComplianceEndpointTests` (written, not yet run) |
+| [x] | Vendor profiles and model dates need an all-bank scope; contracts follow bank scope | `VendorTests`, `FleetComplianceEndpointTests` (written, not yet run) |
+| [x] | Script has no secret or financial columns and no DELETE grant | `ComplianceBoundaryTests` (written, not yet run) |
+| [ ] | `db/27_Compliance_Vendors.sql` applied to SQL Server | DBA. Never run |
+| [ ] | `SqlComplianceStore`, `SqlVendorStore` and `ComplianceSnapshotJob` tested against SQL Server | No SQL tests exist yet |
+| [ ] | Map the controls and severities to the bank's own policy; add controls where needed | Compliance and security owners |
+| [ ] | Decide who may approve exceptions and the longest exception (`MaxExceptionDays`) | Compliance owner |
+| [ ] | Time a report on the real fleet size and tune `MaxAssets` | Operations |
+| [ ] | Fill in vendor contacts and model end-of-support dates for the models in use | Vendor manager |

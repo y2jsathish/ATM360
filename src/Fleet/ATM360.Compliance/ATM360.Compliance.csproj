@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.Compliance</AssemblyName>
+    <RootNamespace>Atm360.Compliance</RootNamespace>
+    <Description>Phase 18J/18M: fleet compliance controls, exceptions, snapshots, and vendor management (profiles, model support dates, support contracts). Reads fleet records only; it never contacts a terminal.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.AssetManagement\ATM360.AssetManagement.csproj" />
+    <ProjectReference Include="..\ATM360.Inventory\ATM360.Inventory.csproj" />
+    <ProjectReference Include="..\ATM360.FirmwareManagement\ATM360.FirmwareManagement.csproj" />
+    <ProjectReference Include="..\ATM360.CertificateManagement\ATM360.CertificateManagement.csproj" />
+    <ProjectReference Include="..\ATM360.Provisioning\ATM360.Provisioning.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.Compliance.Tests" />
+  </ItemGroup>
+</Project>

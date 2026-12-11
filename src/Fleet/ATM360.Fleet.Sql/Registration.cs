@@ -1,5 +1,6 @@
 using Atm360.AssetManagement;
 using Atm360.CertificateManagement;
+using Atm360.Compliance;
 using Atm360.FirmwareManagement;
 using Atm360.Inventory;
 using Atm360.Provisioning;
@@ -29,7 +30,10 @@ public static class FleetRegistration
         configuration.GetSection($"{FleetManagementOptions.SectionName}:Certificates").Bind(cert);
         var prov = new ProvisioningOptions();
         configuration.GetSection($"{FleetManagementOptions.SectionName}:Provisioning").Bind(prov);
+        var comp = new ComplianceOptions();
+        configuration.GetSection($"{FleetManagementOptions.SectionName}:Compliance").Bind(comp);
         services.AddSingleton(fleet);
+        services.AddSingleton(comp);
         services.AddSingleton(prov);
         services.AddSingleton(cert);
         services.AddSingleton(inv);
@@ -39,7 +43,7 @@ public static class FleetRegistration
             return false;
         }
 
-        var errors = fleet.Assets.Validate().Concat(inv.Validate()).Concat(cert.Enabled ? cert.Validate() : []).ToList();
+        var errors = fleet.Assets.Validate().Concat(inv.Validate()).Concat(cert.Enabled ? cert.Validate() : []).Concat(comp.Enabled ? comp.Validate() : []).ToList();
         if (errors.Count > 0)
         {
             throw new InvalidOperationException("Fleet management configuration is invalid: " + string.Join(" ", errors));
@@ -73,6 +77,20 @@ public static class FleetRegistration
             services.AddSingleton<IReleaseItemVerifier>(sp => new CatalogueItemVerifier(sp.GetService<FirmwareCatalogue>(), sp.GetService<BaselineService>()));
             services.AddSingleton<ChangeService>();
             services.AddSingleton<ReleaseService>();
+        }
+
+        if (comp.Enabled)
+        {
+            services.AddSingleton<IComplianceStore>(new SqlComplianceStore(connectionString));
+            services.AddSingleton<IVendorStore>(new SqlVendorStore(connectionString));
+            services.AddSingleton<IComplianceSource>(sp => new FleetComplianceSource(sp.GetRequiredService<AssetService>(), sp.GetRequiredService<InventoryService>(), sp.GetService<FirmwareCatalogue>(),
+                sp.GetService<BaselineService>(), sp.GetService<CertificateService>(), sp.GetRequiredService<IVendorStore>(), sp.GetRequiredService<TimeProvider>()));
+            services.AddSingleton<ComplianceService>();
+            services.AddSingleton<VendorService>();
+            if (comp.SnapshotInterval > TimeSpan.Zero)
+            {
+                services.AddHostedService<ComplianceSnapshotJob>();
+            }
         }
 
         if (inv.Enabled)
@@ -118,6 +136,32 @@ public sealed class InventorySyncJob(InventoryService service, IInventorySource 
             catch (Exception ex)
             {
                 log.LogError(ex, "Inventory sync failed; it will try again at the next interval.");
+            }
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+}
+
+/// <summary>Saves a compliance snapshot for every bank at the configured interval. Reads fleet records only; never contacts a terminal.</summary>
+public sealed class ComplianceSnapshotJob(ComplianceService service, ComplianceOptions options, ILogger<ComplianceSnapshotJob> log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(options.SnapshotInterval);
+        do
+        {
+            try
+            {
+                var taken = await service.TakeSnapshotsAsync("compliance-job", FleetScope.All, stoppingToken);
+                log.LogInformation("Compliance snapshots saved for {Count} banks.", taken.Count);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Compliance snapshot failed; it will try again at the next interval.");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));

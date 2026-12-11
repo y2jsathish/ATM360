@@ -1,6 +1,6 @@
 # Phase 18: Fleet Management Platform
 
-Status: **18A (asset repository, merged), 18B and 18C (inventory, see [PHASE-18B-18C-INVENTORY.md](PHASE-18B-18C-INVENTORY.md)). 18D and 18E (firmware and configuration, see [PHASE-18D-18E-FIRMWARE-CONFIGURATION.md](PHASE-18D-18E-FIRMWARE-CONFIGURATION.md)). 18F (certificates, see [PHASE-18F-CERTIFICATES.md](PHASE-18F-CERTIFICATES.md)). 18G and 18H (provisioning and decommissioning, see [PHASE-18G-18H-PROVISIONING.md](PHASE-18G-18H-PROVISIONING.md)). 18I and 18N (release and change management, see [PHASE-18I-18N-RELEASE-CHANGE.md](PHASE-18I-18N-RELEASE-CHANGE.md)). 18J to 18M and 18O are designed here and delivered in later pull requests, one reviewable PR each.**
+Status: **18A (asset repository, merged), 18B and 18C (inventory, see [PHASE-18B-18C-INVENTORY.md](PHASE-18B-18C-INVENTORY.md)). 18D and 18E (firmware and configuration, see [PHASE-18D-18E-FIRMWARE-CONFIGURATION.md](PHASE-18D-18E-FIRMWARE-CONFIGURATION.md)). 18F (certificates, see [PHASE-18F-CERTIFICATES.md](PHASE-18F-CERTIFICATES.md)). 18G and 18H (provisioning and decommissioning, see [PHASE-18G-18H-PROVISIONING.md](PHASE-18G-18H-PROVISIONING.md)). 18I and 18N (release and change management, see [PHASE-18I-18N-RELEASE-CHANGE.md](PHASE-18I-18N-RELEASE-CHANGE.md)). 18J and 18M (compliance and vendor management, see [PHASE-18J-18M-COMPLIANCE-VENDORS.md](PHASE-18J-18M-COMPLIANCE-VENDORS.md)). 18K, 18L and 18O are designed here and delivered in later pull requests, one reviewable PR each.**
 
 Phase 18 turns ATM360 from a monitoring and remote-operations platform into a fleet management platform: what we own (assets, hardware, software, firmware, certificates), what state it should be in (configuration, compliance, releases), and how it gets there and out again (provisioning, decommissioning, change control). It extends the existing platform and does not replace any part of it.
 
@@ -28,7 +28,7 @@ Diebold Nixdorf, NCR, Hyosung, GRG and OKI, plus GenericXfs. Values match `ref.V
 | 4 | 18F Certificates | `ATM360.CertificateManagement` | `24_Certificates.sql` | Inventory, expiry and lifecycle workflow, renewal tracking (no private keys held) |
 | 5 | 18G Provisioning, 18H Decommissioning | `ATM360.Provisioning` | `25_Provisioning.sql` | Workflow engine with approvals, checklists, evidence |
 | 6 | 18I Release, 18N Change | `ATM360.Provisioning` | `26_Release_Change.sql` | Release trains, rings, change requests, freeze windows |
-| 7 | 18J Compliance, 18M Vendor | `ATM360.Compliance` | `27_Compliance_Vendor.sql` | Rules and evidence, vendor and contract records |
+| 7 | 18J Compliance, 18M Vendor | `ATM360.Compliance` | `27_Compliance_Vendors.sql` | Rules and evidence, vendor and contract records |
 | 8 | 18K Fleet health, 18L Capacity | `ATM360.CapacityPlanning` | `28_FleetHealth_Capacity.sql` | Roll-ups over Status Projection, growth and refresh forecasts |
 | 9 | 18O Reporting, WPF screens, guides | `ATM360.FleetReporting` | `29_Reporting.sql` | Report framework, scheduled reports, dashboard screens, deployment, operations and security guides, production checklist |
 
