@@ -11,6 +11,7 @@ using Atm360.Api.Live;
 using Atm360.Api.Security;
 using Atm360.Api.Services;
 using Atm360.CommandGateway;
+using Atm360.Integrations;
 using Atm360.Server.Data;
 using Microsoft.AspNetCore.Authentication.Certificate;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -105,7 +106,13 @@ if (apiOptions.Features.DashboardHub)
 
 services.AddSingleton<IAuthorizationHandler, MinimumRoleHandler>();
 // The alert engine runs inside the API process when Alerting:Enabled (leader-elected, so extra API nodes stand by). Its live-feed pushes need the hub.
-services.AddAtm360Alerting<HubAlertSink>(builder.Configuration);
+services.AddAtm360Alerting<IntegrationAlertSink>(builder.Configuration);
+// Phase 17N: outbound enterprise integrations (Teams, ServiceNow, Remedy, Splunk, Azure Monitor, Syslog, Email, Webhook), off unless RemoteOperations:Integrations:Enabled.
+var integrations = services.AddAtm360Integrations(builder.Configuration);
+if (integrations)
+{
+    IntegrationFeeders.WrapAuditSink(services);
+}
 // The ATM health scoring service runs the same way when HealthScoring:Enabled.
 services.AddAtm360HealthScoring(builder.Configuration);
 services.AddAtm360StatusDerivation(builder.Configuration);
@@ -235,6 +242,11 @@ if (apiOptions.Features.Api)
     if (remoteOps)
     {
         read.MapOperationsEndpoints();
+    }
+
+    if (integrations)
+    {
+        read.MapIntegrationEndpoints();
     }
 }
 

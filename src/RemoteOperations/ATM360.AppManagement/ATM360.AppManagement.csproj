@@ -7,6 +7,8 @@
   <ItemGroup>
     <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
     <ProjectReference Include="..\ATM360.ServiceManagement\ATM360.ServiceManagement.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ATM360.AppManagement.Tests" />

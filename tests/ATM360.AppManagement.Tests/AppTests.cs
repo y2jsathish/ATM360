@@ -151,3 +151,61 @@ public class AppTests
         Assert.Equal(2, g.Count);   // too old, and its worker is missing
     }
 }
+
+public class VynamicViewTests
+{
+    private sealed class Rec : IVynamicViewReporter
+    {
+        public List<string> Log { get; } = [];
+
+        public void Raised(string condition, string detail) => Log.Add("raise " + condition);
+
+        public void Cleared(string condition, string detail) => Log.Add("clear " + condition);
+    }
+
+    private static AppStatus S(bool healthy, VersionVerdict v = VersionVerdict.Compatible) => new("VynamicViewComponent", ServiceRunState.Running, 1, "5.2", v, 200, healthy);
+
+    [Fact]
+    public void A_single_bad_sample_does_not_raise_two_in_a_row_do_and_one_good_sample_clears()
+    {
+        var rec = new Rec();
+        var t = new VynamicViewTracker(2, rec);
+        t.Observe(VynamicViewEvaluator.Evaluate(S(false)));
+        Assert.Empty(rec.Log);
+        t.Observe(VynamicViewEvaluator.Evaluate(S(false)));
+        t.Observe(VynamicViewEvaluator.Evaluate(S(false)));
+        Assert.Equal(["raise VynamicViewDown"], rec.Log);
+        t.Observe(VynamicViewEvaluator.Evaluate(S(true)));
+        Assert.Equal(["raise VynamicViewDown", "clear VynamicViewDown"], rec.Log);
+    }
+
+    [Fact]
+    public void A_flapping_service_never_raises()
+    {
+        var rec = new Rec();
+        var t = new VynamicViewTracker(2, rec);
+        for (var i = 0; i < 10; i++)
+        {
+            t.Observe(VynamicViewEvaluator.Evaluate(S(i % 2 == 0)));
+        }
+
+        Assert.Empty(rec.Log);
+    }
+
+    [Fact]
+    public void Version_outside_the_tested_range_raises_incompatible_but_not_down()
+    {
+        var rec = new Rec();
+        var t = new VynamicViewTracker(1, rec);
+        t.Observe(VynamicViewEvaluator.Evaluate(S(true, VersionVerdict.TooNew)));
+        Assert.Equal(["raise VynamicViewIncompatible"], rec.Log);
+    }
+
+    [Fact]
+    public void Not_configured_is_not_a_problem()
+    {
+        var r = VynamicViewEvaluator.Evaluate(null);
+        Assert.False(r.Down);
+        Assert.False(r.Incompatible);
+    }
+}

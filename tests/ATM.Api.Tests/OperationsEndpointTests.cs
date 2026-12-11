@@ -497,3 +497,51 @@ public class SqlCommandStoreTests
         Assert.True((await audit.VerifyAsync(default)).Intact);
     }
 }
+
+public class IntegrationFeederTests
+{
+    private sealed class Pub : Atm360.Integrations.IIntegrationPublisher
+    {
+        public List<Atm360.Integrations.IntegrationEvent> Got { get; } = [];
+
+        public void Publish(Atm360.Integrations.IntegrationEvent e) => Got.Add(e);
+    }
+
+    [Fact]
+    public async Task Failures_and_security_blocks_are_published_and_routine_audit_rows_are_not()
+    {
+        var pub = new Pub();
+        var inner = new Atm360.RemoteOperations.InMemoryAuditSink();
+        var audit = new Atm360.RemoteOperations.HashChainAuditService(new Atm360.Api.Services.IntegrationAuditSink(inner, pub, TimeProvider.System), new byte[32], TimeProvider.System);
+        foreach (var action in new[] { "CommandSubmitted", "CommandCompleted", "CommandFailed", "ProhibitedCommandBlocked", "CommandDelivered" })
+        {
+            await audit.AppendAsync(new Atm360.RemoteOperations.AuditEntry(action, "x", "System", Guid.NewGuid(), Guid.NewGuid(), "ATM1", "detail card 4111 1111 1111 1111"), default);
+        }
+
+        Assert.Equal([Atm360.Integrations.IntegrationKind.CommandOutcome, Atm360.Integrations.IntegrationKind.SecurityBlock], pub.Got.Select(e => e.Kind));
+        Assert.DoesNotContain("4111", pub.Got[0].Summary);
+        Assert.Equal(5, (await inner.ReadAllAsync(default)).Count);   // the trail itself is untouched
+        Assert.True(Atm360.RemoteOperations.HashChainAuditService.Verify(await inner.ReadAllAsync(default), new byte[32]).Intact);
+    }
+
+    [Fact]
+    public async Task A_publisher_that_throws_never_fails_the_audit_write()
+    {
+        var audit = new Atm360.RemoteOperations.HashChainAuditService(new Atm360.Api.Services.IntegrationAuditSink(new Atm360.RemoteOperations.InMemoryAuditSink(), new Boom(), TimeProvider.System), new byte[32], TimeProvider.System);
+        await audit.AppendAsync(new Atm360.RemoteOperations.AuditEntry("CommandFailed", "x", "System", Guid.NewGuid()), default);
+    }
+
+    private sealed class Boom : Atm360.Integrations.IIntegrationPublisher
+    {
+        public void Publish(Atm360.Integrations.IntegrationEvent e) => throw new InvalidOperationException();
+    }
+
+    [Fact]
+    public void The_same_alert_change_gets_the_same_event_id_and_a_different_change_does_not()
+    {
+        var a = Guid.NewGuid();
+        var id1 = Atm360.Api.Services.IntegrationAlertSink.DeterministicId(a, Atm360.Integrations.IntegrationKind.AlertRaised, 1, 4);
+        Assert.Equal(id1, Atm360.Api.Services.IntegrationAlertSink.DeterministicId(a, Atm360.Integrations.IntegrationKind.AlertRaised, 1, 4));
+        Assert.NotEqual(id1, Atm360.Api.Services.IntegrationAlertSink.DeterministicId(a, Atm360.Integrations.IntegrationKind.AlertEscalated, 1, 5));
+    }
+}
