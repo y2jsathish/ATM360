@@ -263,6 +263,10 @@ if (apiOptions.Features.Api)
     if (fleet)
     {
         read.MapFleetEndpoints();
+        if (builder.Configuration.GetValue<bool>("FleetManagement:Firmware:Enabled"))
+        {
+            read.MapFleetFirmwareEndpoints();   // Phase 18D/18E
+        }
     }
 }
 

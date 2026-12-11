@@ -52,6 +52,8 @@ public static partial class InventorySummary
         return 0;
     }
 
+    public static bool HasNumber(string? v) => Parts(v).Length > 0;
+
     private static long[] Parts(string? v) => string.IsNullOrWhiteSpace(v) ? [] : [.. Digits().Matches(v).Select(m => m.Length > 15 ? long.MaxValue : long.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture))];
 
     [GeneratedRegex("[0-9]+")]

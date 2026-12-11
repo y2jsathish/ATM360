@@ -28,3 +28,17 @@
 | [ ] | `SqlAssetStore`, `SqlLocationStore`, `SqlInventoryStore`, `SqlInventorySource` tested against SQL Server (duplicate serial, version conflict, scope filter, batch paging) | No SQL tests exist yet |
 | [ ] | Inventory sync run time measured on a copy of a large fleet; content-hash skip added if needed | Never measured |
 | [ ] | Second-approver workflow for retiring assets | Arrives with 18H/18N |
+
+## 18D/18E Firmware and configuration
+
+| Done | Item | Evidence or owner |
+|---|---|---|
+| [x] | Off unless `FleetManagement:Firmware:Enabled`; endpoints do not exist otherwise | `FleetFirmwareEndpointTests` (written, not yet run) |
+| [x] | A release or baseline is approved by someone other than its creator; the approver comes from the token | `FirmwareTests`, `BaselineTests`, `FleetFirmwareEndpointTests` (written, not yet run) |
+| [x] | Revoked release in use is flagged; deprecated and draft releases are never recommended; minimum start version honoured | `FirmwareTests` (written, not yet run) |
+| [x] | Model and script have no financial or secret fields and no DELETE grant | `FirmwareBoundaryTests` (written, not yet run) |
+| [ ] | `db/23_Firmware_Configuration.sql` applied to SQL Server | DBA. Never run |
+| [ ] | `SqlFirmwareStore` and `SqlBaselineStore` tested against SQL Server | No SQL tests exist yet |
+| [ ] | Firmware file store and who may read it decided; `StorageRef` convention agreed | Security and vendor owners |
+| [ ] | Decide whether baselines must be per bank | Product |
+| [ ] | Advice and drift measured on a large fleet; database-side roll-up if needed | Never measured |

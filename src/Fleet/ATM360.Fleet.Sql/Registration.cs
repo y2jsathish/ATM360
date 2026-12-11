@@ -1,4 +1,5 @@
 using Atm360.AssetManagement;
+using Atm360.FirmwareManagement;
 using Atm360.Inventory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,8 +21,11 @@ public static class FleetRegistration
         configuration.GetSection(FleetManagementOptions.SectionName).Bind(fleet);
         var inv = new InventoryOptions();
         configuration.GetSection($"{FleetManagementOptions.SectionName}:Inventory").Bind(inv);
+        var fw = new FirmwareManagementOptions();
+        configuration.GetSection($"{FleetManagementOptions.SectionName}:Firmware").Bind(fw);
         services.AddSingleton(fleet);
         services.AddSingleton(inv);
+        services.AddSingleton(fw);
         if (!fleet.Enabled)
         {
             return false;
@@ -38,6 +42,14 @@ public static class FleetRegistration
         services.AddSingleton<IInventoryStore>(new SqlInventoryStore(connectionString));
         services.AddSingleton<AssetService>();
         services.AddSingleton<InventoryService>();
+        if (fw.Enabled)
+        {
+            services.AddSingleton<IFirmwareStore>(new SqlFirmwareStore(connectionString));
+            services.AddSingleton<IBaselineStore>(new SqlBaselineStore(connectionString));
+            services.AddSingleton<FirmwareCatalogue>();
+            services.AddSingleton<BaselineService>();
+        }
+
         if (inv.Enabled)
         {
             services.AddSingleton<IInventorySource>(sp => new SqlInventorySource(connectionString, sp.GetRequiredService<TimeProvider>()));
