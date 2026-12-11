@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ATM360 Lab MSI (WiX Toolset v4 / v5). NOT BUILT OR INSTALLED by the environment that wrote it: no WiX, no Windows. Treat the first build as a test.
+  Build: deploy\atm\Build-AtmPackage.ps1 (passes ProductVersion and StageDir). Silent install: msiexec /i ATM360-lab-<v>-win-x86.msi /qn /norestart /l*v install.log
+  Always install through Install-Atm360Lab.ps1: it validates the client certificate and writes the site configuration before the service is started.
+
+  What the MSI does:   copies files, registers the 32-bit service ATM360Agent (start type "demand": it is never started unconfigured), keeps ProgramData\ATM360.
+  What it does not:    write site configuration, touch certificates, start the service, or change anything on the ATM application or the XFS layer.
+  Upgrade:             MajorUpgrade with the same UpgradeCode; a downgrade is refused (use Rollback-Atm360Lab.ps1).
+  Rollback:            Windows Installer rolls a failed install or upgrade back by itself.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="ATM360 Lab" Manufacturer="ATM360" Version="$(var.ProductVersion)" UpgradeCode="6C1B3E0A-7D52-4B8E-9A47-3F1C2D5E8A10"
+           Scope="perMachine" InstallerVersion="500" Language="1033" Compressed="yes">
+    <SummaryInformation Description="ATM360 Agent, XFS Explorer and vendor certification tools for a read-only ATM lab machine" />
+    <MajorUpgrade DowngradeErrorMessage="A newer ATM360 Lab is already installed. To go back, run Rollback-Atm360Lab.ps1." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFilesFolder">
+      <Directory Id="ManufacturerDir" Name="ATM360">
+        <Directory Id="INSTALLFOLDER" Name="Lab">
+          <Files Include="$(var.StageDir)\root\**" />
+          <Directory Id="AgentDir" Name="Agent">
+            <Files Include="$(var.StageDir)\agent\**">
+              <Exclude Files="$(var.StageDir)\agent\ATM360.Agent.exe" />
+            </Files>
+          </Directory>
+          <Directory Id="ExplorerDir" Name="XfsExplorer">
+            <Files Include="$(var.StageDir)\explorer\**" />
+          </Directory>
+          <Directory Id="CertificationDir" Name="VendorCertification">
+            <Files Include="$(var.StageDir)\certification\**" />
+          </Directory>
+          <Directory Id="ScriptsDir" Name="scripts">
+            <Files Include="$(var.StageDir)\scripts\**" />
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="DataDir" Name="ATM360" />
+    </StandardDirectory>
+
+    <!-- Agent: the service executable gets its own component so the service can be attached to it. -->
+    <Component Id="AgentExe" Directory="AgentDir">
+      <File Id="AgentExeFile" Source="$(var.StageDir)\agent\ATM360.Agent.exe" KeyPath="yes" />
+      <ServiceInstall Id="AgentService" Name="ATM360Agent" DisplayName="ATM360 Agent"
+                      Description="Monitors ATM hardware through CEN/XFS (read-only) and records events for ATM360."
+                      Type="ownProcess" Start="demand" ErrorControl="normal" Vital="yes" Account="LocalSystem" />
+      <ServiceControl Id="AgentServiceControl" Name="ATM360Agent" Stop="both" Remove="uninstall" Wait="yes" />
+    </Component>
+
+    <!-- Data folder survives uninstall (logs, journal, local settings); only Uninstall-Atm360Lab.ps1 -RemoveData deletes it. -->
+    <Component Id="DataFolder" Directory="DataDir" Permanent="yes">
+      <CreateFolder />
+    </Component>
+    <Component Id="VersionKey" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\ATM360\Lab" Name="Version" Value="$(var.ProductVersion)" Type="string" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\ATM360\Lab" Name="InstallFolder" Value="[INSTALLFOLDER]" Type="string" />
+    </Component>
+
+    <!-- No explicit Feature: WiX puts every component in one default feature, so file harvesting needs no group reference. -->
+  </Package>
+</Wix>
