@@ -310,3 +310,25 @@ public sealed class RegistryCatalogTests
         Assert.Equal("CDM", svc.ClassText);
     }
 }
+
+public sealed class RegistryRootTests
+{
+    private sealed class NoFiles : Atm360.Xfs.Platform.Discovery.IXfsFileProbe
+    {
+        public string? Resolve(string nameOrPath, IReadOnlyList<string> extraDirectories) => null;
+
+        public Atm360.Xfs.Platform.Discovery.XfsFileFacts? Describe(string path) => null;
+    }
+
+    [Fact]
+    public void Only_the_configured_roots_are_read()
+    {
+        var reg = new Atm360.Xfs.Platform.Registry.InMemoryXfsRegistry()
+            .Set(Atm360.Xfs.Platform.Registry.XfsRegistryViewKind.Native64, @"SOFTWARE\XFS\LOGICAL_SERVICES\A", new Dictionary<string, string> { ["class"] = "IDC" })
+            .Set(Atm360.Xfs.Platform.Registry.XfsRegistryViewKind.UsersDefault, @"XFS\LOGICAL_SERVICES\B", new Dictionary<string, string> { ["class"] = "CDM" })
+            .Set(Atm360.Xfs.Platform.Registry.XfsRegistryViewKind.Native64, @"SOFTWARE\Vendor\XFS\LOGICAL_SERVICES\C", new Dictionary<string, string> { ["class"] = "PTR" });
+
+        Assert.Equal(["B"], new Atm360.Xfs.Platform.Registry.XfsRegistryCatalog(reg, new NoFiles(), [@"HKU\.DEFAULT\XFS"]).LogicalServiceNames());
+        Assert.Equal(["A", "C"], new Atm360.Xfs.Platform.Registry.XfsRegistryCatalog(reg, new NoFiles(), [@"HKLM\SOFTWARE\XFS", @"HKLM\SOFTWARE\Vendor\XFS", @"HKU\Other\XFS", "bad"]).LogicalServiceNames());
+    }
+}
