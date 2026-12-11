@@ -61,7 +61,8 @@ public sealed class AgentLifecycleService(
     Atm360.Xfs.Platform.Discovery.IXfsEnvironmentDiscovery? xfsDiscovery = null,
     Microsoft.Extensions.Options.IOptions<Atm360.Monitoring.MonitoringOptions>? monitoring = null,
     Atm360.Xfs.Platform.Registry.IXfsRegistryReader? xfsRegistry = null,
-    Atm360.Xfs.Platform.Discovery.IXfsFileProbe? files = null) : IHostedService
+    Atm360.Xfs.Platform.Discovery.IXfsFileProbe? files = null,
+    Atm360.Xfs.Platform.Configuration.XfsPlatformOptions? xfsOptions = null) : IHostedService
 {
     private CancellationTokenRegistration _stopping;
 
@@ -89,7 +90,7 @@ public sealed class AgentLifecycleService(
 
             if (monitoring is not null && xfsRegistry is not null && files is not null)
             {
-                var known = new Atm360.Xfs.Platform.Registry.XfsRegistryCatalog(xfsRegistry, files).LogicalServiceNames();
+                var known = new Atm360.Xfs.Platform.Registry.XfsRegistryCatalog(xfsRegistry, files, xfsOptions?.RegistrySearchRoots).LogicalServiceNames();
                 foreach (var message in XfsLogicalNameAudit.Check([.. monitoring.Value.Devices.Select(d => d.LogicalName)], known))
                 {
                     logger.LogWarning("XFS environment: {Warning}", message);

@@ -14,7 +14,7 @@ public sealed record XfsRegistryHiveView(string Hive, string View, bool KeyPrese
 /// LOGICAL_SERVICES and SERVICE_PROVIDERS. Standard key names are used; value-name spellings vary between vendors, so several candidates are
 /// accepted. Read-only. Used by the Agent (logical-name validation) and the Explorer (certification evidence).
 /// </summary>
-public sealed class XfsRegistryCatalog(IXfsRegistryReader registry, IXfsFileProbe files)
+public sealed class XfsRegistryCatalog(IXfsRegistryReader registry, IXfsFileProbe files, IReadOnlyList<string>? searchRoots = null)
 {
     public const string XfsRoot = @"SOFTWARE\XFS";
     public const string UserRoot = "XFS";
@@ -29,13 +29,15 @@ public sealed class XfsRegistryCatalog(IXfsRegistryReader registry, IXfsFileProb
     public IReadOnlyList<XfsRegistryHiveView> Scan(IEnumerable<string>? dllSearchDirectories = null)
     {
         var dirs = dllSearchDirectories?.ToList() ?? [];
-        XfsRegistryHiveView[] views =
-        [
-            ScanOne(XfsRegistryViewKind.Native64, @"HKLM\SOFTWARE\XFS", XfsRoot, dirs),
-            ScanOne(XfsRegistryViewKind.Wow6432, @"HKLM\SOFTWARE\WOW6432Node\XFS (32-bit view)", XfsRoot, dirs),
-            ScanOne(XfsRegistryViewKind.UsersDefault, @"HKU\.DEFAULT\XFS", UserRoot, dirs),
-            ScanOne(XfsRegistryViewKind.CurrentUser, @"HKCU\XFS", UserRoot, dirs),
-        ];
+        var views = searchRoots is null
+            ? new[]
+            {
+                ScanOne(XfsRegistryViewKind.Native64, @"HKLM\SOFTWARE\XFS", XfsRoot, dirs),
+                ScanOne(XfsRegistryViewKind.Wow6432, @"HKLM\SOFTWARE\WOW6432Node\XFS (32-bit view)", XfsRoot, dirs),
+                ScanOne(XfsRegistryViewKind.UsersDefault, @"HKU\.DEFAULT\XFS", UserRoot, dirs),
+                ScanOne(XfsRegistryViewKind.CurrentUser, @"HKCU\XFS", UserRoot, dirs),
+            }
+            : searchRoots.Select(r => ScanConfigured(r, dirs)).OfType<XfsRegistryHiveView>().ToArray();
 
         // Logical services kept under a user hive have no SERVICE_PROVIDERS beside them: link to the providers found in HKLM.
         var allProviders = views.SelectMany(v => v.Providers).ToList();
@@ -51,6 +53,27 @@ public sealed class XfsRegistryCatalog(IXfsRegistryReader registry, IXfsFileProb
                 ],
             }),
         ];
+    }
+
+    /// <summary>One configured root (<c>Xfs:RegistrySearchRoots</c>). Null when the entry cannot be read (bad syntax or a user hive other than .DEFAULT).</summary>
+    private XfsRegistryHiveView? ScanConfigured(string text, List<string> dirs)
+    {
+        if (!Configuration.XfsRegistryRoot.TryParse(text, out var root))
+        {
+            return null;
+        }
+
+        const string Wow = @"SOFTWARE\WOW6432Node\";
+        return root.Hive switch
+        {
+            "HKLM" when root.SubKey.StartsWith(Wow, StringComparison.OrdinalIgnoreCase) =>
+                ScanOne(XfsRegistryViewKind.Wow6432, text + " (32-bit view)", "SOFTWARE\\" + root.SubKey[Wow.Length..], dirs),
+            "HKLM" => ScanOne(XfsRegistryViewKind.Native64, text, root.SubKey, dirs),
+            "HKU" when root.SubKey.StartsWith(@".DEFAULT\", StringComparison.OrdinalIgnoreCase) =>
+                ScanOne(XfsRegistryViewKind.UsersDefault, text, root.SubKey[@".DEFAULT\".Length..], dirs),
+            "HKCU" => ScanOne(XfsRegistryViewKind.CurrentUser, text, root.SubKey, dirs),
+            _ => null,
+        };
     }
 
     /// <summary>The logical service names found in any view, distinct, in registry order.</summary>
