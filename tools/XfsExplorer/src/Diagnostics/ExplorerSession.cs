@@ -262,7 +262,7 @@ public sealed class ExplorerSession : IAsyncDisposable
 
         await EventMonitor.RegisterAsync(session, Atm360.Xfs.XfsEventClass.All, ct).ConfigureAwait(false);
         _ = _registered.Add(logicalName);
-        EventDiagnostics = $"WFSRegister ok for {logicalName}; event window 0x{window:X} ({mode}); message loop: {loop}. If no event ever arrives, restart with the environment variable ATM360_XFS_WINDOW=toplevel.";
+        EventDiagnostics = $"WFSRegister ok for {logicalName}; event window 0x{window:X} ({mode}); message loop: {loop}. If no event ever arrives, restart with ATM360_XFS_WINDOW=messageonly to compare.";
         Trace.Record(TraceKind.Note, logicalName, EventDiagnostics);
     }
 

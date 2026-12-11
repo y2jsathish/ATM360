@@ -48,8 +48,9 @@ public partial class App : Application
             }
 
             Log.Information("XFS manager DLL: {Dll}", xfsDll ?? "(not found, Windows search order will be used)");
-            // Some XFS managers do not post to message-only windows. ATM360_XFS_WINDOW=toplevel switches to a hidden top-level window.
-            var messageOnly = !string.Equals(Environment.GetEnvironmentVariable("ATM360_XFS_WINDOW"), "toplevel", StringComparison.OrdinalIgnoreCase);
+            // The DN200V manager posts nothing to a message-only window (field export 132757), so the default is a hidden top-level window.
+            // ATM360_XFS_WINDOW=messageonly switches back.
+            var messageOnly = string.Equals(Environment.GetEnvironmentVariable("ATM360_XFS_WINDOW"), "messageonly", StringComparison.OrdinalIgnoreCase);
             Log.Information("XFS event window: {Mode}", messageOnly ? "message-only" : "hidden top-level");
             var host = ExplorerXfsHost.CreateForWindows(xfsDll, new SafetyAuditLog(), loggers, messageOnly);
             var store = new ExplorerStore(paths.Database);
