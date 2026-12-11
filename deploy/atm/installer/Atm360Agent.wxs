@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ATM360 Agent-only MSI for production ATMs (WiX Toolset v4 / v5). NOT BUILT OR INSTALLED by the environment that wrote it: no WiX, no Windows. Treat the first build as a test.
+  Build: deploy\atm\Build-AgentOnlyPackage.ps1 (passes ProductVersion and StageDir). Install through Install-Atm360AgentOnly.ps1, which validates the site
+  configuration first and verifies health (with automatic rollback) afterwards.
+
+  Contents:   the Agent (self-contained win-x86), its default appsettings.json, the install/verify/rollback scripts, the empty data folder, a version key.
+  Excluded:   XFS Explorer, vendor certification tool, XFS simulator, vendor-lab files, certificate generators, sample data.
+  The MSI:    registers the 32-bit service ATM360Agent with start type "demand" (never started unconfigured). It writes no configuration, touches no certificate,
+              does not start the service and changes nothing on the ATM application or the XFS layer.
+  Exclusive:  refuses to install on a machine that has the lab MSI (same service name); the lab MSI refuses the reverse.
+  Upgrade:    MajorUpgrade with this product's own UpgradeCode; a downgrade is refused (use Rollback-Atm360AgentOnly.ps1).
+  Rollback:   Windows Installer rolls a failed install or upgrade back by itself; Rollback-Atm360AgentOnly.ps1 handles a failed health check.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="ATM360 Agent" Manufacturer="ATM360" Version="$(var.ProductVersion)" UpgradeCode="B7E2D9C4-5A18-4F63-8C0D-2E94A1F7B635"
+           Scope="perMachine" InstallerVersion="500" Language="1033" Compressed="yes">
+    <SummaryInformation Description="ATM360 Agent: read-only CEN/XFS device monitoring for a production ATM" />
+    <MajorUpgrade DowngradeErrorMessage="A newer ATM360 Agent is already installed. To go back, run Rollback-Atm360AgentOnly.ps1." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="LABINSTALLED">
+      <RegistrySearch Id="LabVersionSearch" Root="HKLM" Key="SOFTWARE\ATM360\Lab" Name="Version" Type="raw" />
+    </Property>
+    <Launch Condition="NOT LABINSTALLED" Message="ATM360 Lab is installed on this machine and uses the same service name. Uninstall it first (Uninstall-Atm360Lab.ps1)." />
+
+    <StandardDirectory Id="ProgramFilesFolder">
+      <Directory Id="ManufacturerDir" Name="ATM360">
+        <Directory Id="INSTALLFOLDER" Name="Agent">
+          <Files Include="$(var.StageDir)\agent\**">
+            <Exclude Files="$(var.StageDir)\agent\ATM360.Agent.exe" />
+          </Files>
+          <Directory Id="ScriptsDir" Name="scripts">
+            <Files Include="$(var.StageDir)\scripts\**" />
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="DataDir" Name="ATM360" />
+    </StandardDirectory>
+
+    <!-- The service executable gets its own component so the service can be attached to it. -->
+    <Component Id="AgentExe" Directory="INSTALLFOLDER">
+      <File Id="AgentExeFile" Source="$(var.StageDir)\agent\ATM360.Agent.exe" KeyPath="yes" />
+      <ServiceInstall Id="AgentService" Name="ATM360Agent" DisplayName="ATM360 Agent"
+                      Description="Monitors ATM hardware through CEN/XFS (read-only) and records events for ATM360."
+                      Type="ownProcess" Start="demand" ErrorControl="normal" Vital="yes" Account="LocalSystem" />
+      <ServiceControl Id="AgentServiceControl" Name="ATM360Agent" Stop="both" Remove="uninstall" Wait="yes" />
+    </Component>
+
+    <!-- Data folder survives uninstall (logs, journal, site configuration); only Uninstall with -RemoveData deletes it. -->
+    <Component Id="DataFolder" Directory="DataDir" Permanent="yes">
+      <CreateFolder />
+    </Component>
+    <Component Id="VersionKey" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\ATM360\AgentOnly" Name="Version" Value="$(var.ProductVersion)" Type="string" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\ATM360\AgentOnly" Name="InstallFolder" Value="[INSTALLFOLDER]" Type="string" />
+    </Component>
+  </Package>
+</Wix>

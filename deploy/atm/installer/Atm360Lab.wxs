@@ -16,6 +16,11 @@
     <MajorUpgrade DowngradeErrorMessage="A newer ATM360 Lab is already installed. To go back, run Rollback-Atm360Lab.ps1." />
     <MediaTemplate EmbedCab="yes" />
 
+    <Property Id="AGENTONLYINSTALLED">
+      <RegistrySearch Id="AgentOnlyVersionSearch" Root="HKLM" Key="SOFTWARE\ATM360\AgentOnly" Name="Version" Type="raw" />
+    </Property>
+    <Launch Condition="NOT AGENTONLYINSTALLED" Message="The ATM360 Agent-only package is installed on this machine and uses the same service name. Uninstall it first." />
+
     <StandardDirectory Id="ProgramFilesFolder">
       <Directory Id="ManufacturerDir" Name="ATM360">
         <Directory Id="INSTALLFOLDER" Name="Lab">
