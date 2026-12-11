@@ -1,0 +1,121 @@
+# Builds the Agent-only MSI on a Windows runner and rehearses install, upgrade, downgrade refusal and uninstall at the MSI level on the (ephemeral) runner.
+# It runs on pull requests that touch the Agent or its packaging, and on demand. It deploys nothing and signs nothing. First run may need fixes.
+name: agent-msi
+on:
+  pull_request:
+    paths:
+      - 'deploy/atm/**'
+      - 'src/Host/**'
+      - 'src/Xfs/**'
+      - '.github/workflows/agent-msi.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: agent-msi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  msi:
+    name: Agent-only MSI (build, install, upgrade, uninstall)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install WiX
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix --version
+
+      # The offline package tests also run under Windows PowerShell 5.1, the shell an ATM image has.
+      - name: Package tests under Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy/atm/tests/Test-AgentOnlyPackage.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Test-AgentOnlyPackage.ps1 failed under Windows PowerShell 5.1" }
+
+      - name: Build version 0.1.0 (staged tree, zip and MSI)
+        shell: pwsh
+        run: ./deploy/atm/Build-AgentOnlyPackage.ps1 -Version "0.1.0-ci.${{ github.run_number }}" -OutputRoot "$env:RUNNER_TEMP\out"
+      - name: Build version 0.2.0 (for the upgrade rehearsal)
+        shell: pwsh
+        run: ./deploy/atm/Build-AgentOnlyPackage.ps1 -Version "0.2.0-ci.${{ github.run_number }}" -OutputRoot "$env:RUNNER_TEMP\out"
+
+      - name: Validate the artifacts
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'out'
+          foreach ($v in "0.1.0-ci.${{ github.run_number }}", "0.2.0-ci.${{ github.run_number }}") {
+            $msi = Join-Path $out "ATM360-agent-$v-win-x86.msi"
+            if (-not (Test-Path $msi)) { throw "MSI not built: $msi" }
+            $sumLine = (Get-Content "$msi.sha256" -Raw).Trim()
+            $want = ($sumLine -split '\s+')[0]
+            if ((Get-FileHash $msi -Algorithm SHA256).Hash.ToLower() -ne $want) { throw "SHA-256 mismatch for $msi" }
+            "{0}: {1:N1} MB" -f (Split-Path $msi -Leaf), ((Get-Item $msi).Length / 1MB)
+            # administrative extract: what would be installed, without installing it
+            $x = Join-Path $env:RUNNER_TEMP "extract-$v"
+            $p = Start-Process msiexec -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$x`"" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "administrative extract failed ($($p.ExitCode))" }
+            $exe = Get-ChildItem $x -Recurse -Filter 'ATM360.Agent.exe' | Select-Object -First 1
+            if (-not $exe) { throw 'ATM360.Agent.exe is not in the MSI' }
+            $bytes = [IO.File]::ReadAllBytes($exe.FullName); $pe = [BitConverter]::ToInt32($bytes, 0x3C); $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+            if ($machine -ne 0x14c) { throw ("ATM360.Agent.exe is not x86 (machine 0x{0:x})" -f $machine) }
+            foreach ($bad in 'XfsExplorer', 'VendorCertification', 'vendor-lab', 'Simulator') {
+              $hit = Get-ChildItem $x -Recurse -Force | Where-Object { $_.Name -like "*$bad*" } | Select-Object -First 1
+              if ($hit) { throw "Lab content in the MSI: $($hit.FullName)" }
+            }
+            foreach ($need in 'SHA256SUMS.txt', 'Install-Atm360AgentOnly.ps1', 'Rollback-Atm360AgentOnly.ps1', 'Verify-Atm360AgentOnly.ps1', 'Uninstall-Atm360AgentOnly.ps1') {
+              if (-not (Get-ChildItem $x -Recurse -Filter $need | Select-Object -First 1)) { throw "$need is not in the MSI" }
+            }
+          }
+
+      - name: Install, upgrade, refuse downgrade, uninstall
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'out'
+          $v1 = Join-Path $out "ATM360-agent-0.1.0-ci.${{ github.run_number }}-win-x86.msi"
+          $v2 = Join-Path $out "ATM360-agent-0.2.0-ci.${{ github.run_number }}-win-x86.msi"
+          $log = Join-Path $env:RUNNER_TEMP 'msi-logs'; New-Item -ItemType Directory -Force $log | Out-Null
+          function Msi($args2, $name) { $p = Start-Process msiexec -ArgumentList "$args2 /qn /l*v `"$log\$name.log`"" -Wait -PassThru; $p.ExitCode }
+          function Ver { (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\ATM360\AgentOnly' -ErrorAction SilentlyContinue).Version }
+
+          if ((Msi "/i `"$v1`"" 'install-1') -ne 0) { throw 'install of 0.1.0 failed' }
+          $svc = Get-CimInstance Win32_Service -Filter "Name='ATM360Agent'"
+          if (-not $svc) { throw 'service ATM360Agent was not registered' }
+          "service: start mode $($svc.StartMode), account $($svc.StartName), state $($svc.State)"
+          if ($svc.StartMode -ne 'Manual') { throw "start mode is $($svc.StartMode), expected Manual (demand)" }
+          if ($svc.StartName -ne 'LocalSystem') { throw "account is $($svc.StartName), expected LocalSystem" }
+          if ($svc.State -ne 'Stopped') { throw 'the MSI must not start the service' }
+          if ((Ver) -ne '0.1.0') { throw "version key is '$(Ver)', expected 0.1.0" }
+          if (-not (Test-Path "$env:ProgramData\ATM360")) { throw 'ProgramData\ATM360 was not created' }
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\ATM360\Agent\ATM360.Agent.exe")) { throw 'ATM360.Agent.exe is not in Program Files (x86)' }
+
+          if ((Msi "/i `"$v2`"" 'upgrade-2') -ne 0) { throw 'upgrade to 0.2.0 failed' }
+          if ((Ver) -ne '0.2.0') { throw "version key after upgrade is '$(Ver)', expected 0.2.0" }
+          if (-not (Get-CimInstance Win32_Service -Filter "Name='ATM360Agent'")) { throw 'service lost in the upgrade' }
+
+          $rc = Msi "/i `"$v1`"" 'downgrade-1'
+          "downgrade exit code: $rc"
+          if ($rc -eq 0) { throw 'downgrade was not refused' }
+          if ((Ver) -ne '0.2.0') { throw 'version changed by the refused downgrade' }
+
+          if ((Msi "/x `"$v2`"" 'uninstall-2') -ne 0) { throw 'uninstall failed' }
+          if (Get-CimInstance Win32_Service -Filter "Name='ATM360Agent'") { throw 'service still registered after uninstall' }
+          if (-not (Test-Path "$env:ProgramData\ATM360")) { throw 'the data folder must survive uninstall' }
+          'MSI install, upgrade, downgrade refusal and uninstall behave as designed.'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-msi
+          path: |
+            ${{ runner.temp }}/out/*.msi
+            ${{ runner.temp }}/out/*.sha256
+            ${{ runner.temp }}/out/*.zip
+            ${{ runner.temp }}/msi-logs/*.log
+          if-no-files-found: warn
