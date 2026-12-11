@@ -114,10 +114,10 @@ public sealed class InMemoryCapacityStore : ICapacityStore
     }
 }
 
-internal static class AssetLoader
+public static class AssetLoader
 {
     /// <summary>Reads assets in scope page by page up to <paramref name="take"/>. Truncated is true when there were more.</summary>
-    internal static async Task<(IReadOnlyList<Asset> Items, bool Truncated)> LoadAsync(AssetService assets, FleetScope scope, string? bank, string? region, FleetVendor? vendor, int take, bool includeEnded, CancellationToken ct)
+    public static async Task<(IReadOnlyList<Asset> Items, bool Truncated)> LoadAsync(AssetService assets, FleetScope scope, string? bank, string? region, FleetVendor? vendor, int take, bool includeEnded, CancellationToken ct)
     {
         var list = new List<Asset>();
         long after = 0;
@@ -140,7 +140,7 @@ internal static class AssetLoader
             after = n;
         }
 
-        return ([.. list.Take(take)], truncated);
+        return ([.. list.Take(take)], truncated || list.Count > take);
     }
 }
 

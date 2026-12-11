@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.FleetReporting</AssemblyName>
+    <RootNamespace>Atm360.FleetReporting</RootNamespace>
+    <Description>Phase 18O: enterprise reporting framework for fleet management. Report providers over the other fleet projects, CSV and JSON rendering, saved schedules and run history. Reads fleet records only; it never contacts a terminal and never sends a report anywhere.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.AssetManagement\ATM360.AssetManagement.csproj" />
+    <ProjectReference Include="..\ATM360.Compliance\ATM360.Compliance.csproj" />
+    <ProjectReference Include="..\ATM360.CapacityPlanning\ATM360.CapacityPlanning.csproj" />
+    <ProjectReference Include="..\ATM360.Provisioning\ATM360.Provisioning.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.FleetReporting.Tests" />
+  </ItemGroup>
+</Project>

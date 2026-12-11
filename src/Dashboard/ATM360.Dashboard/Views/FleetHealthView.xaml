@@ -1,0 +1,47 @@
+<UserControl x:Class="Atm360.Dashboard.Views.FleetHealthView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Fleet health" Style="{StaticResource Heading}"/>
+        <Border DockPanel.Dock="Top" Background="#FDECEA" Padding="10,6" Margin="0,0,0,8" Visibility="{Binding ErrorMessage, Converter={StaticResource NullToCollapsed}}">
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" AutomationProperties.Name="Error"/>
+        </Border>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Bank" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBox Text="{Binding Bank, UpdateSourceTrigger=PropertyChanged}" Width="140" AutomationProperties.Name="Bank code filter"/>
+            <Button Content="Show" Command="{Binding RefreshCommand}" Margin="8,0,0,0" Padding="12,2" AutomationProperties.Name="Show fleet health"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Visibility="{Binding Report, Converter={StaticResource NullToCollapsed}}">
+                <TextBlock Text="{Binding AvailabilityText, StringFormat='Availability {0}'}" FontSize="28" FontWeight="SemiBold" AutomationProperties.Name="Fleet availability"/>
+                <TextBlock Text="{Binding CoverageText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                <TextBlock Text="{Binding TruncatedText}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"/>
+                <TextBlock Text="By bank" Style="{StaticResource Heading}" FontSize="15" Margin="0,12,0,8"/>
+                <DataGrid ItemsSource="{Binding Report.ByBank}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="260" AutomationProperties.Name="Health by bank">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Bank" Binding="{Binding Key}"/>
+                        <DataGridTextColumn Header="Assets" Binding="{Binding Counts.Assets}"/>
+                        <DataGridTextColumn Header="In service" Binding="{Binding Counts.InService}"/>
+                        <DataGridTextColumn Header="Degraded" Binding="{Binding Counts.Degraded}"/>
+                        <DataGridTextColumn Header="Out of service" Binding="{Binding Counts.OutOfService}"/>
+                        <DataGridTextColumn Header="Disconnected" Binding="{Binding Counts.Disconnected}"/>
+                        <DataGridTextColumn Header="Silent" Binding="{Binding Counts.Silent}"/>
+                        <DataGridTextColumn Header="Maintenance" Binding="{Binding Counts.Maintenance}"/>
+                        <DataGridTextColumn Header="No status" Binding="{Binding Counts.NoStatus}"/>
+                        <DataGridTextColumn Header="Not linked" Binding="{Binding Counts.Unlinked}"/>
+                        <DataGridTextColumn Header="Availability %" Binding="{Binding Counts.Availability}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="Longest current outages" Style="{StaticResource Heading}" FontSize="15" Margin="0,12,0,8"/>
+                <DataGrid ItemsSource="{Binding Report.LongestOutages}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="260" AutomationProperties.Name="Longest outages">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Terminal" Binding="{Binding TerminalId}"/>
+                        <DataGridTextColumn Header="Bank" Binding="{Binding BankCode}"/>
+                        <DataGridTextColumn Header="Region" Binding="{Binding RegionCode}"/>
+                        <DataGridTextColumn Header="State" Binding="{Binding State}"/>
+                        <DataGridTextColumn Header="Hours" Binding="{Binding Hours}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="{Binding LastUpdatedUtc, Converter={StaticResource LocalTime}, StringFormat='Updated {0}'}" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
