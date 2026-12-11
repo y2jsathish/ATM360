@@ -81,6 +81,48 @@ public class SessionTests
     }
 
     [Fact]
+    public async Task Watch_PublishesABaseline_ThenOnlyRealChanges_AndStopsCleanly()
+    {
+        var (session, fake) = Make();
+        await using var disposer = session;
+        fake.Payloads[201] = Payloads.Words(0, 1, 2, 0, 0); // dip reader, no card (DN: media 1)
+        _ = session.CaptureEnvironment();
+        _ = await session.ConnectAsync("IDC30");
+        var seen = new List<ExplorerEvent>();
+        session.Events.EventReceived += e => { lock (seen) { seen.Add(e); } };
+
+        session.StartWatch(TimeSpan.FromMilliseconds(30));
+        Assert.True(await WaitFor(() => Count(seen) >= 1));
+        await Task.Delay(200); // several unchanged polls
+        Assert.Equal(1, Count(seen));
+        Assert.Equal("STATUS_BASELINE", seen[0].EventName);
+
+        fake.Payloads[201] = Payloads.Words(0, 2, 2, 0, 0); // card inserted: media 2
+        Assert.True(await WaitFor(() => Count(seen) >= 2));
+        var change = seen[1];
+        Assert.Equal("STATUS_CHANGE", change.EventName);
+        Assert.Contains("Media", change.Data, StringComparison.Ordinal);
+
+        session.StopWatch();
+        Assert.False(session.Watching);
+        var after = Count(seen);
+        fake.Payloads[201] = Payloads.Words(0, 1, 2, 0, 0);
+        await Task.Delay(200);
+        Assert.Equal(after, Count(seen));
+
+        static int Count(List<ExplorerEvent> l) { lock (l) { return l.Count; } }
+        static async Task<bool> WaitFor(Func<bool> c)
+        {
+            for (var i = 0; i < 100 && !c(); i++)
+            {
+                await Task.Delay(30);
+            }
+
+            return c();
+        }
+    }
+
+    [Fact]
     public async Task WholeVisit_Capture_Connect_Read_Certify_Export()
     {
         var (session, fake) = Make();

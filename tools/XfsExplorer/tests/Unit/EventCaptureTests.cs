@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Atm360.Xfs;
+using Atm360.XfsExplorer.Core;
 using Atm360.Xfs.Events;
 using Atm360.Xfs.Native;
 using Atm360.XfsExplorer.Diagnostics;
@@ -163,6 +164,24 @@ public class EventCaptureTests
             Marshal.FreeHGlobal(buffer);
             Marshal.FreeHGlobal(result);
         }
+    }
+
+    [Fact]
+    public void StatusChangeDetector_ReportsOnlyRealDifferences_AndIgnoresTimeStamps()
+    {
+        static StatusCapture Make(string media, string utc) => new(DateTimeOffset.UnixEpoch, "IDC", DeviceClassId.Idc, 201, 5, true, 0, null, null,
+            "{\"Media\":\"" + media + "\",\"ObservedUtc\":\"" + utc + "\",\"Nested\":{\"x\":1}}",
+            new Dictionary<string, string> { ["signals"] = "(none)", ["extra.115000"] = media == "Present" ? "0" : "1" }, HealthColor.Green);
+
+        var a = StatusChangeDetector.Flatten(Make("NotPresent", "2026-12-11T10:00:00Z"));
+        var same = StatusChangeDetector.Flatten(Make("NotPresent", "2026-12-11T10:00:05Z"));
+        var b = StatusChangeDetector.Flatten(Make("Present", "2026-12-11T10:00:09Z"));
+
+        Assert.Empty(StatusChangeDetector.Diff(a, same));
+        var d = StatusChangeDetector.Diff(a, b);
+        Assert.Contains("Media: NotPresent → Present", d);
+        Assert.Contains("extra.115000: 1 → 0", d);
+        Assert.DoesNotContain(d, x => x.StartsWith("ObservedUtc", StringComparison.Ordinal) || x.StartsWith("Nested", StringComparison.Ordinal));
     }
 
     [Fact]
