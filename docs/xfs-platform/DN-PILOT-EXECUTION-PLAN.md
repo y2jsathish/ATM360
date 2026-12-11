@@ -10,14 +10,14 @@ Date: 2026-12-11. Follows `DN-LAB-PILOT-READINESS-AUDIT.md`. DN200V only. Scope:
 |---|---|---|
 | DN card reader | **NOT READY** | The repo's own captures contradict the label the DN mapping gives raw media 2 (section 1) |
 | DN events | **NOT READY** | Door open and close are verified by capture; card and printer have no event evidence; class decoders unverified |
-| Agent MSI | **NOT READY** (can be produced today, see section 3) | No MSI has been built by anyone; the new CI job is the first attempt |
+| Agent MSI | **PARTIALLY READY** | **Built in CI** (run 48822566547): the first build failed with WIX0230 (data folder component needed an explicit GUID, fixed); then build, install, upgrade, downgrade refusal and uninstall all passed on a Windows runner. Not yet installed on a DN200V, not signed |
 | Lab installation | **NOT READY** | Nothing rehearsed on an ATM or on Windows PowerShell 5.1 outside CI |
 | Service mode | **NOT READY** | Never run as LocalSystem on the DN200V |
 | XFS restart | **NOT READY** | Manager is started once and never re-initialised |
 | Soak test | **PARTIALLY READY** | Procedure and PerfMon cover the telemetry gap; blocked by install and service mode |
 | Transaction safety | **PARTIALLY READY** | Read-only proven in code; no live run |
 | Certification | **NOT READY** | 54 of 54 cases NotRun; environment block empty |
-| **Overall DN pilot** | **NOT READY** | Critical path in section 10: about 51 engineering hours and about 6 lab days |
+| **Overall DN pilot** | **NOT READY** | Critical path in section 10: about 48 engineering hours and about 6 lab days |
 
 ## 1. Workstream 1: card reader evidence validation
 
@@ -217,7 +217,9 @@ For the first 1-ATM pilot the minimum is items 1, 3, 4 and 6 for the door entrie
 
 ### 3.1 Can an MSI be produced today?
 
-**Probably yes, but nobody has done it.** `main` builds (CI green on `d4b7770`), `Build-AgentOnlyPackage.ps1` and `Atm360Agent.wxs` are complete on paper, and `windows-latest` has everything needed. Read-through of the WiX source found no construct that is invalid in WiX v4 or v5 (`Package` with `MajorUpgrade`, `Files` with `Exclude`, `StandardDirectory`, `Launch`, `ServiceInstall` and `ServiceControl` in one component). The only way to know is to run it, so:
+**Yes (update after the first CI runs).** The `agent-msi` job's first run failed with `WIX0230` on the data folder component (a component whose only content is `CreateFolder` needs an explicit GUID); the fix is merged and the next run passed every step, including the install, upgrade, downgrade refusal and uninstall rehearsal on the runner. What follows is the original read-through, kept for the record.
+
+**Original assessment: probably yes, but nobody had done it.** `main` builds (CI green on `d4b7770`), `Build-AgentOnlyPackage.ps1` and `Atm360Agent.wxs` are complete on paper, and `windows-latest` has everything needed. Read-through of the WiX source found no construct that is invalid in WiX v4 or v5 (`Package` with `MajorUpgrade`, `Files` with `Exclude`, `StandardDirectory`, `Launch`, `ServiceInstall` and `ServiceControl` in one component). The only way to know is to run it, so:
 
 **CI addition (in this PR): `.github/workflows/agent-msi.yml`.** On Windows it:
 1. installs WiX 5.0.2 and .NET 10;
@@ -257,7 +259,7 @@ Unsigned MSIs install fine from an elevated prompt on a lab ATM unless AppLocker
 - [ ] Install, upgrade, downgrade refusal, uninstall rehearsal passed (CI job)
 - [ ] Log of `msiexec` kept as evidence
 
-**Output: NOT READY** until the CI job is green and the MSI is installed on the DN200V (workstream 4). Remaining: fix whatever the first CI runs report (files `deploy/atm/installer/Atm360Agent.wxs`, `Build-AgentOnlyPackage.ps1`), about 4 hours; `Install-Atm360AgentOnly.ps1` and `Rollback-Atm360AgentOnly.ps1` rehearsal on the lab ATM, about 8 hours plus 0.5 lab day (audit I-15).
+**Output: PARTIALLY READY.** The CI job is green; the MSI has not been installed on the DN200V (workstream 4) and the install and rollback scripts have not run on Windows (the rehearsal above uses `msiexec` only). Remaining: about 1 hour to download the CI artifact for the lab; `Install-Atm360AgentOnly.ps1` and `Rollback-Atm360AgentOnly.ps1` rehearsal on the lab ATM, about 8 hours plus 0.5 lab day (audit I-15).
 
 ## 4. Workstream 4: service mode validation
 
@@ -492,7 +494,7 @@ Excluded: I-01 to I-03 (done), discovery, version negotiation, the false-jam cha
 
 | Step | Task | Audit ids | Owner | Hours | Lab time | Depends on | Go/No-Go criterion |
 |---|---|---|---|---|---|---|---|
-| 1 | Make the MSI CI job green (this PR) and fix what it finds; keep the package tests green on PowerShell 5.1 | I-13, I-14 | DevOps | 4 | 0 | none | `agent-msi` job green: MSI built, install, upgrade, downgrade refusal, uninstall pass |
+| 1 | **Done (PR #80, run 48822566547):** MSI CI job green; package tests green on PowerShell 5.1. Remaining: download the CI artifact for the lab | I-13, I-14 | DevOps | 1 | 0 | none | `agent-msi` job green on main |
 | 2 | Environment block and first `results.json` entries; mark stale statements in `FINAL-VERDICTS.md` and the field findings | I-18, I-19 | Lab lead | 4 | 0.5 day (D1) | none | D1 cases recorded; header comparison done |
 | 3 | Service-mode run with the existing test zip; PIN excluded from the config; hand-written `Monitoring:Devices` from `--discover-devices` | I-12, I-17, I-20 | Test lead | 4 | 0.25 day | step 2 | Section 4.2 passes: devices found, door events delivered as LocalSystem. If F3 or F4: stop, decide console-session mode |
 | 4 | Card reader annotated capture, replay fixtures and tests; apply the `IdcMediaDn` change only if the capture confirms it | I-04, I-05 | Test lead, CEN/XFS specialist | 6 | 0.5 day (D2) | step 3 | Three annotated cycles decode to the confirmed states; no idle jam or full; fixtures green in CI |
@@ -504,7 +506,7 @@ Excluded: I-01 to I-03 (done), discovery, version negotiation, the false-jam cha
 | 10 | 24-hour soak | D6 | Release manager | 3 | 1.5 days (1 run plus review) | steps 6, 8, 9 | Section 6.4 all success criteria |
 | 11 | 200 transactions, control then observed | D6 | Test lead | 3 | 1 day | step 10 | Section 7.5 |
 | 12 | Final certification entry and report: record D1 to D6, run `validate` and `report`, update readiness docs | I-18 | Lab lead | 3 | 0 | steps 2 to 11 | `validate --vendor DN` exit 0 for the minimum set, no exit 2 |
-| **Total** | | | | **about 51** | **about 6 days** | | **GO for 1 ATM** |
+| **Total** | | | | **about 48** | **about 6 days** | | **GO for 1 ATM** |
 
 The 5-ATM, 14-day pilot additionally needs: in-process restart recovery (5.3, 12 hours), signing (I-16), the optional heartbeat metrics (I-11), and a second ATM for the soak comparison.
 
@@ -514,7 +516,7 @@ The 5-ATM, 14-day pilot additionally needs: in-process restart recovery (5.3, 12
 |---|---|---|---|---|
 | DN CARD READER | **NOT READY** | Annotated capture, fixtures, confirm or fix the label of raw media 2 | `StatusMapping.cs` / `StatusMapping` / `IdcMediaDn`; `TranslatorTests.cs` | 6 h + 0.5 day |
 | DN EVENTS | **NOT READY** | DN decoders from the profile, door catalog entries, `Detail` in the journal, printer and cash unit captures | `StandardDecoders.cs` / `CdmEventDecoder` ctor; `NotificationTranslator.cs` / `NotificationTranslator.Translate`; `Ingestion.cs` / `EventClassifier.Classify`; `Composition.cs` / `AddAtm360Agent` | 14 h + 1 day |
-| AGENT MSI | **NOT READY** | First green `agent-msi` run, fix findings, record unsigned decision | `Atm360Agent.wxs`; `Build-AgentOnlyPackage.ps1` | 4 h |
+| AGENT MSI | **PARTIALLY READY** | CI build and MSI-level rehearsal green; install on the DN200V and the script rehearsal remain; record the unsigned decision | `Install-Atm360AgentOnly.ps1`; `Rollback-Atm360AgentOnly.ps1` | 1 h |
 | LAB INSTALLATION | **NOT READY** | Rehearse install, upgrade, rollback, uninstall on the ATM | `Install-Atm360AgentOnly.ps1`; `Rollback-Atm360AgentOnly.ps1` | 12 h + 0.5 day |
 | SERVICE MODE | **NOT READY** | Run as LocalSystem; fix F1 to F4 if they occur | `Composition.cs` / `AddAtm360Agent`; `ResilientMessagePump` | 2 to 8 h + 0.25 day |
 | XFS RESTART | **NOT READY** | Interim mitigation, then manager reset | `XfsManager.cs` / `XfsManager` / `StartAsync`, new `ResetAsync`; `DeviceSupervisor.cs` / `DeviceSupervisor` / `RunAsync`; `RecoveryClassifier.Classify` | 4 h interim, 12 h full, 0.5 day |
