@@ -13,6 +13,7 @@ public class CommandLineTests
     [InlineData(new[] { "--validate-config" }, AgentCommand.ValidateConfig)]
     [InlineData(new[] { "--VERSION" }, AgentCommand.Version)]
     [InlineData(new[] { "--help" }, AgentCommand.Help)]
+    [InlineData(new[] { "--discover-devices" }, AgentCommand.DiscoverDevices)]
     [InlineData(new[] { "--Agent:AgentId=ATM1", "--validate-config" }, AgentCommand.ValidateConfig)]
     public void Known_switches(string[] args, AgentCommand expected)
     {

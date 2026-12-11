@@ -50,7 +50,7 @@ public static class InventoryDiffer
                 changes.Add(new(asset, now, InventoryChangeType.FirmwareChanged, Subject(c), old.FirmwareVersion, c.FirmwareVersion));
             }
 
-            hw[key] = old with { LogicalName = c.LogicalName, Manufacturer = c.Manufacturer ?? old.Manufacturer, Model = c.Model ?? old.Model, SerialNumber = c.SerialNumber ?? old.SerialNumber, FirmwareVersion = c.FirmwareVersion ?? old.FirmwareVersion, LastSeenUtc = now, RemovedUtc = null };
+            hw[key] = old with { LogicalName = c.LogicalName, Manufacturer = Present(c.Manufacturer) ?? old.Manufacturer, Model = Present(c.Model) ?? old.Model, SerialNumber = Present(c.SerialNumber) ?? old.SerialNumber, FirmwareVersion = Present(c.FirmwareVersion) ?? old.FirmwareVersion, LastSeenUtc = now, RemovedUtc = null };
         }
 
         foreach (var (key, h) in hw.ToList())
@@ -88,7 +88,7 @@ public static class InventoryDiffer
                 changes.Add(new(asset, now, InventoryChangeType.VersionChanged, $"{s.Kind} {s.Name}", old.Version, s.Version));
             }
 
-            sw[key] = old with { Version = s.Version ?? old.Version, LastSeenUtc = now, RemovedUtc = null };
+            sw[key] = old with { Version = Present(s.Version) ?? old.Version, LastSeenUtc = now, RemovedUtc = null };
         }
 
         foreach (var (key, s) in sw.ToList())
@@ -105,6 +105,9 @@ public static class InventoryDiffer
 
     private static DateTimeOffset Newest(IReadOnlyList<HardwareComponentRecord> h, IReadOnlyList<SoftwareRecord> s) =>
         h.Select(x => x.LastSeenUtc).Concat(s.Select(x => x.LastSeenUtc)).Max();
+
+    /// <summary>A blank value in a report means the feed did not know it, so it never replaces what is already recorded.</summary>
+    private static string? Present(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static string Key(string name) => name.Trim().ToUpperInvariant();
 

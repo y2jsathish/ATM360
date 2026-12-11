@@ -42,6 +42,12 @@ public static class AgentProgram
             return AgentExitCodes.Configuration;
         }
 
+        if (command == AgentCommand.DiscoverDevices)
+        {
+            await output.WriteLineAsync(DeviceDiscoveryReport.Run(configuration)).ConfigureAwait(false);
+            return AgentExitCodes.Success;
+        }
+
         var errors = ConfigurationValidator.Validate(configuration);
         if (command == AgentCommand.ValidateConfig)
         {

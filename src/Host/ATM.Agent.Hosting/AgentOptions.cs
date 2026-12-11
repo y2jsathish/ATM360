@@ -65,6 +65,7 @@ public enum AgentCommand
     ValidateConfig,
     Version,
     Help,
+    DiscoverDevices,
 }
 
 /// <summary>The few command-line switches the agent understands. Everything else is passed to the configuration system (<c>--Section:Key=value</c>).</summary>
@@ -80,6 +81,9 @@ public static class AgentCommandLine
             {
                 case "--validate-config":
                     command = AgentCommand.ValidateConfig;
+                    break;
+                case "--discover-devices":
+                    command = AgentCommand.DiscoverDevices;
                     break;
                 case "--version":
                     command = AgentCommand.Version;
@@ -109,6 +113,7 @@ public static class AgentCommandLine
           ATM360.Agent.exe                     Run (as a Windows Service under the service control manager, otherwise in the console)
           ATM360.Agent.exe --console           Same, explicit
           ATM360.Agent.exe --validate-config   Check configuration and exit (0 = valid, 78 = invalid)
+          ATM360.Agent.exe --discover-devices Print the XFS logical services found on this machine and a Monitoring:Devices snippet (read-only, changes nothing)
           ATM360.Agent.exe --version
           ATM360.Agent.exe --Section:Key=value Override a setting, for example --Agent:AgentId=ATM0042
 
