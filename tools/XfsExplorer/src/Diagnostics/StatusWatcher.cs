@@ -27,7 +27,20 @@ public static class StatusChangeDetector
                 {
                     foreach (var p in doc.RootElement.EnumerateObject())
                     {
-                        if (p.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array || Volatile.Any(v => p.Name.Contains(v, StringComparison.Ordinal)))
+                        if (p.Value.ValueKind == JsonValueKind.Array)
+                        {
+                            var index = 0;
+                            foreach (var item in p.Value.EnumerateArray())
+                            {
+                                map[$"{p.Name}[{index++}]"] = item.ValueKind == JsonValueKind.Object
+                                    ? string.Join(", ", item.EnumerateObject().Where(q => q.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array)).Select(q => $"{q.Name}={q.Value}"))
+                                    : item.ToString();
+                            }
+
+                            continue;
+                        }
+
+                        if (p.Value.ValueKind == JsonValueKind.Object || Volatile.Any(v => p.Name.Contains(v, StringComparison.Ordinal)))
                         {
                             continue;
                         }
