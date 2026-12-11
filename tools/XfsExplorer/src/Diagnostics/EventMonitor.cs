@@ -175,10 +175,27 @@ public sealed class EventMonitor : IDisposable
             XfsSystemEventIds.UserError or XfsSystemEventIds.DeviceStatus or XfsSystemEventIds.UndeliverableMessage or XfsSystemEventIds.LockRequested => Severity.Warning,
             _ => Severity.Info,
         }),
-        XfsExecuteEvent => (ExplorerEventClass.Execute, $"EXECUTE_EVENT_{e.EventId}", Severity.Info),
-        XfsUserEvent => (ExplorerEventClass.User, $"USER_EVENT_{e.EventId}", Severity.Warning),
-        _ => (ExplorerEventClass.Service, $"SERVICE_EVENT_{e.EventId}", Severity.Info),
+        XfsExecuteEvent => (ExplorerEventClass.Execute, ServiceEventName("EXECUTE_EVENT", e), Severity.Info),
+        XfsUserEvent => (ExplorerEventClass.User, ServiceEventName("USER_EVENT", e), Severity.Warning),
+        _ => (ExplorerEventClass.Service, ServiceEventName("SERVICE_EVENT", e), Severity.Info),
     };
+
+    /// <summary>
+    /// XFS numbers class events from the class base (service class x 100). The name carries that offset (for example
+    /// <c>IDC_SERVICE_EVENT_201 (+1)</c>) so it can be looked up in the class specification; no meaning is guessed here.
+    /// </summary>
+    public static string ServiceEventName(string kind, XfsEvent e)
+    {
+        if (e.ServiceClass == XfsServiceClass.Unknown)
+        {
+            return $"{kind}_{e.EventId}";
+        }
+
+        var offset = (long)e.EventId - ((long)e.ServiceClass * 100);
+        return offset is > 0 and < 100
+            ? $"{e.ServiceClass.ToString().ToUpperInvariant()}_{kind}_{e.EventId} (+{offset})"
+            : $"{e.ServiceClass.ToString().ToUpperInvariant()}_{kind}_{e.EventId}";
+    }
 
     public static string SystemName(uint id) => id switch
     {

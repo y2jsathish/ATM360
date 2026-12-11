@@ -1,0 +1,154 @@
+using System.Runtime.InteropServices;
+using Atm360.Xfs;
+using Atm360.Xfs.Events;
+using Atm360.Xfs.Native;
+using Atm360.XfsExplorer.Diagnostics;
+using Atm360.XfsExplorer.XFS;
+
+namespace Atm360.XfsExplorer.Tests;
+
+public class EventCaptureTests
+{
+    private sealed class AllReadable : IMemoryProbe
+    {
+        public int ReadableBytes(nint address, int max) => max;
+    }
+
+    private sealed class Limited(int bytes) : IMemoryProbe
+    {
+        public int ReadableBytes(nint address, int max) => Math.Min(bytes, max);
+    }
+
+    /// <summary>A WFSRESULT with the event id and buffer set; the payload is followed by padding so a probe that allows more is still safe.</summary>
+    private static (nint Result, nint Payload) MakeResult(uint eventId, byte[] payload)
+    {
+        var result = Marshal.AllocHGlobal(64);
+        for (var i = 0; i < 64; i++)
+        {
+            Marshal.WriteByte(result, i, 0);
+        }
+
+        var buffer = Marshal.AllocHGlobal(RawEventDecoder.MaxBytes);
+        for (var i = 0; i < RawEventDecoder.MaxBytes; i++)
+        {
+            Marshal.WriteByte(buffer, i, 0);
+        }
+
+        Marshal.Copy(payload, 0, buffer, payload.Length);
+        Marshal.WriteInt16(result, XfsResultView.OffsetServiceHandle, 7);
+        Marshal.WriteInt32(result, XfsResultView.OffsetCommandOrEventId, unchecked((int)eventId));
+        Marshal.WriteIntPtr(result, XfsResultView.OffsetBuffer, buffer);
+        return (result, buffer);
+    }
+
+    [Fact]
+    public void RawDecoder_KeepsTheBytesTheProviderWrote_AndTheEventId()
+    {
+        var (result, buffer) = MakeResult(202, [0x01, 0x00, 0xAB, 0xCD]);
+        try
+        {
+            var view = new XfsResultView(result);
+            var payload = Assert.IsType<RawEventPayload>(RawEventDecoder.Decode(in view, new Limited(4)));
+            Assert.Equal(202u, payload.EventId);
+            Assert.Equal((ushort)7, payload.ServiceHandle);
+            Assert.Equal(4, payload.Bytes);
+            Assert.Equal("01 00 AB CD", payload.Hex);
+            Assert.Null(payload.Note);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+            Marshal.FreeHGlobal(result);
+        }
+    }
+
+    [Fact]
+    public void RawDecoder_ExplainsAnEmptyPayload_AndAnUnreadableOne()
+    {
+        var (result, buffer) = MakeResult(5, [1]);
+        try
+        {
+            var view = new XfsResultView(result);
+            var unreadable = Assert.IsType<RawEventPayload>(RawEventDecoder.Decode(in view, new NullMemoryProbe()));
+            Assert.Equal(0, unreadable.Bytes);
+            Assert.Contains("not captured", unreadable.Note, StringComparison.Ordinal);
+
+            Marshal.WriteIntPtr(result, XfsResultView.OffsetBuffer, 0);
+            var none = Assert.IsType<RawEventPayload>(RawEventDecoder.Decode(in view, new AllReadable()));
+            Assert.Contains("no payload", none.Note, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+            Marshal.FreeHGlobal(result);
+        }
+    }
+
+    [Fact]
+    public void Registry_UsesTheFallback_OnlyWhenNoSpecificDecoderMatches()
+    {
+        var (result, buffer) = MakeResult(9, [1]);
+        try
+        {
+            var registry = new XfsEventDecoderRegistry();
+            registry.SetFallback((scoped in XfsResultView _) => "fallback");
+            registry.Register(XfsServiceClass.Idc, XfsEventClass.Service, 9, (scoped in XfsResultView _) => "specific");
+            var view = new XfsResultView(result);
+
+            Assert.True(registry.TryDecode(XfsServiceClass.Idc, XfsEventClass.Service, 9, in view, out var a));
+            Assert.Equal("specific", a);
+            Assert.True(registry.TryDecode(XfsServiceClass.Siu, XfsEventClass.Service, 9, in view, out var b));
+            Assert.Equal("fallback", b);
+
+            registry.SetFallback(null);
+            Assert.False(registry.TryDecode(XfsServiceClass.Siu, XfsEventClass.Service, 9, in view, out var c));
+            Assert.Null(c);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+            Marshal.FreeHGlobal(result);
+        }
+    }
+
+    [Fact]
+    public void ServiceEventNames_CarryTheClassOffset_WithoutGuessingMeaning()
+    {
+        var e = new XfsServiceEvent { ServiceHandle = 1, ServiceClass = XfsServiceClass.Idc, EventClass = XfsEventClass.Service, EventId = 201, ReceivedUtc = DateTimeOffset.UnixEpoch };
+        Assert.Equal("IDC_SERVICE_EVENT_201 (+1)", EventMonitor.ServiceEventName("SERVICE_EVENT", e));
+        Assert.Equal("SERVICE_EVENT_55", EventMonitor.ServiceEventName("SERVICE_EVENT", e with { ServiceClass = XfsServiceClass.Unknown, EventId = 55 }));
+        Assert.Equal("CDM_USER_EVENT_999", EventMonitor.ServiceEventName("USER_EVENT", e with { ServiceClass = XfsServiceClass.Cdm, EventId = 999 }));
+    }
+
+    [Fact]
+    public void WindowsPump_HandlesSelfTest_AndDeliversXfsMessages_InBothWindowModes()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return; // the real window and message loop only exist on Windows
+        }
+
+        foreach (var messageOnly in new[] { true, false })
+        {
+            using var pump = new Win32MessagePump(messageOnly);
+            var got = new ManualResetEventSlim();
+            uint seen = 0;
+            pump.Start(m =>
+            {
+                seen = m.Message;
+                got.Set();
+            });
+
+            Assert.Equal(messageOnly, pump.IsMessageOnly);
+            Assert.NotEqual(0, pump.WindowHandle);
+            Assert.True(pump.SelfTest(TimeSpan.FromSeconds(3)), $"self-test failed (messageOnly={messageOnly})");
+            Assert.True(PostMessage(pump.WindowHandle, 0x0400 + 9, 0, 0));
+            Assert.True(got.Wait(TimeSpan.FromSeconds(3)), $"XFS-range message not delivered (messageOnly={messageOnly})");
+            Assert.Equal(0x0400u + 9, seen);
+        }
+    }
+
+    [DllImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostMessage(nint hwnd, uint message, nint wParam, nint lParam);
+}

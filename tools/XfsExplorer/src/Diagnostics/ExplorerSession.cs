@@ -216,12 +216,30 @@ public sealed class ExplorerSession : IAsyncDisposable
         }
     }
 
-    /// <summary>WFSRegister for all event classes on a connected service (read-only).</summary>
+    /// <summary>What the last <see cref="StartEventsAsync"/> established, for the report and the Events tab.</summary>
+    public string? EventDiagnostics { get; private set; }
+
+    /// <summary>
+    /// WFSRegister for all event classes on a connected service (read-only). Also proves that the window and message loop work
+    /// (a private message posted to our own window) and records the window mode, so a silent Events tab can be told apart from
+    /// a broken pump.
+    /// </summary>
     public async Task StartEventsAsync(string logicalName, CancellationToken ct = default)
     {
         var session = Connectivity.GetSession(logicalName) ?? throw new InvalidOperationException($"{logicalName} is not connected.");
+        var pump = Host.Pump;
+        var window = pump.WindowHandle;
+        string mode = "unknown";
+        string loop = "not checked";
+        if (OperatingSystem.IsWindows() && pump is Atm360.Xfs.Native.Win32MessagePump win)
+        {
+            mode = win.IsMessageOnly ? "message-only" : "hidden top-level";
+            loop = win.SelfTest(TimeSpan.FromSeconds(2)) ? "self-test message handled" : "SELF-TEST FAILED (window did not handle a posted message)";
+        }
+
         await EventMonitor.RegisterAsync(session, Atm360.Xfs.XfsEventClass.All, ct).ConfigureAwait(false);
-        Trace.Record(TraceKind.Note, logicalName, "Registered for events (system, service, execute, user).");
+        EventDiagnostics = $"WFSRegister ok for {logicalName}; event window 0x{window:X} ({mode}); message loop: {loop}. If no event ever arrives, restart with the environment variable ATM360_XFS_WINDOW=toplevel.";
+        Trace.Record(TraceKind.Note, logicalName, EventDiagnostics);
     }
 
     public CertificationInput BuildCertificationInput() => new(

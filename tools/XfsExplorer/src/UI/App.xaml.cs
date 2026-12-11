@@ -48,7 +48,10 @@ public partial class App : Application
             }
 
             Log.Information("XFS manager DLL: {Dll}", xfsDll ?? "(not found, Windows search order will be used)");
-            var host = ExplorerXfsHost.CreateForWindows(xfsDll, new SafetyAuditLog(), loggers);
+            // Some XFS managers do not post to message-only windows. ATM360_XFS_WINDOW=toplevel switches to a hidden top-level window.
+            var messageOnly = !string.Equals(Environment.GetEnvironmentVariable("ATM360_XFS_WINDOW"), "toplevel", StringComparison.OrdinalIgnoreCase);
+            Log.Information("XFS event window: {Mode}", messageOnly ? "message-only" : "hidden top-level");
+            var host = ExplorerXfsHost.CreateForWindows(xfsDll, new SafetyAuditLog(), loggers, messageOnly);
             var store = new ExplorerStore(paths.Database);
             _ = store.ApplyRetention(RetentionPolicy.Default, DateTimeOffset.UtcNow);
             _session = new ExplorerSession(host, new WindowsRegistryReader(), new PhysicalFileProbe(), new ProcessModuleLister(), store);

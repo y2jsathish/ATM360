@@ -69,7 +69,7 @@ public class EventTraceReportTests
 
         var all = m.Snapshot();
 
-        Assert.Equal(["WFS_SYSE_HARDWARE_ERROR", "WFS_SYSE_DEVICE_STATUS", "SERVICE_EVENT_303"], all.Select(e => e.EventName));
+        Assert.Equal(["WFS_SYSE_HARDWARE_ERROR", "WFS_SYSE_DEVICE_STATUS", "CDM_SERVICE_EVENT_303 (+3)"], all.Select(e => e.EventName));
         Assert.Equal([Severity.Error, Severity.Warning, Severity.Info], all.Select(e => e.Severity));
         Assert.All(all, e => Assert.Equal("CDM30", e.Service));
     }
