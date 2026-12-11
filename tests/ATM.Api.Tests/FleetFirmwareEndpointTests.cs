@@ -60,7 +60,8 @@ public class FleetFirmwareEndpointTests
         var ok = await As(f, "bob", "Administrator").PostAsJsonAsync($"/api/v1/fleet/firmware/{id}/approve", new { expectedRevision = rev });
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         Assert.Equal("bob", (await Json(ok)).GetProperty("approvedBy").GetString());
-        Assert.Equal(HttpStatusCode.Conflict, (await As(f, "carol", "Administrator").PostAsJsonAsync($"/api/v1/fleet/firmware/{id}/approve", new { expectedRevision = rev })).StatusCode);
+        // the release is already Approved, and the state check comes before the revision check, so this is refused as not allowed
+        Assert.Equal(HttpStatusCode.Forbidden, (await As(f, "carol", "Administrator").PostAsJsonAsync($"/api/v1/fleet/firmware/{id}/approve", new { expectedRevision = rev })).StatusCode);
     }
 
     [Fact]

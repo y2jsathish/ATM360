@@ -310,7 +310,7 @@ public class OpenApiContractTests(ApiFactory f) : IClassFixture<ApiFactory>
     {
         var live = System.Text.Json.JsonSerializer.Serialize(
             System.Text.Json.JsonDocument.Parse(await f.CreateClient().GetStringAsync("/openapi/v1.json")).RootElement,
-            new System.Text.Json.JsonSerializerOptions { WriteIndented = true }).ReplaceLineEndings("\n") + "\n";
+            new System.Text.Json.JsonSerializerOptions { WriteIndented = true }).ReplaceLineEndings("\n").Replace("\\r\\n", "\\n", StringComparison.Ordinal) + "\n"; // XML doc text carries the checkout's line endings, escaped inside JSON strings
         var path = SnapshotPath();
         if (Environment.GetEnvironmentVariable("ATM360_UPDATE_OPENAPI") == "1")
         {

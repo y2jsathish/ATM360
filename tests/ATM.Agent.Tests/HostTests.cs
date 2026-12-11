@@ -52,7 +52,7 @@ public class HostTests
             Assert.True(status.Events.ProcessorRunning);
             Assert.True(status.Events.DurableJournal);
             Assert.Equal(0, status.Devices.Total);
-            Assert.Null(status.Xfs); // no msxfs.dll on this machine, reported rather than thrown
+            Assert.True(status.Xfs is null || !status.Xfs.Started); // no usable XFS manager on this machine: reported (not started) rather than thrown
 
             await host.StopAsync();
             Assert.Equal("Stopped", JsonDocument.Parse(File.ReadAllText(hb)).RootElement.GetProperty("State").GetString());

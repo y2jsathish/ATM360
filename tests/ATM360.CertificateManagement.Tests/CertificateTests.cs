@@ -140,7 +140,7 @@ public class CertificateTests
         var other = new FleetScope(Banks: new HashSet<string> { "BANKB" });
         Assert.Equal(FleetError.NotFound, (await e.Svc.GetAsync(c.Id, other, Ct)).Error);
         Assert.Empty((await e.Svc.ListAsync(new CertificateQuery(), other, Ct)).Items);
-        Assert.Equal(FleetError.NotFound, (await e.Svc.ObserveAsync(Obs("Z"), "svc", other, Ct)).Error);
+        Assert.Equal(FleetError.NotFound, (await e.Svc.ObserveAsync(Obs("BB"), "svc", other, Ct)).Error);
         Assert.Equal(FleetError.NotFound, (await e.Svc.RevokeAsync(c.Id, c.Revision, "x", "ops", other, Ct)).Error);
         var vendorOnly = new FleetScope(Vendors: new HashSet<FleetVendor> { FleetVendor.Oki });
         Assert.Empty((await e.Svc.ListAsync(new CertificateQuery(), vendorOnly, Ct)).Items);
