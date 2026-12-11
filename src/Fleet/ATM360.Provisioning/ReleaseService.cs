@@ -177,8 +177,8 @@ public sealed class ReleaseService(IReleaseStore store, IChangeStore changes, Ch
         var r = new Release
         {
             Id = Guid.NewGuid(), Name = n.Name.Trim(), Version = n.Version.Trim(), Description = string.IsNullOrWhiteSpace(n.Description) ? null : n.Description.Trim(), BankCode = bank, RegionCode = region, Vendor = n.Vendor,
-            ChangeId = n.ChangeId, CreatedBy = actor.Trim(), CreatedUtc = now, Items = [.. n.Items.Select(i => new ReleaseItem(i.Kind, i.Reference.Trim(), i.Description?.Trim() ?? string.Empty))],
-            Rings = [.. n.Rings.Select((x, idx) => new ReleaseRing(idx + 1, x.Name.Trim(), x.SoakHours))],
+            ChangeId = n.ChangeId, CreatedBy = actor.Trim(), CreatedUtc = now, Items = [.. n.Items!.Select(i => new ReleaseItem(i.Kind, i.Reference.Trim(), i.Description?.Trim() ?? string.Empty))],
+            Rings = [.. n.Rings!.Select((x, idx) => new ReleaseRing(idx + 1, x.Name.Trim(), x.SoakHours))],
         };
         return await store.AddAsync(r, new RecordEvent(r.Id, now, r.CreatedBy, "Created", null), ct) switch
         {

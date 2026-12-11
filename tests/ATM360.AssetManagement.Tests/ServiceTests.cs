@@ -145,7 +145,7 @@ public class ServiceTests
     public async Task Retiring_needs_a_different_approver_and_a_reason(AssetState to)
     {
         var (s, _, _) = Make.Service();
-        var a = await Make.MoveTo(await Make.Registered(s), AssetState.Received, AssetState.InStock);
+        var a = await Make.MoveTo(s, await Make.Registered(s), AssetState.Received, AssetState.InStock);
         Assert.Equal(FleetError.NeedsApproval, (await s.ChangeStateAsync(a.Id, to, a.Version, "alice", null, "end of life", null, FleetScope.All, Ct)).Error);
         Assert.Equal(FleetError.NeedsApproval, (await s.ChangeStateAsync(a.Id, to, a.Version, "alice", "ALICE", "end of life", null, FleetScope.All, Ct)).Error);
         Assert.Equal(FleetError.Invalid, (await s.ChangeStateAsync(a.Id, to, a.Version, "alice", "bob", " ", null, FleetScope.All, Ct)).Error);
@@ -159,7 +159,7 @@ public class ServiceTests
     public async Task Active_needs_a_terminal_id()
     {
         var (s, _, _) = Make.Service();
-        var a = await Make.MoveTo(await Make.Registered(s), AssetState.Received, AssetState.InStock, AssetState.Provisioning);
+        var a = await Make.MoveTo(s, await Make.Registered(s), AssetState.Received, AssetState.InStock, AssetState.Provisioning);
         var r = await s.ChangeStateAsync(a.Id, AssetState.Active, a.Version, "alice", null, null, null, FleetScope.All, Ct);
         Assert.Equal(FleetError.NotAllowed, r.Error);
         var linked = await s.LinkTerminalAsync(a.Id, "T-100", 7, a.Version, "alice", FleetScope.All, Ct);
@@ -184,7 +184,7 @@ public class ServiceTests
     public async Task Ended_assets_cannot_be_edited_or_linked()
     {
         var (s, _, _) = Make.Service();
-        var a = await Make.MoveTo(await Make.Registered(s), AssetState.Cancelled);
+        var a = await Make.MoveTo(s, await Make.Registered(s), AssetState.Cancelled);
         Assert.Equal(FleetError.NotAllowed, (await s.UpdateAsync(a.Id, new UpdateAssetRequest { ExpectedVersion = a.Version, Notes = "x" }, "c", FleetScope.All, Ct)).Error);
         Assert.Equal(FleetError.NotAllowed, (await s.LinkTerminalAsync(a.Id, "T-9", null, a.Version, "c", FleetScope.All, Ct)).Error);
     }
