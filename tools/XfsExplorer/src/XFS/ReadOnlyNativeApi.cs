@@ -43,7 +43,7 @@ public sealed class ReadOnlyNativeApi(IXfsNativeApi inner, SafetyAuditLog audit)
     public int Open(string logicalName, nint appHandle, string appId, uint traceLevel, uint timeoutMs, XfsVersionRange serviceVersions,
         out XfsVersionInfo? serviceVersion, out XfsVersionInfo? spiVersion, out ushort serviceHandle)
     {
-        Guard(XfsOperation.Open, $"WFSOpen {logicalName}");
+        Guard(XfsOperation.Open, $"WFSOpen {logicalName} versions {serviceVersions}");
         return _inner.Open(logicalName, appHandle, appId, traceLevel, timeoutMs, serviceVersions, out serviceVersion, out spiVersion, out serviceHandle);
     }
 

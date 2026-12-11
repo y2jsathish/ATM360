@@ -45,6 +45,26 @@ public class SessionTests
     }
 
     [Fact]
+    public async Task Open_RetriesWithSwappedVersionWords_OnVersionError_ButNotOnOtherErrors()
+    {
+        var (session, fake) = Make();
+        await using var disposer = session;
+        fake.RejectDefaultVersionEncoding = true;
+        fake.OpenResultByName["IDC30"] = -43;
+        _ = session.CaptureEnvironment();
+
+        var cdm = await session.ConnectAsync("CDM30");
+        var idc = await session.ConnectAsync("IDC30");
+
+        Assert.Equal(ConnectionState.Connected, cdm.State);
+        Assert.Contains("words swapped", session.Host.NegotiatedVersions["CDM30"], StringComparison.Ordinal);
+        Assert.Equal(ConnectionState.Error, idc.State);
+        Assert.Equal(-43, idc.LastResultCode);
+        Assert.Equal(1, fake.Count("Open:IDC30"));
+        Assert.Equal(2, fake.Count("Open:CDM30"));
+    }
+
+    [Fact]
     public async Task WholeVisit_Capture_Connect_Read_Certify_Export()
     {
         var (session, fake) = Make();
