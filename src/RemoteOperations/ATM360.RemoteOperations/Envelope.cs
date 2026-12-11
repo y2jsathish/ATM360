@@ -94,6 +94,11 @@ public sealed class SigningKeyRing
 
     public IReadOnlyCollection<string> KeyIds => _verify.Keys;
 
+    /// <summary>The public half of every key as SubjectPublicKeyInfo, for agents to trust. Never exposes a private key.</summary>
+    public IReadOnlyList<(string Id, string SpkiBase64)> PublicKeys() => [.. _verify.Select(k => (k.Key, Convert.ToBase64String(k.Value.ExportSubjectPublicKeyInfo())))];
+
+    public string? SigningKeyId => _signer?.Id;
+
     public SignedEnvelope Sign(CommandEnvelope envelope)
     {
         if (_signer is null)

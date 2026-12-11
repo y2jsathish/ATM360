@@ -10,6 +10,7 @@ using Atm360.Api.Hubs;
 using Atm360.Api.Live;
 using Atm360.Api.Security;
 using Atm360.Api.Services;
+using Atm360.CommandGateway;
 using Atm360.Server.Data;
 using Microsoft.AspNetCore.Authentication.Certificate;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -44,6 +45,8 @@ services.AddSingleton(TimeProvider.System);
 services.AddMemoryCache();
 services.AddDbContext<Atm360DbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Atm360") ?? throw new InvalidOperationException("ConnectionStrings:Atm360 is not configured.")));
+var remoteOps = services.AddAtm360RemoteOperations(builder.Configuration, builder.Environment.IsDevelopment(),
+    builder.Configuration.GetConnectionString("Atm360") ?? throw new InvalidOperationException("ConnectionStrings:Atm360 is not configured."));   // Phase 17, off unless RemoteOperations:Enabled
 services.AddScoped<AlertService>();
 services.AddScoped<StatusProjector>();
 services.AddScoped<EventIngestService>();
@@ -229,11 +232,19 @@ if (apiOptions.Features.Api)
     read.MapAlertEndpoints();
     read.MapHostReadEndpoints();
     read.MapAnalyticsReadEndpoints();
+    if (remoteOps)
+    {
+        read.MapOperationsEndpoints();
+    }
 }
 
 if (apiOptions.Features.Ingest)
 {
     v1.MapIngestEndpoints();
+    if (remoteOps)
+    {
+        v1.MapOperationsAgentEndpoints();
+    }
 }
 
 if (apiOptions.Features.DashboardHub)

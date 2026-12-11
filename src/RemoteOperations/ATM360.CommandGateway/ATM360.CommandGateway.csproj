@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.CommandGateway</AssemblyName>
+    <RootNamespace>Atm360.CommandGateway</RootNamespace>
+    <Description>Phase 17: the server half of the operations gateway. SQL command store, audit sink and device directory over db/18_RemoteOperations.sql, the evidence store and intake, and service registration.</Description>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
+    <ProjectReference Include="..\ATM360.Diagnostics\ATM360.Diagnostics.csproj" />
+    <ProjectReference Include="..\..\Server\ATM.Server.Data\ATM.Server.Data.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.CommandGateway.Tests" />
+    <InternalsVisibleTo Include="ATM.Api.Tests" />
+  </ItemGroup>
+</Project>

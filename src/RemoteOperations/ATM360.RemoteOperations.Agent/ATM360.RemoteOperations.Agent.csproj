@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.RemoteOperations.Agent</AssemblyName>
+    <RootNamespace>Atm360.RemoteOperations.Agent</RootNamespace>
+    <Description>Phase 17: the agent side of the operations gateway. Polls the server over mutual TLS, verifies and runs allow-listed read-only commands, uploads signed bundles. Off unless RemoteOperations:Agent:Enabled.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
+    <ProjectReference Include="..\ATM360.Diagnostics\ATM360.Diagnostics.csproj" />
+    <ProjectReference Include="..\..\Host\ATM.Agent.Transport\ATM.Agent.Transport.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.RemoteOperations.Agent.Tests" />
+    <InternalsVisibleTo Include="ATM.Api.Tests" />
+  </ItemGroup>
+</Project>
