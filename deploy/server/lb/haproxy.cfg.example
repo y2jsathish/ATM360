@@ -1,0 +1,48 @@
+# HAProxy example for ATM360 (Phase 19). TCP PASS-THROUGH: the IIS sites terminate TLS themselves, because the agent site must see the ATM's client
+# certificate. A load balancer that terminates TLS hides it, and ATM360 has no certificate forwarding (Phase 15 decision 3).
+# Not run in the build environment (no HAProxy there): check with `haproxy -c -f haproxy.cfg` before use. Names, addresses and timeouts are examples.
+
+global
+    log /dev/log local0
+    maxconn 20000
+
+defaults
+    log     global
+    mode    tcp
+    option  tcplog
+    timeout connect 5s
+    timeout client  180s     # at least 120 s: the dashboard's SignalR connection must outlive the hub keep-alive (15 s default) with margin
+    timeout server  180s
+    timeout tunnel  1h       # WebSocket connections are long-lived
+    retries 2
+
+# --- user site: dashboard users, API, SignalR (WebSockets). No sticky sessions are needed for WebSockets; leastconn spreads long connections. ---
+frontend fe_user
+    bind 10.10.0.10:443          # virtual address of the user site (internal zone)
+    default_backend be_user
+
+backend be_user
+    balance leastconn
+    option httpchk
+    # The health request is a separate TLS connection that the load balancer makes to the node; the user site does not ask for client certificates.
+    http-check send meth GET uri /health/ready
+    http-check expect status 200
+    default-server inter 5s fall 3 rise 2 check check-ssl verify none
+    server user01 10.10.1.11:443
+    server user02 10.10.1.12:443
+
+# --- agent site: ATM ingest, mutual TLS. L4 only. ---
+frontend fe_agent
+    bind 10.20.0.10:443          # virtual address of the agent site, in the agent network zone (own address, own firewall rules)
+    default_backend be_agent
+
+backend be_agent
+    balance roundrobin
+    option httpchk
+    http-check send meth GET uri /health/ready
+    http-check expect status 200
+    # The agent site requires a client certificate even for /health, so the probe must present one. Use a certificate from the same CA, for example CN=LB-PROBE,
+    # and keep its key on the load balancer only. Without a probe certificate, delete the three lines above and use a plain TCP check (a connect only).
+    default-server inter 5s fall 3 rise 2 check check-ssl verify none crt /etc/haproxy/lb-probe.pem
+    server agent01 10.20.1.11:443
+    server agent02 10.20.1.12:443

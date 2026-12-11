@@ -1,0 +1,14 @@
+{
+  "$comment": "LAB: one server hosts both sites, one SQL Server, no backplane. Placeholders only; no secrets. Copy and edit, do not commit site values.",
+  "Environment": "Lab",
+  "SqlServer": "SQLLAB01",
+  "Database": "ATM360",
+  "Authority": "https://login.lab.example.bank/realms/atm360",
+  "Audience": "atm360-api",
+  "LogRoot": "D:\\Logs\\ATM360",
+  "Backplane": "None",
+  "AgentRevocationMode": "Online",
+  "MultiSubnetFailover": false,
+  "UserNodes": 1,
+  "FleetManagement": { "Enabled": true }
+}

@@ -1,0 +1,14 @@
+{
+  "$comment": "UAT: production-shaped, smaller. Two user-site nodes prove scale-out; Redis backplane. Placeholders only; no secrets.",
+  "Environment": "Uat",
+  "SqlServer": "sql-uat-listener.example.bank",
+  "Database": "ATM360",
+  "Authority": "https://login.uat.example.bank/realms/atm360",
+  "Audience": "atm360-api",
+  "LogRoot": "D:\\Logs\\ATM360",
+  "Backplane": "Redis",
+  "AgentRevocationMode": "Online",
+  "MultiSubnetFailover": true,
+  "UserNodes": 2,
+  "FleetManagement": { "Enabled": true }
+}

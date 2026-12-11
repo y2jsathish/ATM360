@@ -1,0 +1,30 @@
+# Redis for the ATM360 SignalR backplane (Phase 19). The backplane is publish/subscribe only: nothing here needs to survive a restart, so persistence is off.
+# Redis does not run on Windows Server: use Linux hosts, a managed service (Azure Cache for Redis, ElastiCache) or a Windows-compatible server such as Memurai.
+# Single node or primary + replica with Sentinel; for Sentinel add serviceName=<name> to the client connection string. Not run through a Redis TLS build here.
+
+bind 10.30.1.21 -::1
+protected-mode yes
+port 0                       # plain TCP off
+tls-port 6380
+tls-cert-file /etc/redis/tls/redis.crt
+tls-key-file /etc/redis/tls/redis.key
+tls-ca-cert-file /etc/redis/tls/ca.crt
+tls-auth-clients optional
+tls-protocols "TLSv1.2 TLSv1.3"
+
+# the password lives in a root-only file, never in this one
+include /etc/redis/secret.conf    # contains: requirepass <long random value>
+
+save ""
+appendonly no
+maxmemory 256mb
+maxmemory-policy noeviction
+timeout 0
+tcp-keepalive 60
+rename-command FLUSHALL ""
+rename-command FLUSHDB ""
+rename-command CONFIG ""
+rename-command DEBUG ""
+
+# The sites read the connection string from the machine environment variable Live__Redis__ConnectionString, for example:
+#   redis1.example.bank:6380,password=<from your vault>,ssl=true,abortConnect=false
