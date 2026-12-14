@@ -65,7 +65,8 @@ public sealed record XfsManagerStatistics(
     long CallsStarted,
     long CallsFailed,
     long WatchdogTrips,
-    XfsEventStatistics Events);
+    XfsEventStatistics Events,
+    int RegisteredSessions = 0);
 
 /// <summary>Process-level entry point: WFSStartUp / WFSCleanUp, session factory, event source.</summary>
 public interface IXfsManager : IAsyncDisposable

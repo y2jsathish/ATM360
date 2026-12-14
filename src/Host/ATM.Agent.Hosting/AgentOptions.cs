@@ -115,6 +115,7 @@ public static class AgentCommandLine
           ATM360.Agent.exe --validate-config   Check configuration and exit (0 = valid, 78 = invalid)
           ATM360.Agent.exe --discover-devices Print the XFS logical services found on this machine and a Monitoring:Devices snippet (read-only, changes nothing)
           ATM360.Agent.exe --version
+          ATM360.Agent.exe --config-file=PATH  Use PATH as the site file instead of %ProgramData%\ATM360\appsettings.Local.json (with --validate-config: check a file before installing it)
           ATM360.Agent.exe --Section:Key=value Override a setting, for example --Agent:AgentId=ATM0042
 
         Configuration: appsettings.json, then %ProgramData%\ATM360\appsettings.Local.json, then ATM360_ environment variables, then the command line.

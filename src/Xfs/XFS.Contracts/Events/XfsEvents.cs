@@ -115,4 +115,4 @@ public interface IXfsEventSource : IObservable<XfsEvent>
     XfsEventStatistics GetStatistics();
 }
 
-public sealed record XfsEventStatistics(long Received, long Delivered, long DroppedNormal, long CriticalOverflow, long DecoderFailures, int QueueDepth);
+public sealed record XfsEventStatistics(long Received, long Delivered, long DroppedNormal, long CriticalOverflow, long DecoderFailures, int QueueDepth, DateTimeOffset? LastEventUtc = null);

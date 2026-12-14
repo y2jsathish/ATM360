@@ -1,5 +1,7 @@
 # ATM360 Agent: DN lab installation guide (MSI, EXE, ZIP)
 
+> **Updated after the first real DN200V install:** paths are now made absolute, the configuration is checked by the Agent's own validator before anything is installed, `CashInModule`, `Printer` and `SensorsAndIndicators` are no longer accepted, verification has two levels, and lab templates exist for each vendor. Read `docs/deployment/AGENT-INSTALLER-REMEDIATION.md` first; where this guide differs, that document wins.
+
 Date: 2026-12-11. Target: one Diebold Nixdorf DN200V lab ATM (ProBase, Windows 10 21H2, 32-bit XFS stack). Companion document: `docs/xfs-platform/DN-LAB-PILOT-TEST-PLAN.md`.
 
 **What has and has not been verified.** The MSI was built and rehearsed (install, upgrade, downgrade refusal, uninstall) on a Windows CI runner, workflow `agent-msi`, run 48822566547. The Agent EXE ran on the DN200V in console mode for about a minute (test of 2026-12-11, 4 of 4 devices connected). **Nothing in this guide has been run as a Windows service on the DN200V, and the install, verify and rollback PowerShell scripts have not run on an ATM.** The first lab visit is the test of this guide. Treat every step as a test, and write down what differs.
@@ -69,7 +71,7 @@ Copy to the ATM by the approved route (for example `C:\ATM360\install\`). Keep t
 ## 4. Preparing the ATM (all packages)
 
 1. ATM out of service, ATM application stopped or at idle as the DN specialist directs. Do not run the XFS Explorer and the Agent at the same time (the Explorer opens the same services).
-2. Open **elevated Windows PowerShell 5.1** (the shell on the ATM). Check `$PSVersionTable.PSVersion` (5.1 or later) and `Get-ExecutionPolicy`. If scripts are blocked, run them with `powershell -NoProfile -ExecutionPolicy Bypass -File <script>` for this session only (record that you did).
+2. Open **elevated Windows PowerShell 5.1** (the shell on the ATM). Check `$PSVersionTable.PSVersion` (5.1 or later) and `Get-ExecutionPolicy`. If scripts are blocked, do not unblock them and do not lower the policy: use a package whose scripts are signed by a certificate this ATM trusts (see `docs/deployment/AGENT-INSTALLER-REMEDIATION.md`, section 5). CI builds are unsigned and only for machines where your security owner has approved that.
 3. Baseline (before touching anything): `Get-Service ATM360Agent -ErrorAction SilentlyContinue` (must not exist), `Test-Path "$env:ProgramData\ATM360"`, free space, screenshot of the ATM application state, a copy of `HKU\.DEFAULT\XFS\LOGICAL_SERVICES` (reg export) for the record.
 4. Make an evidence folder, for example `C:\ATM360Evidence\<date>\`. Everything below that says "collect" copies into it.
 

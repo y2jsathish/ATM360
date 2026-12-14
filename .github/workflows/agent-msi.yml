@@ -38,6 +38,9 @@ jobs:
           $PSVersionTable.PSVersion.ToString()
           powershell -NoProfile -ExecutionPolicy Bypass -File deploy/atm/tests/Test-AgentOnlyPackage.ps1
           if ($LASTEXITCODE -ne 0) { throw "Test-AgentOnlyPackage.ps1 failed under Windows PowerShell 5.1" }
+          # the installer remediation tests: paths, msiexec arguments, exit codes, shared configuration rules, templates, level 2 health, preflight, signing plans
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy/atm/tests/Test-AgentInstallerOffline.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Test-AgentInstallerOffline.ps1 failed under Windows PowerShell 5.1" }
 
       - name: Build version 0.1.0 (staged tree, zip and MSI)
         shell: pwsh
@@ -108,6 +111,51 @@ jobs:
           if (Get-CimInstance Win32_Service -Filter "Name='ATM360Agent'") { throw 'service still registered after uninstall' }
           if (-not (Test-Path "$env:ProgramData\ATM360")) { throw 'the data folder must survive uninstall' }
           'MSI install, upgrade, downgrade refusal and uninstall behave as designed.'
+
+      # The real installer scripts against the real MSIs, under Windows PowerShell 5.1 (the shell an ATM image has). Installs, upgrades, rolls back and uninstalls several times.
+      # A CI runner has no XFS and no hardware: this proves installation behaviour (level 1) and that the Agent does not claim hardware health. It is not DN lab evidence.
+      - name: Installer scripts against the real MSIs (fresh, upgrade, rollback, failure paths)
+        shell: powershell
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'out'
+          $v1 = Join-Path $out "ATM360-agent-0.1.0-ci.${{ github.run_number }}-win-x86.msi"
+          $v2 = Join-Path $out "ATM360-agent-0.2.0-ci.${{ github.run_number }}-win-x86.msi"
+          $scripts = Join-Path $out "ATM360-agent-0.1.0-ci.${{ github.run_number }}\scripts"
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy/atm/windows-tests/Test-AgentOnlyInstaller.ps1 -MsiV1 $v1 -MsiV2 $v2 -ScriptsDir $scripts
+          if ($LASTEXITCODE -ne 0) { throw "Test-AgentOnlyInstaller.ps1 failed" }
+
+      - name: Script signing (throwaway certificate; AllSigned and RemoteSigned with the downloaded-file mark)
+        shell: powershell
+        run: |
+          $scripts = Join-Path $env:RUNNER_TEMP "out\ATM360-agent-0.1.0-ci.${{ github.run_number }}\scripts"
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy/atm/windows-tests/Test-AgentOnlySigning.ps1 -ScriptsDir $scripts
+          if ($LASTEXITCODE -ne 0) { throw "Test-AgentOnlySigning.ps1 failed" }
+
+      - name: Release rehearsal - build with signed scripts (throwaway certificate) and check sign, verify, hash order
+        shell: powershell
+        run: |
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=ATM360 CI throwaway signer (not for production)' -CertStoreLocation Cert:\CurrentUser\My -HashAlgorithm SHA256 -KeyExportPolicy Exportable
+          $pw = [guid]::NewGuid().ToString('N'); $env:ATM360_SIGNING_PFX_PASSWORD = $pw
+          $pfx = Join-Path $env:RUNNER_TEMP 'ci-signer.pfx'
+          [void](Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString $pw -AsPlainText -Force))
+          $rehearse = Join-Path $env:RUNNER_TEMP 'out-signed'
+          .\deploy\atm\Build-AgentOnlyPackage.ps1 -Version "0.3.0-signrehearsal.${{ github.run_number }}" -OutputRoot $rehearse -NoMsi -SignScripts -PfxPath $pfx -RequireSignedScripts -ExpectedSignerThumbprint $cert.Thumbprint -AllowUntrustedRootForSignatureTest
+          $stage = Join-Path $rehearse "ATM360-agent-0.3.0-signrehearsal.${{ github.run_number }}"
+          $sums = Get-Content (Join-Path $stage 'agent\SHA256SUMS.txt') | Where-Object { $_ -match '  scripts/' }
+          if (@($sums).Count -lt 8) { throw 'the script hashes are missing from SHA256SUMS.txt' }
+          foreach ($line in $sums) {
+            $h, $rel = $line -split '  ', 2
+            $actual = (Get-FileHash (Join-Path $stage ($rel -replace '/', '\')) -Algorithm SHA256).Hash.ToLower()
+            if ($actual -ne $h) { throw "SHA256SUMS lists the unsigned hash of $rel (the hashes must be written after signing)" }
+          }
+          $unsigned = @(Get-ChildItem (Join-Path $stage 'scripts') -Filter *.ps1 -Recurse | Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -eq 'NotSigned' })
+          if ($unsigned.Count) { throw "unsigned scripts in the package: $($unsigned.Name -join ', ')" }
+          # a build that demands signed scripts must refuse an unsigned package
+          $refused = $false
+          try { .\deploy\atm\Build-AgentOnlyPackage.ps1 -Version "0.3.1-unsigned.${{ github.run_number }}" -OutputRoot (Join-Path $env:RUNNER_TEMP 'out-unsigned') -NoMsi -RequireSignedScripts } catch { $refused = $true }
+          if (-not $refused) { throw 'an unsigned package passed -RequireSignedScripts' }
+          Get-ChildItem Cert:\CurrentUser\My | Where-Object Thumbprint -eq $cert.Thumbprint | Remove-Item
+          exit 0   # the refused unsigned build above left a non-zero $LASTEXITCODE on purpose
 
       - uses: actions/upload-artifact@v4
         if: always()

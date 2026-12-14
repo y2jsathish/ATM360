@@ -28,6 +28,7 @@ public static class AgentComposition
     /// </summary>
     public static IConfigurationRoot BuildConfiguration(string[] args, string? baseDirectory = null, string? localOverridePath = null)
     {
+        localOverridePath ??= ConfigFileFromArgs(args);
         var local = localOverridePath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ATM360", "appsettings.Local.json");
         return new ConfigurationBuilder()
             .SetBasePath(baseDirectory ?? AppContext.BaseDirectory)
@@ -36,6 +37,25 @@ public static class AgentComposition
             .AddEnvironmentVariables("ATM360_")
             .AddCommandLine(args)
             .Build();
+    }
+
+    /// <summary>
+    /// <c>--config-file=PATH</c> replaces %ProgramData%\ATM360\appsettings.Local.json as the site file. The installer uses it to check a site file with the
+    /// agent's own validator before anything is installed; it changes nothing about how the service is configured.
+    /// </summary>
+    public static string? ConfigFileFromArgs(string[] args)
+    {
+        const string Prefix = "--config-file=";
+        foreach (var a in args)
+        {
+            if (a.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var path = a[Prefix.Length..].Trim('"');
+                return path.Length == 0 ? null : Path.GetFullPath(path);
+            }
+        }
+
+        return null;
     }
 
     public static AgentOptions BindAgent(IConfiguration configuration)

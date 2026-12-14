@@ -42,10 +42,16 @@ public class HostTests
             var hb = Path.Combine(dir.Path, "heartbeat.json");
             Assert.True(await UntilAsync(() => File.Exists(hb)));
             Assert.Equal("Running", JsonDocument.Parse(File.ReadAllText(hb)).RootElement.GetProperty("State").GetString());
+            var diag = JsonDocument.Parse(File.ReadAllText(hb)).RootElement.GetProperty("Diagnostics"); // the installer's level 2 verification reads this block
+            Assert.True(diag.GetProperty("AgentRunning").GetBoolean());
+            Assert.False(diag.GetProperty("XfsManagerConnected").GetBoolean()); // no XFS on this machine: nothing is claimed
+            Assert.Equal(0, diag.GetProperty("ConnectedDevices").GetInt32());
+            Assert.False(string.IsNullOrWhiteSpace(diag.GetProperty("HealthReason").GetString()));
 
             var journal = host.Services.GetRequiredService<IEventJournal>();
             Assert.IsType<FileEventJournal>(journal); // a directory under the data directory selects the durable journal
-            Assert.True(await UntilAsync(() => journal.LastSequence >= 2));
+            // the heartbeat event is written after the heartbeat file and after the health event: wait for the event itself, not for a sequence number
+            Assert.True(await UntilAsync(() => journal.Read(0, 1000).Events.Any(e => e.EventType == EventTypes.AgentHeartbeat)));
 
             var status = host.Services.GetRequiredService<IAgentStatusProvider>().GetStatus();
             Assert.Equal("ATM-TEST", status.AgentId);

@@ -35,6 +35,7 @@ public sealed class XfsEventDispatcher : IXfsEventSource, IAsyncDisposable
     private ImmutableArray<Subscription> _subscriptions = [];
     private long _sequence;
     private long _received;
+    private long _lastEventTicks;
     private long _delivered;
     private long _droppedNormal;
     private long _droppedSinceReport;
@@ -63,6 +64,7 @@ public sealed class XfsEventDispatcher : IXfsEventSource, IAsyncDisposable
         }
 
         Interlocked.Increment(ref _received);
+        Interlocked.Exchange(ref _lastEventTicks, _time.GetUtcNow().UtcTicks);
         var stamped = xfsEvent with { Sequence = Interlocked.Increment(ref _sequence) };
         if (IsCritical(stamped))
         {
@@ -128,7 +130,14 @@ public sealed class XfsEventDispatcher : IXfsEventSource, IAsyncDisposable
         Interlocked.Read(ref _droppedNormal),
         Interlocked.Read(ref _criticalOverflow),
         Interlocked.Read(ref _decoderFailures),
-        Volatile.Read(ref _criticalCount) + Volatile.Read(ref _normalCount));
+        Volatile.Read(ref _criticalCount) + Volatile.Read(ref _normalCount),
+        LastEventOrNull());
+
+    private DateTimeOffset? LastEventOrNull()
+    {
+        var ticks = Interlocked.Read(ref _lastEventTicks);
+        return ticks > 0 ? new DateTimeOffset(ticks, TimeSpan.Zero) : null;
+    }
 
     public async ValueTask DisposeAsync()
     {

@@ -19,7 +19,26 @@ public sealed record EventEngineSummary(
     long PoisonEvents,
     bool DurableJournal);
 
-public sealed record XfsSummary(bool Started, int OpenSessions, long CallsFailed, long WatchdogTrips);
+public sealed record XfsSummary(bool Started, int OpenSessions, long CallsFailed, long WatchdogTrips, int RegisteredSessions = 0, long EventsReceived = 0, DateTimeOffset? LastEventUtc = null);
+
+/// <summary>
+/// What the agent has actually proved about the hardware side, kept apart from "the process is alive". Nothing here is inferred from the service
+/// running: a count is a count of devices whose last read succeeded, and a null time means it has not happened (yet).
+/// </summary>
+public sealed record AgentDiagnostics(
+    bool AgentRunning,
+    bool XfsManagerConnected,
+    int ConfiguredDevices,
+    int ConnectedDevices,
+    int PendingDevices,
+    int FailedDevices,
+    IReadOnlyList<string> FailedDeviceIds,
+    DateTimeOffset? LastSuccessfulStatusRead,
+    int RegisteredEventSubscriptions,
+    DateTimeOffset? LastEventReceived,
+    string HealthStatus,
+    string HealthReason,
+    string MonitoringLevel);
 
 /// <summary>Point-in-time description of the agent. Written to the heartbeat file and, in Phase 9, served by the API.</summary>
 public sealed record AgentStatus
@@ -46,6 +65,9 @@ public sealed record AgentStatus
     public required EventEngineSummary Events { get; init; }
 
     public XfsSummary? Xfs { get; init; }
+
+    /// <summary>Separates process liveness (State) from hardware monitoring (devices, XFS, events). Level 1 and level 2 of the installation verification read this.</summary>
+    public AgentDiagnostics? Diagnostics { get; init; }
 }
 
 public interface IAgentStatusProvider
@@ -75,6 +97,7 @@ public sealed class AgentStatusProvider(
     {
         var all = devices.GetAll();
         var m = metrics.Snapshot();
+        var xfs = ReadXfs();
         return new AgentStatus
         {
             AgentId = agent.EffectiveAgentId,
@@ -103,8 +126,54 @@ public sealed class AgentStatusProvider(
                 m.JournalFailures,
                 m.PoisonEvents,
                 journal is not InMemoryEventJournal),
-            Xfs = ReadXfs(),
+            Xfs = xfs,
+            Diagnostics = BuildDiagnostics(state, all, xfs, health),
         };
+    }
+
+    /// <summary>
+    /// Health is Unknown until the first health evaluation has finished. The heartbeat is written as soon as the process is up, so the first heartbeats
+    /// normally say Unknown with the reason below; it must turn into Healthy, Degraded or Unhealthy within one HealthCheckInterval. If it stays
+    /// Unknown the health monitor is not running, which is itself a fault.
+    /// </summary>
+    public static AgentDiagnostics BuildDiagnostics(string state, IReadOnlyList<DeviceStateEntry> all, XfsSummary? xfs, IAgentHealthState health)
+    {
+        var connected = all.Count(d => d.Link == DeviceLinkState.Connected && !d.IsStale);
+        var failed = all.Where(d => d.Link is DeviceLinkState.Unreachable or DeviceLinkState.Misconfigured).Select(d => d.DeviceId).ToList();
+        var pending = all.Count(d => d.Link is DeviceLinkState.Connecting or DeviceLinkState.Recovering);
+        var lastRead = all.Count == 0 ? null : all.Max(d => d.LastSuccessUtc);
+        var level =
+            all.Count == 0 ? "NotConfigured"
+            : xfs is not { Started: true } && connected == 0 && pending > 0 ? "Starting"
+            : connected == all.Count && xfs is { Started: true } ? "Operational"
+            : connected > 0 ? "Partial"
+            : failed.Count == all.Count ? "Failed"
+            : "Starting";
+        return new AgentDiagnostics(
+            state == "Running",
+            xfs?.Started == true,
+            all.Count,
+            connected,
+            pending,
+            failed.Count,
+            failed,
+            lastRead,
+            xfs?.RegisteredSessions ?? 0,
+            xfs?.LastEventUtc,
+            health.Last is null ? "Unknown" : health.Overall.ToString(),
+            ExplainHealth(health.Last),
+            level);
+    }
+
+    public static string ExplainHealth(Microsoft.Extensions.Diagnostics.HealthChecks.HealthReport? report)
+    {
+        if (report is null)
+        {
+            return "The first health evaluation has not completed yet (expected for up to one HealthCheckInterval after start). Process liveness is proved; hardware monitoring is not yet.";
+        }
+
+        var problems = report.Entries.Where(e => e.Value.Status != Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy).Select(e => $"{e.Key}: {e.Value.Description}").ToList();
+        return problems.Count == 0 ? "All health checks passed." : string.Join(" | ", problems);
     }
 
     private XfsSummary? ReadXfs()
@@ -112,7 +181,7 @@ public sealed class AgentStatusProvider(
         try
         {
             var s = services.GetRequiredService<IXfsManager>().GetStatistics();
-            return new XfsSummary(s.Started, s.OpenSessions, s.CallsFailed, s.WatchdogTrips);
+            return new XfsSummary(s.Started, s.OpenSessions, s.CallsFailed, s.WatchdogTrips, s.RegisteredSessions, s.Events.Received, s.Events.LastEventUtc);
         }
         catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException)
         {

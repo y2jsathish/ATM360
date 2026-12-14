@@ -1,0 +1,82 @@
+# Builds a release of the Agent-only package with SIGNED PowerShell scripts and refuses to publish an unsigned one. Manual only (workflow_dispatch).
+# Needs two repository secrets: ATM360_SIGNING_PFX_BASE64 (the code-signing certificate with its private key, base64) and ATM360_SIGNING_PFX_PASSWORD.
+# The scripts are signed and verified BEFORE SHA256SUMS.txt is written and before the MSI is built, so the MSI carries the signed scripts. The Agent executable and the MSI themselves are
+# signed with signtool only if the optional secret ATM360_SIGN_MSI is set to "true" (this step has not been exercised: check it on first use).
+# This workflow has not been run. The CI rehearsal in agent-msi.yml proves the same sign-verify-hash order with a throwaway certificate.
+name: agent-release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'SemVer of the release, for example 0.2.0 or 0.2.0-rc.1 (never reuse a version that was already deployed)'
+        required: true
+      internal_ca:
+        description: 'The signing certificate chains to an internal CA that this runner does not trust (accept the chain in the build gate; the ATMs must trust it)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: agent-release-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Signed Agent-only package ${{ inputs.version }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      ATM360_SIGNING_PFX_PASSWORD: ${{ secrets.ATM360_SIGNING_PFX_PASSWORD }}
+      SIGN_MSI: ${{ secrets.ATM360_SIGN_MSI }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install WiX
+        shell: pwsh
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Offline package and installer tests
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy/atm/tests/Test-AgentOnlyPackage.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Test-AgentOnlyPackage.ps1 failed' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy/atm/tests/Test-AgentInstallerOffline.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Test-AgentInstallerOffline.ps1 failed' }
+      - name: Import the signing certificate
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.ATM360_SIGNING_PFX_BASE64 }}
+        run: |
+          if (-not $env:PFX_BASE64 -or -not $env:ATM360_SIGNING_PFX_PASSWORD) { throw 'The signing secrets are not set. An unsigned release is refused.' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'release-signer.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          "PFX_PATH=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build (scripts signed and verified before hashing)
+        shell: pwsh
+        run: |
+          $extra = @{}
+          if ('${{ inputs.internal_ca }}' -eq 'true') { $extra.AllowUntrustedRootForSignatureTest = $true }
+          ./deploy/atm/Build-AgentOnlyPackage.ps1 -Version '${{ inputs.version }}' -OutputRoot "$env:RUNNER_TEMP\out" -SignScripts -PfxPath $env:PFX_PATH -TimestampServer 'http://timestamp.digicert.com' -RequireSignedScripts @extra
+      - name: Sign the MSI (optional)
+        if: env.SIGN_MSI == 'true'
+        shell: pwsh
+        run: |
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object FullName -match '\\x64\\' | Sort-Object FullName | Select-Object -Last 1
+          if (-not $signtool) { throw 'signtool.exe was not found' }
+          $msi = Get-ChildItem "$env:RUNNER_TEMP\out" -Filter *.msi | Select-Object -First 1
+          & $signtool.FullName sign /f $env:PFX_PATH /p $env:ATM360_SIGNING_PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $msi.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'signtool failed' }
+          Set-Content "$($msi.FullName).sha256" -Value ('{0}  {1}' -f (Get-FileHash $msi.FullName -Algorithm SHA256).Hash.ToLower(), $msi.Name) -Encoding ascii
+      - name: Remove the certificate from the runner
+        if: always()
+        shell: pwsh
+        run: Remove-Item $env:PFX_PATH -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-release-${{ inputs.version }}
+          path: |
+            ${{ runner.temp }}/out/*.msi
+            ${{ runner.temp }}/out/*.sha256
+            ${{ runner.temp }}/out/*.zip
+          if-no-files-found: error
