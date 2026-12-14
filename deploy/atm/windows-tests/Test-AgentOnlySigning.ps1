@@ -13,7 +13,7 @@ $ScriptsDir = (Resolve-Path $ScriptsDir).Path
 $fail = 0
 function Test([string]$Name, [scriptblock]$Body) { try { & $Body; Write-Host "PASS  $Name" -ForegroundColor Green } catch { $script:fail++; Write-Host "FAIL  $Name : $($_.Exception.Message)" -ForegroundColor Red } }
 function Assert([bool]$c, [string]$m) { if (-not $c) { throw $m } }
-function RunPs([string]$Policy, [string[]]$Args2) { $out = & powershell.exe -NoProfile -ExecutionPolicy $Policy @Args2 2>&1 | ForEach-Object { "$_" }; [pscustomobject]@{ Code = $LASTEXITCODE; Output = ($out -join "`n") } }
+function RunPs([string]$Policy, [string[]]$Args2) { $ErrorActionPreference = 'Continue'; $out = & powershell.exe -NoProfile -ExecutionPolicy $Policy @Args2 2>&1 | ForEach-Object { "$_" }; [pscustomobject]@{ Code = $LASTEXITCODE; Output = ($out -join "`n") } }
 function Mark-Downloaded([string]$Folder) { Get-ChildItem $Folder -Recurse -File | ForEach-Object { Set-Content -LiteralPath $_.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" } }
 
 Remove-Item $WorkRoot -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force -Path $WorkRoot | Out-Null
@@ -47,9 +47,16 @@ try {
         Assert ($r.Code -ne 0) 'a different signer was accepted'
     }
     Test 'Tampering after signing is detected even when the signer is allowed' {
-        $t = Join-Path $signed 'Verify-Atm360AgentOnly.ps1'; $orig = Get-Content $t -Raw
-        Add-Content -LiteralPath $t -Value '# added after signing'
-        try { $r = RunPs 'Bypass' @('-File', $verifySig, '-Path', $signed, '-AllowUntrustedRoot'); Assert ($r.Code -ne 0 -and $r.Output -match 'HashMismatch') "a modified script passed: $($r.Output)" }
+        # change the BODY (text after the signature block makes the file NotSigned instead, which is a different and easier case)
+        $t = Join-Path $signed 'Verify-Atm360AgentOnly.ps1'; $orig = [IO.File]::ReadAllText($t)
+        $changed = $orig.Replace("`$ErrorActionPreference = 'Stop'", "`$ErrorActionPreference = 'SilentlyContinue'")
+        Assert ($changed -ne $orig) 'the test could not change the script body'
+        [IO.File]::WriteAllText($t, $changed)
+        try {
+            $r = RunPs 'Bypass' @('-File', $verifySig, '-Path', $signed, '-AllowUntrustedRoot')
+            Assert ($r.Code -ne 0) "a script changed after signing passed with the untrusted signer allowed: $($r.Output)"
+            Assert ($r.Output -match 'Verify-Atm360AgentOnly\.ps1 : (HashMismatch|UnknownError|NotSigned)') "the modified script is not reported: $($r.Output)"
+        }
         finally { [IO.File]::WriteAllText($t, $orig) }
     }
     Test 'With the signer trusted (Root + TrustedPublisher), verification passes without any allowance' {

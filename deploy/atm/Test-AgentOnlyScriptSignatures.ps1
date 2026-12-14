@@ -27,8 +27,13 @@ foreach ($f in $files) {
     $s = Get-AuthenticodeSignature -LiteralPath $f.FullName
     $name = $f.FullName.Substring($Path.Length).TrimStart('\', '/')
     $status = [string]$s.Status
-    $ok = ($status -eq 'Valid') -or ($AllowUntrustedRoot -and ($status -in @('UnknownError', 'NotTrusted')) -and [bool]$s.SignerCertificate)
+    # -AllowUntrustedRoot must not hide a modified file: Windows reports an untrusted root as UnknownError even when the content also changed, so the status MESSAGE is read.
+    # Only a message that names the untrusted root and does not mention a hash or change is accepted; any other text (or another language) fails closed.
+    $msg = [string]$s.StatusMessage
+    $rootOnly = ($msg -match '(?i)not trusted|untrusted') -and ($msg -notmatch '(?i)hash|digest|changed|modif|altered|tamper')
+    $ok = ($status -eq 'Valid') -or ($AllowUntrustedRoot -and ($status -in @('UnknownError', 'NotTrusted')) -and [bool]$s.SignerCertificate -and $rootOnly)
     $detail = "$name : $status"
+    if (-not $ok -and $msg) { $detail += " [$msg]" }
     if ($s.SignerCertificate) { $detail += " (signed by $($s.SignerCertificate.Subject))" }
     if ($ok -and $ExpectedThumbprint -and $s.SignerCertificate.Thumbprint -ne ($ExpectedThumbprint -replace '\s', '').ToUpper()) { $ok = $false; $detail += " - signed by a different certificate than expected ($ExpectedThumbprint)" }
     if ($ok -and $s.SignerCertificate -and $s.SignerCertificate.SignatureAlgorithm.FriendlyName -notmatch 'sha(256|384|512)') { $ok = $false; $detail += " - weak signature algorithm $($s.SignerCertificate.SignatureAlgorithm.FriendlyName)" }
