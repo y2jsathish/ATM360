@@ -97,7 +97,7 @@ Test 'Fresh install: relative MSI path with spaces, from a different process dir
     try { & $install -MsiPath ".\$leaf" -ConfigPath $dnConfig -StartTimeoutSeconds 90 } finally { [Environment]::CurrentDirectory = $oldCwd; Pop-Location }
     Assert ((Version) -eq '0.1.0') "version is '$(Version)'"
     Assert ((Svc).Status -eq 'Running') 'the service is not running'
-    Assert ((Level1Fails).Count -eq 0) "level 1 fails: $((Level1Fails | ForEach-Object { $_.Id }) -join ', ')"
+    Assert (@(Level1Fails).Count -eq 0) "level 1 fails: $((Level1Fails | ForEach-Object { $_.Id }) -join ', ')"
     $cim = Get-CimInstance Win32_Service -Filter "Name='ATM360Agent'"; Assert ($cim.StartName -eq 'LocalSystem') 'not LocalSystem'
     $l2 = @(& $verify -Quiet -PassThru | Where-Object Level -eq 2)
     Assert ($l2.Count -ge 5) 'level 2 was not reported'
@@ -117,7 +117,7 @@ Test 'Upgrade whose health check fails is rolled back to the previous version an
     Assert ((Get-FileHash (Join-Path $dd 'appsettings.Local.json')).Hash -eq $cfgBefore) 'the previous configuration was not restored'
     Assert (@(Get-ChildItem (Join-Path $dd 'rollback') -Filter 'failed-appsettings.Local.*.json').Count -ge 1) 'the failed attempt''s configuration was not kept as evidence'
     Assert (@(Get-ChildItem (Join-Path $dd 'logs') -Filter 'agent-msi-install-*.log').Count -ge 2) 'MSI logs were not preserved'
-    Assert ((Level1Fails).Count -eq 0) 'level 1 fails after the rollback'
+    Assert (@(Level1Fails).Count -eq 0) 'level 1 fails after the rollback'
 }
 Test 'Upgrade succeeds with an absolute path and records the previous version' {
     & $install -MsiPath $MsiV2 -ConfigPath $dnConfig -StartTimeoutSeconds 90
@@ -137,12 +137,12 @@ Test 'Explicit rollback restores the previous version' {
     & $rollback -Automatic
     Assert ((Version) -eq '0.1.0') "version is '$(Version)'"
     Assert ((Svc).Status -eq 'Running') 'the service is not running after rollback'
-    Assert ((Level1Fails).Count -eq 0) 'level 1 fails after the rollback'
+    Assert (@(Level1Fails).Count -eq 0) 'level 1 fails after the rollback'
 }
-Test 'Downgrade is refused by Windows Installer with a named reason, and nothing changes' {
+Test 'Downgrade is refused in PREFLIGHT with a named reason, and nothing changes' {
     & $install -MsiPath $MsiV2 -ConfigPath $dnConfig -StartTimeoutSeconds 90
-    $m = Expect-Throw { & $install -MsiPath $MsiV1 -ConfigPath $dnConfig -StartTimeoutSeconds 60 } '*[[]MSI]*'
-    Assert ($m -match '1638|ERROR_PRODUCT_VERSION|newer|already installed') "the downgrade refusal is not explained: $m"
+    $m = Expect-Throw { & $install -MsiPath $MsiV1 -ConfigPath $dnConfig -StartTimeoutSeconds 60 } '*[[]PREFLIGHT]*'
+    Assert ($m -match 'newer version|downgrade') "the downgrade refusal is not explained: $m"
     Assert ((Version) -eq '0.2.0' -and (Svc).Status -eq 'Running') 'the installed version changed after a refused downgrade'
 }
 Test 'Failed FIRST install: service start fails, everything is removed, the failed configuration is kept as evidence' {

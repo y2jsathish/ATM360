@@ -62,6 +62,8 @@ if (-not $DryRun) {
     if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { Fail 'PREFLIGHT' "Configuration not found: $ConfigPath" }
     $pkg = Test-MsiPackage -Path $MsiPath
     if (-not $pkg.Ok) { Fail 'PREFLIGHT' $pkg.Reason }
+    $current = Get-InstalledAgentOnlyVersion
+    if ($current -and $pkg.ProductVersion -and ([version]$pkg.ProductVersion) -lt ([version]$current)) { Fail 'PREFLIGHT' "This package is version $($pkg.ProductVersion) and a newer version ($current) is installed. Downgrades are refused. Use Rollback-Atm360AgentOnly.ps1 to go back to the recorded previous version, or uninstall first." }
     Say "package: $($pkg.ProductName) $($pkg.ProductVersion) ($(if ($pkg.DatabaseChecked) { 'opened as a Windows Installer database' } else { 'header checked only: Windows Installer COM is not available' }))"
 }
 
