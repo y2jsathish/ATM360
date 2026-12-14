@@ -157,7 +157,8 @@ public sealed class XfsManager : IXfsManager, IXfsSessionHost
     }
 
     public XfsManagerStatistics GetStatistics() => new(
-        IsStarted, ManagerVersion, _sessions.Count, _metrics.CallsStarted, _metrics.CallsFailed, _metrics.WatchdogTrips, _dispatcher.GetStatistics());
+        IsStarted, ManagerVersion, _sessions.Count, _metrics.CallsStarted, _metrics.CallsFailed, _metrics.WatchdogTrips, _dispatcher.GetStatistics(),
+        _sessions.Values.Count(s => s.RegisteredClasses != XfsEventClass.None));
 
     public async ValueTask DisposeAsync()
     {

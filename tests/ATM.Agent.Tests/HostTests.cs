@@ -42,6 +42,11 @@ public class HostTests
             var hb = Path.Combine(dir.Path, "heartbeat.json");
             Assert.True(await UntilAsync(() => File.Exists(hb)));
             Assert.Equal("Running", JsonDocument.Parse(File.ReadAllText(hb)).RootElement.GetProperty("State").GetString());
+            var diag = JsonDocument.Parse(File.ReadAllText(hb)).RootElement.GetProperty("Diagnostics"); // the installer's level 2 verification reads this block
+            Assert.True(diag.GetProperty("AgentRunning").GetBoolean());
+            Assert.False(diag.GetProperty("XfsManagerConnected").GetBoolean()); // no XFS on this machine: nothing is claimed
+            Assert.Equal(0, diag.GetProperty("ConnectedDevices").GetInt32());
+            Assert.False(string.IsNullOrWhiteSpace(diag.GetProperty("HealthReason").GetString()));
 
             var journal = host.Services.GetRequiredService<IEventJournal>();
             Assert.IsType<FileEventJournal>(journal); // a directory under the data directory selects the durable journal

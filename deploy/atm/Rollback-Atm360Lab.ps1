@@ -43,11 +43,11 @@ if ($svc -and $svc.Status -ne 'Stopped') { Step 'Stopping the service (it drains
 # current product: find its uninstall entry by name
 $entry = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
     Get-ItemProperty | Where-Object { $_.PSObject.Properties.Name -contains 'DisplayName' -and $_.DisplayName -eq 'ATM360 Lab' } | Select-Object -First 1
-if ($entry) { Step "Uninstalling $($entry.DisplayVersion)"; Invoke-Msi @('/x', $entry.PSChildName) (Join-Path $logs "msi-uninstall-$stamp.log") }
+if ($entry) { Step "Uninstalling $($entry.DisplayVersion)"; $null = Invoke-Msi @('/x', $entry.PSChildName) (Join-Path $logs "msi-uninstall-$stamp.log") }
 
 if ($state -and $state.previousMsi -and (Test-Path -LiteralPath $state.previousMsi)) {
     Step "Installing the previous version $($state.previousVersion)"
-    Invoke-Msi @('/i', "`"$($state.previousMsi)`"") (Join-Path $logs "msi-rollback-$stamp.log")
+    $null = Invoke-Msi @('/i', $($state.previousMsi)) (Join-Path $logs "msi-rollback-$stamp.log")
     if ($state.configBackup -and (Test-Path -LiteralPath $state.configBackup)) { Copy-Item -LiteralPath $state.configBackup -Destination (Join-Path $DataDirectory 'appsettings.Local.json') -Force; Step 'Restored the previous site configuration' }
     Set-AgentServiceConfiguration -ServiceName $ServiceName
     Start-Service -Name $ServiceName

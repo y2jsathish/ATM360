@@ -106,9 +106,17 @@ public sealed class DevicesHealthCheck(IDeviceStateReader devices) : IHealthChec
             return Task.FromResult(HealthCheckResult.Unhealthy("No device can be read.", data: data));
         }
 
+        // Connecting and Recovering mean "no successful read yet": they are not evidence that the device can be read, so they never count as Healthy.
+        var pending = all.Count(d => d.Link is DeviceLinkState.Connecting or DeviceLinkState.Recovering);
+        data["pending"] = pending;
         if (blind.Count > 0 || stale > 0)
         {
-            return Task.FromResult(HealthCheckResult.Degraded($"{blind.Count} of {all.Count} devices cannot be read, {stale} are stale.", data: data));
+            return Task.FromResult(HealthCheckResult.Degraded($"{blind.Count} of {all.Count} devices cannot be read, {stale} are stale, {pending} have not been read yet.", data: data));
+        }
+
+        if (pending > 0)
+        {
+            return Task.FromResult(HealthCheckResult.Degraded($"{pending} of {all.Count} devices have not been read successfully yet.", data: data));
         }
 
         return Task.FromResult(HealthCheckResult.Healthy($"All {all.Count} devices are being read.", data));

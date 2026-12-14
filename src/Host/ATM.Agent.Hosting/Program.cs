@@ -33,11 +33,19 @@ public static class AgentProgram
         AgentOptions agent;
         try
         {
+            var explicitFile = AgentComposition.ConfigFileFromArgs(args);
+            if (explicitFile is not null && !File.Exists(explicitFile))
+            {
+                await output.WriteLineAsync("Configuration could not be read: --config-file '" + explicitFile + "' does not exist.").ConfigureAwait(false);
+                return AgentExitCodes.Configuration;
+            }
+
             configuration = AgentComposition.BuildConfiguration(args);
             agent = AgentComposition.BindAgent(configuration);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or FormatException or IOException)
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException or IOException or InvalidDataException)
         {
+            // a site file that is not valid JSON surfaces as InvalidDataException; it must end as a configuration error (78), not as an unhandled crash
             await output.WriteLineAsync("Configuration could not be read: " + ex.Message).ConfigureAwait(false);
             return AgentExitCodes.Configuration;
         }

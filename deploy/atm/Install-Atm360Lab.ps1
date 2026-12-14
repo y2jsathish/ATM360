@@ -118,7 +118,7 @@ try {
     # 4. files and the service
     if ($MsiPath) {
         Step 'Installing the MSI (msiexec /qn)'
-        Invoke-Msi @('/i', "`"$MsiPath`"") (Join-Path $logs "msi-install-$stamp.log")
+        $null = Invoke-Msi @('/i', $MsiPath) (Join-Path $logs "msi-install-$stamp.log")
         $out = & $exe --validate-config "--Agent:DataDirectory=$DataDirectory" 2>&1
         if ($LASTEXITCODE -ne 0) { $out | ForEach-Object { Write-Host $_ }; throw "The agent rejects the configuration (exit $LASTEXITCODE)." }
         if (-not [Diagnostics.EventLog]::SourceExists('ATM360 Agent')) { New-EventLog -LogName Application -Source 'ATM360 Agent' }

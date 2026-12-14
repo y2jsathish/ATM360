@@ -5,6 +5,13 @@ namespace XfsTests;
 
 public class DispatcherTests
 {
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     private static XfsUserEvent User(long n) => new()
     {
         ServiceHandle = 1, ServiceClass = XfsServiceClass.Cdm, EventClass = XfsEventClass.User, EventId = (uint)n, ReceivedUtc = DateTimeOffset.UtcNow,
@@ -14,6 +21,17 @@ public class DispatcherTests
     {
         ServiceHandle = 1, ServiceClass = XfsServiceClass.Cdm, EventClass = XfsEventClass.System, EventId = (uint)n, ReceivedUtc = DateTimeOffset.UtcNow,
     };
+
+    [Fact]
+    public async Task Statistics_report_when_the_last_event_arrived_and_nothing_before_the_first()
+    {
+        var clock = new FixedTime(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        await using var d = new XfsEventDispatcher(timeProvider: clock);
+        Assert.Null(d.GetStatistics().LastEventUtc); // nothing received: the agent must not claim an event time
+        clock.Now = clock.Now.AddSeconds(5);
+        Assert.True(d.TryEnqueue(User(1)));
+        Assert.Equal(new DateTimeOffset(2026, 1, 1, 0, 0, 5, TimeSpan.Zero), d.GetStatistics().LastEventUtc);
+    }
 
     [Fact]
     public async Task Subscribers_receive_events_in_order_and_filters_apply()

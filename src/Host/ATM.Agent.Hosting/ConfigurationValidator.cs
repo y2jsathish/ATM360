@@ -17,7 +17,7 @@ public static class ConfigurationValidator
         var agent = Bind<AgentOptions>(configuration, AgentOptions.SectionName, errors) ?? new AgentOptions();
         ValidateAgent(agent, errors);
         var monitoring = BindMonitoring(configuration, errors);
-        ValidateMonitoring(monitoring, configuration, errors);
+        ValidateMonitoring(monitoring, configuration, agent.EffectiveAgentId, errors);
         var events = AgentComposition.BindEventProcessing(configuration, agent);
         ValidateEvents(events, agent, errors);
         CheckListsBound(configuration, events, errors);
@@ -99,7 +99,7 @@ public static class ConfigurationValidator
         CheckWritable(a.EffectiveDataDirectory, "Agent:DataDirectory", errors);
     }
 
-    private static void ValidateMonitoring(MonitoringOptions? m, IConfiguration configuration, List<string> errors)
+    private static void ValidateMonitoring(MonitoringOptions? m, IConfiguration configuration, string agentId, List<string> errors)
     {
         if (m is null)
         {
@@ -122,6 +122,13 @@ public static class ConfigurationValidator
             else if (!seen.Add(id))
             {
                 errors.Add($"{where}: DeviceId '{id}' is used more than once.");
+            }
+
+            // One agent monitors one ATM: a device whose AtmId names another ATM would put its events under the wrong terminal.
+            var atmId = d["AtmId"];
+            if (!string.IsNullOrWhiteSpace(atmId) && !string.Equals(atmId.Trim(), agentId, StringComparison.Ordinal))
+            {
+                errors.Add($"{where}: AtmId '{atmId}' differs from Agent:AgentId '{agentId}'. One agent monitors one ATM; leave AtmId out to use the AgentId.");
             }
 
             if (string.IsNullOrWhiteSpace(d["LogicalName"]))
