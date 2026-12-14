@@ -13,7 +13,7 @@ $ScriptsDir = (Resolve-Path $ScriptsDir).Path
 $fail = 0
 function Test([string]$Name, [scriptblock]$Body) { try { & $Body; Write-Host "PASS  $Name" -ForegroundColor Green } catch { $script:fail++; Write-Host "FAIL  $Name : $($_.Exception.Message)" -ForegroundColor Red } }
 function Assert([bool]$c, [string]$m) { if (-not $c) { throw $m } }
-function Ps([string]$Policy, [string[]]$Args2) { $out = & powershell.exe -NoProfile -ExecutionPolicy $Policy @Args2 2>&1 | ForEach-Object { "$_" }; [pscustomobject]@{ Code = $LASTEXITCODE; Output = ($out -join "`n") } }
+function RunPs([string]$Policy, [string[]]$Args2) { $out = & powershell.exe -NoProfile -ExecutionPolicy $Policy @Args2 2>&1 | ForEach-Object { "$_" }; [pscustomobject]@{ Code = $LASTEXITCODE; Output = ($out -join "`n") } }
 function Mark-Downloaded([string]$Folder) { Get-ChildItem $Folder -Recurse -File | ForEach-Object { Set-Content -LiteralPath $_.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" } }
 
 Remove-Item $WorkRoot -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force -Path $WorkRoot | Out-Null
@@ -39,36 +39,36 @@ try {
         Assert ($n -gt 5 -and $n -eq $ok) "$ok of $n scripts carry a signature"
     }
     Test 'Verification: an untrusted self-signed certificate fails unless explicitly allowed; the wrong signer fails; the right one passes' {
-        $r = Ps 'Bypass' @('-File', $verifySig, '-Path', $signed)
+        $r = RunPs 'Bypass' @('-File', $verifySig, '-Path', $signed)
         Assert ($r.Code -ne 0) 'an untrusted signer passed without -AllowUntrustedRoot'
-        $r = Ps 'Bypass' @('-File', $verifySig, '-Path', $signed, '-AllowUntrustedRoot', '-ExpectedThumbprint', $cert.Thumbprint)
+        $r = RunPs 'Bypass' @('-File', $verifySig, '-Path', $signed, '-AllowUntrustedRoot', '-ExpectedThumbprint', $cert.Thumbprint)
         Assert ($r.Code -eq 0) "the right signer was refused: $($r.Output)"
-        $r = Ps 'Bypass' @('-File', $verifySig, '-Path', $signed, '-AllowUntrustedRoot', '-ExpectedThumbprint', ('0' * 40))
+        $r = RunPs 'Bypass' @('-File', $verifySig, '-Path', $signed, '-AllowUntrustedRoot', '-ExpectedThumbprint', ('0' * 40))
         Assert ($r.Code -ne 0) 'a different signer was accepted'
     }
     Test 'Tampering after signing is detected even when the signer is allowed' {
         $t = Join-Path $signed 'Verify-Atm360AgentOnly.ps1'; $orig = Get-Content $t -Raw
         Add-Content -LiteralPath $t -Value '# added after signing'
-        try { $r = Ps 'Bypass' @('-File', $verifySig, '-Path', $signed, '-AllowUntrustedRoot'); Assert ($r.Code -ne 0 -and $r.Output -match 'HashMismatch') "a modified script passed: $($r.Output)" }
+        try { $r = RunPs 'Bypass' @('-File', $verifySig, '-Path', $signed, '-AllowUntrustedRoot'); Assert ($r.Code -ne 0 -and $r.Output -match 'HashMismatch') "a modified script passed: $($r.Output)" }
         finally { [IO.File]::WriteAllText($t, $orig) }
     }
     Test 'With the signer trusted (Root + TrustedPublisher), verification passes without any allowance' {
         [void](Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root)
         [void](Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher)
         & $sign -Path $signed -PfxPath $pfx -PfxPasswordVariable ATM360_TEST_PFX_PASSWORD   # re-sign: the tamper test rewrote a file
-        $r = Ps 'Bypass' @('-File', $verifySig, '-Path', $signed)
+        $r = RunPs 'Bypass' @('-File', $verifySig, '-Path', $signed)
         Assert ($r.Code -eq 0) "a trusted signature was refused: $($r.Output)"
     }
     Test 'The signed package runs under AllSigned, and under RemoteSigned with the downloaded-file mark; the unsigned one is blocked there' {
         Mark-Downloaded $signed; Mark-Downloaded $unsigned
         $args2 = { param($folder) @('-File', (Join-Path $folder 'Install-Atm360AgentOnly.ps1'), '-MsiPath', (Join-Path $WorkRoot 'x.msi'), '-ConfigPath', $cfg, '-DataDirectory', (Join-Path $WorkRoot 'dd'), '-DryRun') }
-        $r = Ps 'AllSigned' (& $args2 $signed); Assert ($r.Code -eq 0 -and $r.Output -match 'dry run') "signed under AllSigned: exit $($r.Code): $($r.Output)"
-        $r = Ps 'RemoteSigned' (& $args2 $signed); Assert ($r.Code -eq 0 -and $r.Output -match 'dry run') "signed under RemoteSigned with mark: exit $($r.Code): $($r.Output)"
-        $r = Ps 'RemoteSigned' (& $args2 $unsigned); Assert ($r.Code -ne 0 -and $r.Output -match 'digitally signed|not signed|cannot be loaded') "unsigned under RemoteSigned with mark was not blocked: $($r.Output)"
+        $r = RunPs 'AllSigned' (& $args2 $signed); Assert ($r.Code -eq 0 -and $r.Output -match 'dry run') "signed under AllSigned: exit $($r.Code): $($r.Output)"
+        $r = RunPs 'RemoteSigned' (& $args2 $signed); Assert ($r.Code -eq 0 -and $r.Output -match 'dry run') "signed under RemoteSigned with mark: exit $($r.Code): $($r.Output)"
+        $r = RunPs 'RemoteSigned' (& $args2 $unsigned); Assert ($r.Code -ne 0 -and $r.Output -match 'digitally signed|not signed|cannot be loaded') "unsigned under RemoteSigned with mark was not blocked: $($r.Output)"
         Assert (-not (Test-Path (Join-Path $WorkRoot 'dd'))) 'a dry run created the data directory'
     }
     Test 'A package whose scripts are signed by someone else is refused by the build gate (-ExpectedSignerThumbprint)' {
-        $r = Ps 'Bypass' @('-File', $verifySig, '-Path', $signed, '-ExpectedThumbprint', ('1' * 40))
+        $r = RunPs 'Bypass' @('-File', $verifySig, '-Path', $signed, '-ExpectedThumbprint', ('1' * 40))
         Assert ($r.Code -ne 0) 'the gate accepted an unexpected signer'
     }
 }
