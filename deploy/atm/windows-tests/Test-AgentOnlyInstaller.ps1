@@ -102,7 +102,9 @@ Test 'Fresh install: relative MSI path with spaces, from a different process dir
     $l2 = @(& $verify -Quiet -PassThru | Where-Object Level -eq 2)
     Assert ($l2.Count -ge 5) 'level 2 was not reported'
     foreach ($id in 'HW-001', 'HW-002', 'HW-003') { Assert (($l2 | Where-Object Id -eq $id).Status -ne 'PASS') "$id passed on a machine with no XFS devices: hardware health was fabricated" }
-    $hb = Get-Content (Join-Path $dd 'heartbeat.json') -Raw | ConvertFrom-Json
+    # devices register with the monitor one after another at start-up, and the heartbeat is refreshed every 30 s: wait until it shows all five
+    $until = (Get-Date).AddSeconds(90)
+    do { $hb = Get-Content (Join-Path $dd 'heartbeat.json') -Raw | ConvertFrom-Json; if ($hb.Diagnostics.ConfiguredDevices -eq 5) { break }; Start-Sleep -Seconds 5 } while ((Get-Date) -lt $until)
     Assert ($hb.Diagnostics.ConfiguredDevices -eq 5) "ConfiguredDevices is $($hb.Diagnostics.ConfiguredDevices)"
     Assert ($hb.Diagnostics.ConnectedDevices -eq 0) 'devices claimed to be connected without XFS'
     Assert ($hb.Diagnostics.HealthStatus -ne 'Healthy') "health is $($hb.Diagnostics.HealthStatus) with no hardware"
