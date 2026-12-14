@@ -50,7 +50,8 @@ public class HostTests
 
             var journal = host.Services.GetRequiredService<IEventJournal>();
             Assert.IsType<FileEventJournal>(journal); // a directory under the data directory selects the durable journal
-            Assert.True(await UntilAsync(() => journal.LastSequence >= 2));
+            // the heartbeat event is written after the heartbeat file and after the health event: wait for the event itself, not for a sequence number
+            Assert.True(await UntilAsync(() => journal.Read(0, 1000).Events.Any(e => e.EventType == EventTypes.AgentHeartbeat)));
 
             var status = host.Services.GetRequiredService<IAgentStatusProvider>().GetStatus();
             Assert.Equal("ATM-TEST", status.AgentId);
