@@ -108,7 +108,7 @@ Test 'Fresh install: relative MSI path with spaces, from a different process dir
     Assert ($hb.Diagnostics.ConfiguredDevices -eq 5) "ConfiguredDevices is $($hb.Diagnostics.ConfiguredDevices)"
     Assert ($hb.Diagnostics.ConnectedDevices -eq 0) 'devices claimed to be connected without XFS'
     Assert ($hb.Diagnostics.HealthStatus -ne 'Healthy') "health is $($hb.Diagnostics.HealthStatus) with no hardware"
-    Assert ($hb.Diagnostics.HealthReason) 'no health reason'
+    Assert (-not [string]::IsNullOrWhiteSpace($hb.Diagnostics.HealthReason)) 'no health reason'
 }
 Test 'Upgrade whose health check fails is rolled back to the previous version and its configuration' {
     $cfgBefore = (Get-FileHash (Join-Path $dd 'appsettings.Local.json')).Hash
