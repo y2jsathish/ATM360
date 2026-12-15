@@ -23,6 +23,9 @@ public sealed class StatusReader(IMemoryProbe? probe = null, TranslationContext?
     };
 
     private readonly IMemoryProbe _probe = probe ?? MemoryProbes.CreateDefault();
+
+    /// <summary>The memory probe raw captures are bounded by; shared with the CIM cash-unit capture.</summary>
+    public IMemoryProbe Probe => _probe;
     private TranslationContext _context = context ?? TranslationContext.Generic;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 

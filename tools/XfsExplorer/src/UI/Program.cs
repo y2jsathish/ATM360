@@ -14,9 +14,14 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        Write($"Main entered. version=1.0.0 args=[{string.Join(' ', args)}] 64bitProcess={Environment.Is64BitProcess} 64bitOS={Environment.Is64BitOperatingSystem} os={RuntimeInformation.OSDescription} dir={AppContext.BaseDirectory}");
+        Write($"Main entered. version={Atm360.XfsExplorer.Diagnostics.ExplorerSession.ToolVersion} args=[{string.Join(' ', args)}] 64bitProcess={Environment.Is64BitProcess} 64bitOS={Environment.Is64BitOperatingSystem} os={RuntimeInformation.OSDescription} dir={AppContext.BaseDirectory}");
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Fatal("Unhandled exception", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => Write("Unobserved task exception: " + e.Exception);
+        if (args.Any(a => string.Equals(a, Atm360.XfsExplorer.Diagnostics.CimCaptureArguments.Switch, StringComparison.OrdinalIgnoreCase)))
+        {
+            return HeadlessCimCapture.Run(args);
+        }
+
         try
         {
             var app = new App();

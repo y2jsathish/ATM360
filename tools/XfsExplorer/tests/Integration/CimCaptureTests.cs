@@ -1,0 +1,118 @@
+using Atm360.Xfs.Platform.Registry;
+using Atm360.Xfs;
+using Atm360.XfsExplorer.Core;
+using Atm360.XfsExplorer.Diagnostics;
+using Atm360.XfsExplorer.Storage;
+using Atm360.XfsExplorer.TestSupport;
+using Atm360.XfsExplorer.XFS;
+
+namespace Atm360.XfsExplorer.IntegrationTests;
+
+/// <summary>End to end through the session with a fake XFS manager. The category and layout are SYNTHETIC test values, not CIM definitions.</summary>
+public class CimCaptureTests
+{
+    private const string Defs = """
+    { "source": "SYNTHETIC test layout", "verified": true, "cashUnitInfoCategory": 99001,
+      "layout": { "root": "R", "structs": {
+          "R": [ { "name": "N", "type": "u16" }, { "name": "Items", "type": "ptrStructPtrArray", "struct": "I", "count": "N" } ],
+          "I": [ { "name": "Cur", "type": "chars", "length": 3 }, { "name": "Qty", "type": "u32" } ] } },
+      "canonical": { "unitsField": "Items", "currency": "Cur", "noteCount": "Qty" } }
+    """;
+
+    private static (ExplorerSession Session, FakeXfsNative Fake) Make()
+    {
+        var fake = new FakeXfsNative();
+        fake.Payloads[1301] = Payloads.Words(0, 0, 0, 0);
+        var host = new ExplorerXfsHost(fake, new FakePump());
+        var session = new ExplorerSession(host, new InMemoryXfsRegistry(), new PhysicalFileProbe(), new ProcessModuleLister(), ExplorerStore.InMemory(),
+            new MachineFacts("ATM-9", "Windows", "10", true, false, "/sys", null), null, new AllReadableProbe());
+        return (session, fake);
+    }
+
+    [Fact]
+    public void Arguments_are_validated()
+    {
+        Assert.Null(CimCaptureArguments.TryParse(["--cim-cash-units"], out var e1));
+        Assert.Contains("--service", e1, StringComparison.Ordinal);
+        Assert.Null(CimCaptureArguments.TryParse(["--cim-cash-units", "--service", "X", "--timeout", "0"], out _));
+        Assert.Null(CimCaptureArguments.TryParse(["--cim-cash-units", "--service", "X", "--bogus"], out _));
+        var ok = CimCaptureArguments.TryParse(["--cim-cash-units", "--service", "DN_CimRm4V", "--out", "o"], out _);
+        Assert.Equal("DN_CimRm4V", ok!.Service);
+        Assert.Null(ok.DefinitionsPath);
+    }
+
+    [Fact]
+    public async Task Without_definitions_the_command_connects_but_sends_no_cash_unit_query_and_still_exports()
+    {
+        var (session, fake) = Make();
+        await using var disposer = session;
+        var folder = Path.Combine(Path.GetTempPath(), "cim-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var args = CimCaptureArguments.TryParse(["--cim-cash-units", "--service", "CIM30", "--out", folder], out _)!;
+            var writer = new StringWriter();
+            var code = await CimCaptureCommand.RunAsync(session, args, writer);
+
+            Assert.Equal(1, code); // NotConfigured is not a success
+            Assert.Contains("NotConfigured", writer.ToString(), StringComparison.Ordinal);
+            Assert.Equal(0, fake.Count("GetInfo"));
+            Assert.Equal(0, fake.ExecuteCalls);
+            Assert.True(File.Exists(Path.Combine(folder, "CimCashUnits.json")));
+            Assert.True(File.Exists(Path.Combine(folder, "CimCashUnits.md")));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Invalid_definitions_stop_before_any_device_call()
+    {
+        var (session, fake) = Make();
+        await using var disposer = session;
+        var dir = Path.Combine(Path.GetTempPath(), "cimd-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(dir);
+        try
+        {
+            var file = Path.Combine(dir, "d.json");
+            File.WriteAllText(file, """{ "verified": true }""");
+            var args = CimCaptureArguments.TryParse(["--cim-cash-units", "--service", "CIM30", "--definitions", file, "--out", Path.Combine(dir, "o")], out _)!;
+            var code = await CimCaptureCommand.RunAsync(session, args, new StringWriter());
+            Assert.Equal(2, code);
+            Assert.DoesNotContain(fake.Calls, c => c.StartsWith("Open", StringComparison.Ordinal));
+            Assert.Equal(0, fake.Count("GetInfo"));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public async Task A_rejected_category_is_exported_with_its_reason_and_counters_are_never_touched()
+    {
+        var (session, fake) = Make();
+        await using var disposer = session;
+        fake.GetInfoErrors[99001] = (int)XfsResultCode.InvalidCategory;
+        _ = session.AddManualService("CIM30", DeviceClassId.Cim);
+        _ = await session.ConnectAsync("CIM30");
+        var r = await session.CaptureCimCashUnitsAsync("CIM30", CimDefinitions.Parse(Defs));
+        Assert.Equal(CimCaptureStatus.QueryFailed, r.Status);
+        var files = session.Export(Path.Combine(Path.GetTempPath(), "cime-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var json = File.ReadAllText(files.First(f => f.Path.EndsWith("CimCashUnits.json", StringComparison.Ordinal)).Path);
+            Assert.Contains("QueryFailed", json, StringComparison.Ordinal);
+            Assert.Equal(0, fake.ExecuteCalls);
+            Assert.DoesNotContain(fake.Calls, c => c.Contains("Execute", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(files[0].Path)!, true);
+        }
+    }
+}

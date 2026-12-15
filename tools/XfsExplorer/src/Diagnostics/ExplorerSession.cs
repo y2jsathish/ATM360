@@ -17,7 +17,7 @@ public sealed record ExportedFile(string Path, string Kind);
 /// </summary>
 public sealed class ExplorerSession : IAsyncDisposable
 {
-    public const string ToolVersion = "1.0.0";
+    public const string ToolVersion = "1.1.0";
 
     private readonly IXfsRegistryReader _registry;
     private readonly IFileProbe _files;
@@ -209,6 +209,26 @@ public sealed class ExplorerSession : IAsyncDisposable
         }
 
         return captures;
+    }
+
+    /// <summary>The last CIM cash-unit capture (and its comparison with DN native values), exported with the evidence set.</summary>
+    public CimCashUnitCaptureResult? LastCimCashUnits { get; private set; }
+
+    public IReadOnlyList<ComparisonRow>? LastCimComparison { get; private set; }
+
+    /// <summary>
+    /// Read-only CIM cash-unit information capture on a connected CIM service. <paramref name="definitions"/> is the lab-supplied, source-attributed
+    /// definitions file; without it no query is sent. <paramref name="dnNative"/> are the values read from the DN native tool, for the comparison.
+    /// </summary>
+    public async Task<CimCashUnitCaptureResult> CaptureCimCashUnitsAsync(string logicalName, CimDefinitions? definitions, IReadOnlyList<DnNativeUnit>? dnNative = null,
+        TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        var session = Connectivity.GetSession(logicalName) ?? throw new InvalidOperationException($"{logicalName} is not connected.");
+        var result = await CimCashUnitCapture.CaptureAsync(session, logicalName, definitions, Reader.Probe, timeout, null, ct).ConfigureAwait(false);
+        LastCimCashUnits = result;
+        LastCimComparison = dnNative is { Count: > 0 } ? DnNativeComparison.Compare(result.Units, dnNative) : null;
+        Trace.Record(TraceKind.Note, logicalName, $"CIM cash-unit capture: {result.Status}, {result.Units.Count} unit(s), {result.Diagnostics.Count} diagnostic(s).");
+        return result;
     }
 
     public async Task ReadAllStatusAsync(TimeSpan? timeout = null, CancellationToken ct = default)
@@ -428,6 +448,11 @@ public sealed class ExplorerSession : IAsyncDisposable
         Put("DnProBaseChecklist.md", "report", DnProBaseValidator.Markdown(RunDnChecklist()));
         Put("CompatibilityReport.md", "report", CompatibilityChecker.Markdown(CheckCompatibility()));
         Put("CapabilityMatrix.csv", "report", ReportBuilder.CapabilityCsv(input));
+        if (LastCimCashUnits is { } cim)
+        {
+            Put("CimCashUnits.json", "cim", CimCashUnitExport.ToJson(cim, LastCimComparison));
+            Put("CimCashUnits.md", "report", CimCashUnitExport.ToMarkdown(cim, LastCimComparison));
+        }
 
         var evidence = new List<EvidenceFile>
         {
