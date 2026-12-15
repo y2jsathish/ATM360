@@ -11,7 +11,7 @@
                     <GroupBox Header="Summary">
                         <Grid Margin="4">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Text="Vendor / model" Style="{StaticResource Caption}"/><TextBlock Grid.Row="0" Grid.Column="1"><Run Text="{Binding Detail.Summary.Vendor, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Detail.Summary.Model, Mode=OneWay}"/></TextBlock>
                             <TextBlock Grid.Row="1" Text="Site" Style="{StaticResource Caption}"/><TextBlock Grid.Row="1" Grid.Column="1"><Run Text="{Binding Detail.Summary.Branch, Mode=OneWay}"/><Run Text=", "/><Run Text="{Binding Detail.Summary.City, Mode=OneWay}"/><Run Text=" ("/><Run Text="{Binding Detail.Summary.Region, Mode=OneWay}"/><Run Text=")"/></TextBlock>
                             <TextBlock Grid.Row="2" Text="State" Style="{StaticResource Caption}"/><ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding Detail.Summary.Operational}" ContentTemplate="{StaticResource StatusChip}"/>
@@ -19,6 +19,7 @@
                             <TextBlock Grid.Row="4" Text="Health" Style="{StaticResource Caption}"/><StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal"><ContentControl Content="{Binding Detail.Summary.HealthState}" ContentTemplate="{StaticResource StatusChip}"/><TextBlock Text="{Binding Detail.Summary.HealthScore, Converter={StaticResource NumberOrDash}, StringFormat=' score {0}'}"/></StackPanel>
                             <TextBlock Grid.Row="5" Text="Last seen" Style="{StaticResource Caption}"/><TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Detail.Summary.LastSeenUtc, Converter={StaticResource LocalTime}}"/>
                             <TextBlock Grid.Row="6" Text="Software" Style="{StaticResource Caption}"/><TextBlock Grid.Row="6" Grid.Column="1"><Run Text="{Binding Detail.OperatingSystem, Mode=OneWay}"/><Run Text=" / XFS "/><Run Text="{Binding Detail.XfsVersion, Mode=OneWay}"/><Run Text=" / agent "/><Run Text="{Binding Detail.AgentVersion, Mode=OneWay}"/></TextBlock>
+                            <TextBlock Grid.Row="7" Text="Health parts" Style="{StaticResource Caption}"/><TextBlock Grid.Row="7" Grid.Column="1" AutomationProperties.Name="Device health, agent and service health, network health"><Run Text="Devices "/><Run Text="{Binding Detail.Health.Device, Mode=OneWay, Converter={StaticResource NumberOrDash}}"/><Run Text=" | Agent and service "/><Run Text="{Binding Detail.Health.Service, Mode=OneWay, Converter={StaticResource NumberOrDash}}"/><Run Text=" | Network "/><Run Text="{Binding Detail.Health.Network, Mode=OneWay, Converter={StaticResource NumberOrDash}}"/></TextBlock>
                         </Grid>
                     </GroupBox>
                     <GroupBox Header="Devices and cash">

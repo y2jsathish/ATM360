@@ -126,7 +126,7 @@ public static class CashAcceptorEndpoints
     }
 
     private sealed record Row(string Device, short LogicalUnitNumber, string? PhysicalUnitId, string UnitType, string? CurrencyCode, int? Denomination, int? NoteCount, int? Capacity, int? LowThreshold,
-        decimal? PercentFull, byte CashState, DateTime ObservedUtc);
+        double? PercentFull, byte CashState, DateTime ObservedUtc);
 
     private static async Task<IResult> GetUnits(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> api, CancellationToken ct)
     {
@@ -138,12 +138,12 @@ public static class CashAcceptorEndpoints
 
         var rows = await db.Database.SqlQuery<Row>($"""
             SELECT d.LogicalName AS Device, u.LogicalUnitNumber, u.PhysicalUnitId, u.UnitType, u.CurrencyCode, u.Denomination, u.NoteCount, u.Capacity, u.LowThreshold,
-                   u.PercentFull, u.CashState, u.ObservedUtc
+                   CAST(u.PercentFull AS FLOAT) AS PercentFull, u.CashState, u.ObservedUtc
             FROM core.CashAcceptorUnit u JOIN core.ATMDevice d ON d.DeviceId = u.DeviceId
             WHERE d.AtmId = {atm.AtmId} AND d.IsActive = 1
             ORDER BY d.LogicalName, u.LogicalUnitNumber
             """).ToListAsync(ct);
         return TypedResults.Ok(rows.Select(r => new CashAcceptorUnitView(r.Device, r.LogicalUnitNumber, r.PhysicalUnitId, r.UnitType, r.CurrencyCode, r.Denomination, r.NoteCount, r.Capacity,
-            r.LowThreshold, r.PercentFull, RefNames.CashState.Name(r.CashState), new DateTimeOffset(DateTime.SpecifyKind(r.ObservedUtc, DateTimeKind.Utc)))).ToList());
+            r.LowThreshold, r.PercentFull is { } p ? (decimal)Math.Round(p, 1) : null, RefNames.CashState.Name(r.CashState), new DateTimeOffset(DateTime.SpecifyKind(r.ObservedUtc, DateTimeKind.Utc)))).ToList());
     }
 }

@@ -1,0 +1,13 @@
+{
+  "_README": "NOT applied by the server install. Merge into the DN200V agent's appsettings only when you decide to switch transport on (Agent 0.3.0 ships with Transport disabled). The certificate's CN must equal TerminalId, and the certificate must be in LocalMachine\\My on the ATM. Agent 0.3.0 does NOT publish CIM cash units.",
+  "Transport": {
+    "Enabled": true,
+    "ServerUrl": "https://<server-name>:5001/",
+    "TerminalId": "DN200V-LAB01",
+    "CertificateThumbprint": "<40 hex characters of the ATM client certificate>",
+    "CertificateStoreLocation": "LocalMachine",
+    "CertificateStoreName": "My",
+    "HeartbeatInterval": "00:00:30",
+    "BatchSize": 200
+  }
+}
