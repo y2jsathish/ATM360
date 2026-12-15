@@ -191,6 +191,39 @@ public class MonitoringSourceTests
         Assert.Equal(sev, e.Severity);
     }
 
+    private static DeviceStateEntry CashEntry(int count, string? physical = null) => Entry() with
+    {
+        Status = new CashDispenserStatus
+        {
+            DeviceClass = DeviceClass.CashDispenser, State = DeviceState.Online, Vendor = VendorType.GenericXfs, ObservedUtc = Harness.T0, UnitsReported = true,
+            Units = [new CashUnitSnapshot { Number = 1, UnitId = physical, Type = CassetteType.Dispense, Currency = "AED", Denomination = 100, Count = count, Maximum = 500, State = CashState.Ok }],
+        },
+    };
+
+    [Fact] // CIM-CASH-007 / 008 end to end through the event source (SYNTHETIC data)
+    public void A_cash_count_change_becomes_one_agent_event_with_the_delta_and_an_undetermined_cause()
+    {
+        var (src, _) = Make();
+        Assert.True(DeviceStateCache.CashUnitChanges(CashEntry(100), CashEntry(70)).Count == 1);
+        var e = Assert.Single(src.Map(new DeviceStateChange(CashEntry(100), CashEntry(70), DeviceChangeKinds.CashUnits, [], [], Harness.T0)));
+        Assert.Equal(EventTypes.CashUnitChanged, e.EventType);
+        Assert.Equal(EventClass.Agent, e.EventClass);
+        Assert.Equal("CountDecreased", e.Attribute("kind"));
+        Assert.Equal("-30", e.Attribute("observed_delta"));
+        Assert.Equal("100", e.Attribute("previous_count"));
+        Assert.Equal("70", e.Attribute("current_count"));
+        Assert.Equal("Undetermined", e.Attribute("cause"));
+        Assert.Equal("AED", e.Attribute("currency"));
+    }
+
+    [Fact]
+    public void No_cash_event_is_produced_when_the_counts_did_not_change_or_were_not_read()
+    {
+        Assert.Empty(DeviceStateCache.CashUnitChanges(CashEntry(5), CashEntry(5)));
+        Assert.Empty(DeviceStateCache.CashUnitChanges(null, CashEntry(5)));
+        Assert.Empty(DeviceStateCache.CashUnitChanges(Entry(), CashEntry(5)));
+    }
+
     [Fact]
     public void Health_band_change_is_reported_and_registration_alone_is_not()
     {

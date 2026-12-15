@@ -107,7 +107,7 @@ public static class AnalyticsEndpoints
                 return "A count, capacity, threshold or unit number is out of range.";
             }
 
-            if (u.CassetteType is < 0 or > 6 || u.CashState is < 0 or > 9 || u.DeviceClass is < 1 or > 7 || u.FaceValue < 0)
+            if (u.CassetteType is < 0 or > 6 || u.CashState is < 0 or > 9 || u.DeviceClass is < 1 or > 8 || u.FaceValue < 0)
             {
                 return "A cassette type, cash state, device class or face value is out of range.";
             }

@@ -123,7 +123,7 @@ Test 'Upgrade whose health check fails is rolled back to the previous version an
 }
 Test 'Upgrade succeeds with an absolute path and records the previous version' {
     & $install -MsiPath $MsiV2 -ConfigPath $dnConfig -StartTimeoutSeconds 90
-    Assert ((Version) -eq '0.3.0') "version is '$(Version)'"
+    Assert ((Version) -eq '0.4.0') "version is '$(Version)'"
     $st = Get-Content (Join-Path $dd 'rollback\agent-only-state.json') -Raw | ConvertFrom-Json
     Assert ($st.previousVersion -eq '0.1.0' -and (Test-Path $st.previousMsi)) 'the rollback state is incomplete'
 }
@@ -132,7 +132,7 @@ Test 'Rollback without its artifacts refuses and leaves the current version inst
     Move-Item $keep $hold -Force
     try {
         $m = Expect-Throw { & $rollback -Automatic } '*ROLLBACK NOT POSSIBLE*'
-        Assert ((Version) -eq '0.3.0' -and (Svc)) 'the current version was disturbed by a rollback that could not run'
+        Assert ((Version) -eq '0.4.0' -and (Svc)) 'the current version was disturbed by a rollback that could not run'
     } finally { Move-Item $hold $keep -Force }
 }
 Test 'Explicit rollback restores the previous version' {
@@ -145,7 +145,7 @@ Test 'Downgrade is refused in PREFLIGHT with a named reason, and nothing changes
     & $install -MsiPath $MsiV2 -ConfigPath $dnConfig -StartTimeoutSeconds 90
     $m = Expect-Throw { & $install -MsiPath $MsiV1 -ConfigPath $dnConfig -StartTimeoutSeconds 60 } '*[[]PREFLIGHT]*'
     Assert ($m -match 'newer version|downgrade') "the downgrade refusal is not explained: $m"
-    Assert ((Version) -eq '0.3.0' -and (Svc).Status -eq 'Running') 'the installed version changed after a refused downgrade'
+    Assert ((Version) -eq '0.4.0' -and (Svc).Status -eq 'Running') 'the installed version changed after a refused downgrade'
 }
 Test 'Failed FIRST install: service start fails, everything is removed, the failed configuration is kept as evidence' {
     Reset-Machine

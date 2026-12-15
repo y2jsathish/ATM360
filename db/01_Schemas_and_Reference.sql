@@ -54,7 +54,7 @@ INSERT ref.ConnectivityState (Value, Name) VALUES
 INSERT ref.OperationalState (Value, Name) VALUES
  (0,'Unknown'),(1,'InService'),(2,'Degraded'),(3,'OutOfService'),(4,'Maintenance');
 INSERT ref.DeviceClass (Value, Name) VALUES
- (1,'CardReader'),(2,'CashDispenser'),(3,'CashRecycler'),(4,'ReceiptPrinter'),(5,'PINPad'),(6,'SIU'),(7,'Other');
+ (1,'CardReader'),(2,'CashDispenser'),(3,'CashRecycler'),(4,'ReceiptPrinter'),(5,'PINPad'),(6,'SIU'),(7,'Other'),(8,'CashAcceptor');
 INSERT ref.SeverityLevel (Value, Name) VALUES
  (1,'Info'),(2,'Warning'),(3,'Minor'),(4,'Major'),(5,'Critical');
 INSERT ref.AlertState (Value, Name) VALUES

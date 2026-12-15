@@ -310,6 +310,26 @@ public sealed class DeviceStateCache(DeviceHealthCalculator health, Func<DeviceC
             kinds |= DeviceChangeKinds.Staleness;
         }
 
+        if (CashUnitChanges(a, b).Count > 0)
+        {
+            kinds |= DeviceChangeKinds.CashUnits;
+        }
+
         return kinds;
+    }
+
+    /// <summary>The cash-unit changes between two entries. Empty unless both sides carry a cash status whose units were read.</summary>
+    public static IReadOnlyList<CashUnitChange> CashUnitChanges(DeviceStateEntry? a, DeviceStateEntry b)
+    {
+        if (a?.Status is not CashDispenserStatus { UnitsReported: true } pa || b.Status is not CashDispenserStatus { UnitsReported: true } pb)
+        {
+            return [];
+        }
+
+        // the units of a dispenser or recycler come from the CDM cash-unit read; a CIM unit list is not read yet (see PHASE-15E docs)
+        const string cls = "CDM";
+        return CashUnitComparer.Compare(
+            CashUnitObservations.FromCdm(a.Descriptor, pa.Vendor, pa.Units, pa.ObservedUtc, cls),
+            CashUnitObservations.FromCdm(b.Descriptor, pb.Vendor, pb.Units, pb.ObservedUtc, cls));
     }
 }

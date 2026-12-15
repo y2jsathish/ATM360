@@ -100,4 +100,6 @@ public enum DeviceChangeKinds
     HealthBand = 16,
     Link = 32,
     Staleness = 64,
+    /// <summary>A cash unit was inserted, removed, replaced, changed status or changed count (see <c>CashUnitComparer</c>).</summary>
+    CashUnits = 128,
 }
