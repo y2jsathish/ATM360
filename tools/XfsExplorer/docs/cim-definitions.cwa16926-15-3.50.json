@@ -1,5 +1,5 @@
 {
-  "_readme": "Generated from the official CWA 16926-15:2022 (3.50) header text. Every field name, type and order below was read from the spec's xfscim.h; offsets are derived (pack 1, x86) and checked by expectedSizesX86 and by the unit tests. 'verified' means verified AGAINST THE 3.50 SPECIFICATION. It does not prove that the DN200V service provider returns the 3.50 layout: the Stage A raw capture and the comparison with the DN native diagnostics decide that. The spec has no logical-unit capacity field (physical ulMaximum is deprecated, real capacity is WFS_INF_CIM_CASH_UNIT_CAPABILITIES, a different category not queried here), so logical capacity stays null. 'threshold' is the logical ulMaximum (count that raises the HIGH threshold event; 0 = hardware sensors). ulValues is in minimum dispense units, 0 for mixed or no denomination.",
+  "_readme": "Generated from the official CWA 16926-15:2022 (3.50) header text. Every field name, type and order below was read from the spec's xfscim.h; offsets are derived (pack 1, x86) and checked by expectedSizesX86 and by the unit tests. 'verified' means verified AGAINST THE 3.50 SPECIFICATION. It does not prove that the DN200V service provider returns the 3.50 layout: the Stage A raw capture and the comparison with the DN native diagnostics decide that. The spec has no logical-unit capacity field (physical ulMaximum is deprecated, real capacity is WFS_INF_CIM_CASH_UNIT_CAPABILITIES, a different category not queried here), so logical capacity stays null. 'threshold' is the logical ulMaximum (count that raises the HIGH threshold event; 0 = hardware sensors). ulValues is in minimum dispense units, 0 for mixed or no denomination. 'plausibility' rules come from the spec's value tables (fwType 1..6, status 0..9, fwItemType is a flag word 0x01..0xFF) and only report how well real bytes fit the layout.",
   "source": "CWA 16926-15:2022 (CEN/XFS 3.50 CIM), section 12 'C - Header file' xfscim.h Version 3.50 (November 18 2022), #pragma pack(push,1); WFS_INF_CIM_CASH_UNIT_INFO = CIM_SERVICE_OFFSET(13*100)+3; structures WFSCIMCASHINFO, WFSCIMCASHIN, WFSCIMPHCU, WFSCIMNOTENUMBERLIST, WFSCIMNOTENUMBER; section 5.3. https://www.cencenelec.eu/media/CEN-CENELEC/AreasOfWork/CEN%20sectors/Digital%20Society/CWA%20Download%20Area/XFS/CWA16926_Release350/cwa16926_part15.pdf",
   "verified": true,
   "cashUnitInfoCategory": 1303,
@@ -235,5 +235,70 @@
     "7": "STATCUNOVAL",
     "8": "STATCUNOREF",
     "9": "STATCUMANIP"
-  }
+  },
+  "plausibility": [
+    {
+      "struct": "WFSCIMCASHIN",
+      "field": "usNumber",
+      "min": 1,
+      "max": 256
+    },
+    {
+      "struct": "WFSCIMCASHIN",
+      "field": "fwType",
+      "min": 1,
+      "max": 6
+    },
+    {
+      "struct": "WFSCIMCASHIN",
+      "field": "fwItemType",
+      "min": 1,
+      "max": 255
+    },
+    {
+      "struct": "WFSCIMCASHIN",
+      "field": "usStatus",
+      "min": 0,
+      "max": 9
+    },
+    {
+      "struct": "WFSCIMCASHIN",
+      "field": "usNumPhysicalCUs",
+      "min": 0,
+      "max": 64
+    },
+    {
+      "struct": "WFSCIMCASHIN",
+      "field": "cUnitID",
+      "printable": true
+    },
+    {
+      "struct": "WFSCIMCASHIN",
+      "field": "cCurrencyID",
+      "printable": true
+    },
+    {
+      "struct": "WFSCIMPHCU",
+      "field": "usPStatus",
+      "min": 0,
+      "max": 9
+    },
+    {
+      "struct": "WFSCIMPHCU",
+      "field": "cUnitID",
+      "printable": true
+    },
+    {
+      "struct": "WFSCIMNOTENUMBERLIST",
+      "field": "usNumOfNoteNumbers",
+      "min": 0,
+      "max": 256
+    },
+    {
+      "struct": "WFSCIMCASHINFO",
+      "field": "usCount",
+      "min": 0,
+      "max": 256
+    }
+  ]
 }

@@ -7,7 +7,7 @@ public sealed record DecodeLimits(int MaxCount = 256, int MaxDepth = 4, int MaxS
 
 public sealed record DecodeDiagnostic(string Path, string Severity, string Message);
 
-public sealed record DecodeOutcome(IReadOnlyDictionary<string, object?>? Root, IReadOnlyList<DecodeDiagnostic> Diagnostics)
+public sealed record DecodeOutcome(IReadOnlyDictionary<string, object?>? Root, IReadOnlyList<DecodeDiagnostic> Diagnostics, IReadOnlyList<RawRegion>? Regions = null)
 {
     public bool HasErrors => Diagnostics.Any(d => d.Severity == "Error");
 }
@@ -20,11 +20,46 @@ public sealed record DecodeOutcome(IReadOnlyDictionary<string, object?>? Root, I
 public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits = null)
 {
     private readonly DecodeLimits _limits = limits ?? new DecodeLimits();
+    private List<RawRegion> _regions = [];
+    private IReadOnlyList<PlausibilityRule> _rules = [];
+    private readonly Dictionary<string, (int Checked, int Passed, List<string> Failures)> _plausibility = new(StringComparer.Ordinal);
 
-    public DecodeOutcome Decode(nint address, LayoutSet layout)
+    /// <summary>Records the bytes of one block the walk actually read (exact structure size, table size or string length), labelled with its layout path.</summary>
+    private void Record(nint address, int length, string path, int depth)
+    {
+        if (length <= 0 || _regions.Count >= 512)
+        {
+            return;
+        }
+
+        var bytes = new byte[length];
+        Marshal.Copy(address, bytes, 0, length);
+        _regions.Add(new RawRegion(unchecked((ulong)address), path, depth, length, false, Hex.Format(bytes)));
+    }
+
+    private void Check(string structName, FieldDef f, string path, long? number, byte[]? chars)
+    {
+        foreach (var r in _rules.Where(x => x.Struct == structName && x.Field == f.Name))
+        {
+            var key = $"{r.Struct}.{r.Field}";
+            var ok = chars is not null ? !r.Printable || chars.TakeWhile(b => b != 0).All(b => b is >= 32 and < 127) : number is { } n && (r.Min is null || n >= r.Min) && (r.Max is null || n <= r.Max);
+            var cur = _plausibility.TryGetValue(key, out var c) ? c : (0, 0, []);
+            if (!ok && cur.Item3.Count < 5)
+            {
+                cur.Item3.Add(chars is not null ? $"{path} has non-printable bytes" : $"{path}={number} is outside {r.Min}..{r.Max}");
+            }
+
+            _plausibility[key] = (cur.Item1 + 1, cur.Item2 + (ok ? 1 : 0), cur.Item3);
+        }
+    }
+
+    public DecodeOutcome Decode(nint address, LayoutSet layout, IReadOnlyList<PlausibilityRule>? rules = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         var diagnostics = new List<DecodeDiagnostic>();
+        _regions = [];
+        _rules = rules ?? [];
+        _plausibility.Clear();
         var nodes = 0;
         if (address == 0)
         {
@@ -33,7 +68,13 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
         }
 
         var root = DecodeStruct(address, layout.Root, layout, "$", 0, diagnostics, ref nodes);
-        return new DecodeOutcome(root, diagnostics);
+        foreach (var (key, (n, ok, failures)) in _plausibility.OrderBy(k => k.Key, StringComparer.Ordinal))
+        {
+            diagnostics.Add(new DecodeDiagnostic($"plausibility:{key}", ok == n ? "Info" : "Warning", $"{ok} of {n} value(s) are plausible for {key}."));
+            diagnostics.AddRange(failures.Select(f => new DecodeDiagnostic($"plausibility:{key}", "Warning", f)));
+        }
+
+        return new DecodeOutcome(root, diagnostics, _regions);
     }
 
     private Dictionary<string, object?>? DecodeStruct(nint address, string structName, LayoutSet layout, string path, int depth, List<DecodeDiagnostic> d, ref int nodes)
@@ -58,6 +99,7 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
             return null;
         }
 
+        Record(address, size, $"{path} ({structName}, {size} bytes)", depth);
         var result = new Dictionary<string, object?>(StringComparer.Ordinal);
         var cursor = address;
         foreach (var f in fields)
@@ -67,15 +109,25 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
             {
                 case "u16":
                     result[f.Name] = (long)(ushort)Marshal.ReadInt16(cursor);
+                    Check(structName, f, fp, (long)result[f.Name]!, null);
                     break;
                 case "u32":
                     result[f.Name] = (long)(uint)Marshal.ReadInt32(cursor);
+                    Check(structName, f, fp, (long)result[f.Name]!, null);
                     break;
                 case "i32":
                     result[f.Name] = (long)Marshal.ReadInt32(cursor);
+                    Check(structName, f, fp, (long)result[f.Name]!, null);
                     break;
                 case "chars":
                     result[f.Name] = ReadChars(cursor, f.Length!.Value);
+                    if (_rules.Count > 0)
+                    {
+                        var raw = new byte[f.Length!.Value];
+                        Marshal.Copy(cursor, raw, 0, raw.Length);
+                        Check(structName, f, fp, null, raw);
+                    }
+
                     break;
                 default:
                     result[f.Name] = null; // pointers are resolved below, once the sibling count fields are known
@@ -143,6 +195,7 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
                 return null;
             }
 
+            Record(target, bytes, $"{path} (u16 array, {count} entries)", depth + 1);
             var list = new List<object?>();
             for (var i = 0; i < count; i++)
             {
@@ -159,6 +212,7 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
             return null;
         }
 
+        Record(target, table, $"{path} (pointer table, {count} entries)", depth + 1);
         var items = new List<object?>();
         for (var i = 0; i < count; i++)
         {
@@ -234,6 +288,7 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
             return null;
         }
 
+        Record(address, end + 1, $"{path} (string)", 0);
         return Encoding.ASCII.GetString(bytes, 0, end);
     }
 

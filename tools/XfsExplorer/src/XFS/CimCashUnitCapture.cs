@@ -75,22 +75,36 @@ public static class CimCashUnitCapture
         {
             var captured = await session.GetInfoAsync(category, null, (scoped in XfsResultView v) =>
             {
-                var raw = RawCapture.Capture(v, probe, RawCapture.DefaultMaxBytes);
-                var graph = DeepRawCaptureEngine.Capture(v.Buffer, probe);
+                // The XFS result has no length, so memory past the real structure is unrelated heap. With a layout the walk reads exact structure sizes only;
+                // the heuristic pointer scan (small budgets) is the fallback for no layout at all.
+                var layout = definitions.Layout;
+                var raw = RawCapture.Capture(v, probe, layout is null ? 256 : Math.Max(16, layout.SizeOf(layout.Root, nint.Size)));
                 DecodeOutcome? outcome = null;
-                if (definitions.Verified && definitions.Layout is not null)
+                DeepRawCapture graph;
+                if (layout is not null)
                 {
-                    outcome = new NativeLayoutDecoder(probe).Decode(v.Buffer, definitions.Layout);
+                    outcome = new NativeLayoutDecoder(probe).Decode(v.Buffer, layout, definitions.Plausibility);
+                    graph = new DeepRawCapture(outcome.Regions ?? [], [$"Layout-guided capture: {outcome.Regions?.Count ?? 0} block(s) of exact structure size; no unrelated memory was copied."]);
+                }
+                else
+                {
+                    graph = DeepRawCaptureEngine.Capture(v.Buffer, probe);
                 }
 
                 return (raw, graph, outcome);
             }, timeout, cancellationToken).ConfigureAwait(false);
 
-            if (captured.outcome is null)
+            if (captured.outcome is null || !definitions.Verified)
             {
-                var why = definitions.Verified ? "No layout was supplied." : "The definitions are not marked verified, so nothing was decoded.";
+                var why = captured.outcome is null ? "No layout was supplied." : "The definitions are not marked verified, so no value was decoded or published.";
+                var diags = new List<DecodeDiagnostic> { new("$", "Info", why + " Raw evidence only.") };
+                if (captured.outcome is not null)
+                {
+                    diags.AddRange(captured.outcome.Diagnostics.Where(x => x.Severity != "Info" || x.Path.StartsWith("plausibility:", StringComparison.Ordinal)));
+                }
+
                 return new CimCashUnitCaptureResult(at, logicalName, category, CimCaptureStatus.RawOnly, definitions.Source, definitions.Verified, captured.raw.ResultCode, sw.ElapsedMilliseconds,
-                    captured.raw, captured.graph, [], [new DecodeDiagnostic("$", "Info", why + " Raw evidence only.")], null);
+                    captured.raw, captured.graph, [], diags, null);
             }
 
             var units = captured.outcome.Root is null ? [] : MapUnits(captured.outcome.Root, definitions);

@@ -161,3 +161,51 @@ public class CimSpecLayoutTests
         Assert.Contains(rows, r => r.Unit == "#2" && r.Field == "status" && r.Result == "Mismatch");
     }
 }
+
+/// <summary>Stage A corrections found in the first DN200V evidence: the walk must copy only exact structure sizes, never surrounding heap.</summary>
+public class CimGuidedCaptureTests
+{
+    private static CimDefinitions Defs => CimDefinitions.Load(Path.Combine(SafetyTests.FindRepoRoot(), "tools", "XfsExplorer", "docs", "cim-definitions.cwa16926-15-3.50.json"));
+
+    [Fact]
+    public void The_guided_walk_copies_only_exact_structure_sizes_and_not_the_heap_around_them()
+    {
+        using var g = new NativeGraph();
+        var noiseTarget = g.Alloc(Enumerable.Repeat((byte)0xAB, 512).ToArray());
+        // the result buffer sits in a 4096-byte block full of pointer-looking words, as on the DN (the real structure is 6 bytes)
+        var big = new byte[4096];
+        for (var i = 6; i + 4 <= big.Length; i += 1)
+        {
+            BitConverter.GetBytes((int)noiseTarget).CopyTo(big, i);
+        }
+
+        var table = g.Alloc(new Packed().Ptr(0).ToArray());
+        new Packed().U16(0).Ptr(table).ToArray().CopyTo(big, 0);
+        var root = g.Alloc(big);
+        var outcome = new NativeLayoutDecoder(g).Decode(root, Defs.Layout!, Defs.Plausibility);
+        Assert.NotNull(outcome.Regions);
+        Assert.All(outcome.Regions!, r => Assert.True(r.Bytes <= 2 + nint.Size, $"{r.ReferencedFrom} copied {r.Bytes} bytes"));
+        Assert.DoesNotContain(outcome.Regions!, r => r.Address == (ulong)noiseTarget);
+    }
+
+    [Fact]
+    public void Plausibility_rules_report_how_well_bytes_fit_without_publishing_values()
+    {
+        using var g = new NativeGraph();
+        nint Cash(int type, int status) => g.Alloc(new Packed().U16(1).U32(type).U32(0x20).Chars("CU001", 5).Chars("AED", 3).U32(0).U32(0).U32(0).U32(0).U16(status).U32(0).Ptr(0).U16(0).Ptr(0)
+            .Ptr(0).Ptr(0).U16(0).Ptr(0).U32(0).U32(0).U32(0).U32(0).U32(0).U32(0).ToArray());
+        var table = g.Alloc(new Packed().Ptr(Cash(2, 0)).Ptr(Cash(77, 99)).ToArray());
+        var root = g.Alloc(new Packed().U16(2).Ptr(table).ToArray());
+        var outcome = new NativeLayoutDecoder(g).Decode(root, Defs.Layout!, Defs.Plausibility);
+        Assert.Contains(outcome.Diagnostics, d => d.Path == "plausibility:WFSCIMCASHIN.fwType" && d.Message.StartsWith("1 of 2", StringComparison.Ordinal));
+        Assert.Contains(outcome.Diagnostics, d => d.Path == "plausibility:WFSCIMCASHIN.usStatus" && d.Message.StartsWith("1 of 2", StringComparison.Ordinal));
+        Assert.Contains(outcome.Diagnostics, d => d.Path == "plausibility:WFSCIMCASHIN.usNumber" && d.Message.StartsWith("2 of 2", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_plausibility_rule_naming_a_missing_field_is_rejected()
+    {
+        var text = File.ReadAllText(Path.Combine(SafetyTests.FindRepoRoot(), "tools", "XfsExplorer", "docs", "cim-definitions.cwa16926-15-3.50.json")).Replace("\"field\": \"fwType\"", "\"field\": \"nope\"", StringComparison.Ordinal);
+        Assert.Throws<InvalidDataException>(() => CimDefinitions.Parse(text));
+    }
+}

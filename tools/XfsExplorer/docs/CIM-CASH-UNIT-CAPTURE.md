@@ -1,4 +1,4 @@
-# CIM cash-unit information capture (Explorer 1.2.0)
+# CIM cash-unit information capture (Explorer 1.2.1)
 
 Read-only. One `WFSGetInfo` on the CIM service, raw evidence kept, optional decoding, JSON and Markdown report, comparison with the DN native diagnostics.
 No `WFSExecute`, no counter change, no command that moves cash. Do not run it during a customer transaction; it only reads, but a lab ATM should be out of service.
@@ -40,7 +40,7 @@ Uses `WFSGetInfo` category 1303 only. No execute call exists in this code path, 
 3. On the DN native diagnostics screen, note each CIM cash unit (logical number, currency, denomination, count, status) into `dn-values.json` (format below). Note the time.
 4. **Stage A, raw only (one query):**
    `ATM360.XfsExplorer.exe --cim-cash-units --service DN_CimRm4V --definitions cim-definitions.cwa16926-15-3.50.json --raw-only --out C:\lab\cim-A`
-   Expected: `RawOnly`. If the query fails with InvalidCategory (-19) or UnsupportedCategory (-49) the run stops: no other category is tried, no retry. Report it with the folder.
+   Expected: `RawOnly`, with the layout-guided blocks (88 bytes per WFSCIMCASHIN) and `plausibility` lines in the diagnostics. 1.2.1 copies only exact structure sizes; the 1.2.0 capture copied surrounding heap and must be treated as sensitive. See [CIM-STAGE-A-REVIEW.md](CIM-STAGE-A-REVIEW.md). If the query fails with InvalidCategory (-19) or UnsupportedCategory (-49) the run stops: no other category is tried, no retry. Report it with the folder.
 5. **Stage B, decode and compare (one query):** same command without `--raw-only`, plus `--dn-native C:\lab\dn-values.json --out C:\lab\cim-B`.
    Expected: `Decoded`, and in `CimCashUnits.md` every compared row `Match`. Any `Mismatch`, a decode Error diagnostic, or implausible values (huge counts, garbage currency) mean the DN does not return the 3.50 layout: stop and send both folders.
 6. Confirm afterwards that the DN native diagnostics counts are unchanged.
