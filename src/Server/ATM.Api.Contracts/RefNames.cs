@@ -13,7 +13,7 @@ public static class RefNames
     public static readonly IReadOnlyDictionary<byte, string> HealthState = Map("Unknown", "Healthy", "Degraded", "Critical");
     public static readonly IReadOnlyDictionary<byte, string> ConnectivityState = Map("Unknown", "Connected", "Silent", "Disconnected");
     public static readonly IReadOnlyDictionary<byte, string> OperationalState = Map("Unknown", "InService", "Degraded", "OutOfService", "Maintenance");
-    public static readonly IReadOnlyDictionary<byte, string> DeviceClass = new Dictionary<byte, string> { [1] = "CardReader", [2] = "CashDispenser", [3] = "CashRecycler", [4] = "ReceiptPrinter", [5] = "PINPad", [6] = "SIU", [7] = "Other" };
+    public static readonly IReadOnlyDictionary<byte, string> DeviceClass = new Dictionary<byte, string> { [1] = "CardReader", [2] = "CashDispenser", [3] = "CashRecycler", [4] = "ReceiptPrinter", [5] = "PINPad", [6] = "SIU", [7] = "Other", [8] = "CashAcceptor" };
     public static readonly IReadOnlyDictionary<byte, string> SeverityLevel = new Dictionary<byte, string> { [1] = "Info", [2] = "Warning", [3] = "Minor", [4] = "Major", [5] = "Critical" };
     public static readonly IReadOnlyDictionary<byte, string> AlertState = new Dictionary<byte, string> { [1] = "Open", [2] = "Acknowledged", [3] = "Suppressed", [4] = "Resolved", [5] = "Closed" };
     public static readonly IReadOnlyDictionary<byte, string> AlertAction = new Dictionary<byte, string>

@@ -49,6 +49,9 @@ public enum DeviceClass
     PinPad,
     Siu,
     Other,
+
+    /// <summary>A cash-in module (CIM service) monitored on its own, as opposed to the accept half of a <see cref="CashRecycler"/>. Appended last so the numbers of the other classes do not move.</summary>
+    CashAcceptor,
 }
 
 public enum CassetteType

@@ -76,6 +76,7 @@ public abstract class VendorAdapterBase : IVendorAdapter
         DeviceClass.CardReader => new XfsCardReader(deps),
         DeviceClass.CashDispenser => new XfsCashDispenser(deps),
         DeviceClass.CashRecycler => new XfsCashRecycler(deps),
+        DeviceClass.CashAcceptor => new XfsCashAcceptor(deps),
         DeviceClass.ReceiptPrinter => new XfsPrinter(deps),
         DeviceClass.PinPad => new XfsPinPad(deps),
         DeviceClass.Siu => new XfsSiuDevice(deps),

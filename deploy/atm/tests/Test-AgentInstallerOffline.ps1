@@ -66,7 +66,7 @@ Test 'The device class and vendor lists equal the C# enums (the mirror cannot dr
     $src = Get-Content -LiteralPath (Join-Path $repoRoot 'src\Devices\ATM.Devices.Abstractions\Enums.cs') -Raw
     function Members($enum) {
         $m = [regex]::Match($src, "enum\s+$enum\s*\{(?<b>[^}]*)\}"); if (-not $m.Success) { throw "enum $enum not found" }
-        @($m.Groups['b'].Value -split ',' | ForEach-Object { ($_ -replace '//.*', '' -replace '=.*', '').Trim() } | Where-Object { $_ })
+        @(($m.Groups['b'].Value -replace '//[^\r\n]*', '') -split ',' | ForEach-Object { ($_ -replace '//.*', '' -replace '=.*', '').Trim() } | Where-Object { $_ })
     }
     $cs = Members 'DeviceClass'; $ps = Get-AgentDeviceClasses
     if (($cs -join ',') -ne ($ps -join ',')) { throw "DeviceClass differs. C#: $($cs -join ',') PowerShell: $($ps -join ',')" }
@@ -77,7 +77,7 @@ Test 'The DN-LAB template passes every rule, with the DN200V logical names' {
     $res = Test-AgentOnlyConfiguration -Json (Tpl 'DN-LAB')
     $bad = @($res | Where-Object Status -eq 'FAIL'); if ($bad) { throw "DN-LAB fails: $(($bad | ForEach-Object { "$($_.Id) $($_.Detail)" }) -join '; ')" }
     $c = Tpl 'DN-LAB' | ConvertFrom-Json
-    $want = [ordered]@{ 'DN200V-LAB01-IDC' = 'CardReader|DN_SecDipCardRdr'; 'DN200V-LAB01-CDM' = 'CashDispenser|DN_CdmRm4V'; 'DN200V-LAB01-CIM' = 'CashRecycler|DN_CimRm4V'; 'DN200V-LAB01-PTR' = 'ReceiptPrinter|DN_PtrRcpt'; 'DN200V-LAB01-SIU' = 'Siu|DN_SystemCtrlInt' }
+    $want = [ordered]@{ 'DN200V-LAB01-IDC' = 'CardReader|DN_SecDipCardRdr'; 'DN200V-LAB01-CDM' = 'CashDispenser|DN_CdmRm4V'; 'DN200V-LAB01-CIM' = 'CashAcceptor|DN_CimRm4V'; 'DN200V-LAB01-PTR' = 'ReceiptPrinter|DN_PtrRcpt'; 'DN200V-LAB01-SIU' = 'Siu|DN_SystemCtrlInt' }
     foreach ($k in $want.Keys) { $d = @($c.Monitoring.Devices | Where-Object DeviceId -eq $k); if ($d.Count -ne 1 -or ("$($d[0].DeviceClass)|$($d[0].LogicalName)") -ne $want[$k]) { throw "device $k is not '$($want[$k])'" } }
 }
 Test 'The classes the old dry run accepted (CashInModule, Printer, SensorsAndIndicators) are rejected before installation' {
@@ -85,7 +85,7 @@ Test 'The classes the old dry run accepted (CashInModule, Printer, SensorsAndInd
         $j = TplEdit 'DN-LAB' ([scriptblock]::Create("param(`$c) `$c.Monitoring.Devices[4].DeviceClass = '$bad'"))
         $res = Test-AgentOnlyConfiguration -Json $j
         if ((Status $res 'AGT-007') -ne 'FAIL') { throw "$bad was not rejected" }
-        if (($res | Where-Object Id -eq 'AGT-007').Detail -notmatch 'CardReader, CashDispenser, CashRecycler, ReceiptPrinter, PinPad, Siu, Other') { throw 'the message does not list the valid classes' }
+        if (($res | Where-Object Id -eq 'AGT-007').Detail -notmatch 'CardReader, CashDispenser, CashRecycler, ReceiptPrinter, PinPad, Siu, Other, CashAcceptor') { throw 'the message does not list the valid classes' }
     }
 }
 Test 'Each remaining schema rule rejects its defect, with an actionable message' {

@@ -145,6 +145,17 @@ public sealed class XfsCashDispenser(XfsDeviceDependencies deps) : XfsDevice<Cas
         (await ReadStatusAsync(cancellationToken).ConfigureAwait(false)).Units;
 }
 
+/// <summary>
+/// A cash-in module (XFS class CIM) on its own logical service. It never sends a CDM category: a CIM service answers InvalidCategory (-19)
+/// to the CDM status query, which is exactly the DN200V defect this class exists to prevent.
+/// </summary>
+public sealed class XfsCashAcceptor(XfsDeviceDependencies deps) : XfsDevice<CashAcceptorStatus>(deps, DeviceClass.CashAcceptor), ICashAcceptor
+{
+    public override Task<CashAcceptorStatus> ReadStatusAsync(CancellationToken cancellationToken = default) =>
+        Session.GetInfoAsync(XfsCategories.Status(XfsServiceClass.Cim), null,
+            (scoped in XfsResultView v) => CimTranslator.TranslateStatus(v, Context), Deps.CallTimeout, cancellationToken);
+}
+
 public sealed class XfsCashRecycler(XfsDeviceDependencies deps) : XfsDevice<CashRecyclerStatus>(deps, DeviceClass.CashRecycler), ICashRecycler
 {
     public override async Task<CashRecyclerStatus> ReadStatusAsync(CancellationToken cancellationToken = default)
@@ -153,8 +164,17 @@ public sealed class XfsCashRecycler(XfsDeviceDependencies deps) : XfsDevice<Cash
         CimTranslator.CimPart? cim = null;
         if (Deps.CashInSession is { } cimSession)
         {
-            cim = await cimSession.GetInfoAsync(XfsCategories.Status(XfsServiceClass.Cim), null,
-                (scoped in XfsResultView v) => CimTranslator.Translate(v, Context), Deps.CallTimeout, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                cim = await cimSession.GetInfoAsync(XfsCategories.Status(XfsServiceClass.Cim), null,
+                    (scoped in XfsResultView v) => CimTranslator.Translate(v, Context), Deps.CallTimeout, cancellationToken).ConfigureAwait(false);
+            }
+            catch (XfsProtocolException ex) when (ex.ResultCode is (int)XfsResultCode.InvalidCategory or (int)XfsResultCode.UnsupportedCategory)
+            {
+                // The dispense half is good; the accept half does not answer the CIM status category. Say "not reported" (AcceptorReported = false,
+                // Acceptor Unknown) instead of failing the dispenser too.
+                cim = null;
+            }
         }
 
         return CimTranslator.Compose(cdm, cim);

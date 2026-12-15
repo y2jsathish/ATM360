@@ -6,7 +6,7 @@ $script:ClientAuthEku = '1.3.6.1.5.5.7.3.2'
 
 # The DeviceClass and VendorType names the Agent accepts. This is a MIRROR of src\Devices\ATM.Devices.Abstractions\Enums.cs, used only when the Agent's own validator cannot be run
 # (see Test-AgentOnlyPreflight). The package tests compare these lists with the C# enums, so the mirror cannot silently drift.
-function Get-AgentDeviceClasses { @('CardReader', 'CashDispenser', 'CashRecycler', 'ReceiptPrinter', 'PinPad', 'Siu', 'Other') }
+function Get-AgentDeviceClasses { @('CardReader', 'CashDispenser', 'CashRecycler', 'ReceiptPrinter', 'PinPad', 'Siu', 'Other', 'CashAcceptor') }
 function Get-AgentVendorNames { @('Unknown', 'DieboldNixdorf', 'NCR', 'Hyosung', 'GRG', 'OKI', 'GenericXfs') }
 
 function ConvertTo-AgentVendor([string]$Vendor) {

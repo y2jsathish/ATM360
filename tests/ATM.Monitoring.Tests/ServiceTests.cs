@@ -172,6 +172,35 @@ public class ServiceTests
         await service.RemoveDeviceAsync("card");
     }
 
+    [Fact] // CIM-006
+    public async Task An_unsupported_category_keeps_the_session_and_does_not_rebuild_or_hammer()
+    {
+        var read = 0;
+        var factory = new FakeFactory((_, d) =>
+        {
+            var dev = new FakeDevice(d, _ =>
+            {
+                Interlocked.Increment(ref read);
+                return Task.FromException<DeviceStatusSnapshot>(new XfsProtocolException("WFSGetInfo failed: InvalidCategory (-19)", (int)XfsResultCode.InvalidCategory, "WFSGetInfo"));
+            });
+            return Task.FromResult<IATMDevice>(dev);
+        });
+        var options = FastOptions.Create();
+        options.MisconfiguredRetryInterval = TimeSpan.FromMilliseconds(300);
+        var service = Build(factory, options);
+        await service.AddDeviceAsync(S.Desc("cim", DeviceClass.CashAcceptor));
+
+        Assert.True(await Wait.UntilAsync(() => Entry(service, "cim").Link == DeviceLinkState.Misconfigured));
+        await Task.Delay(250);
+
+        Assert.Equal(1, factory.Creates);               // the session was never rebuilt
+        Assert.InRange(Volatile.Read(ref read), 1, 2);  // and the same query was not repeated in a loop
+        var reason = Entry(service, "cim").LastError!;
+        Assert.Contains("InvalidCategory", reason);
+        Assert.Contains("DeviceClass", reason);         // actionable
+        await service.RemoveDeviceAsync("cim");
+    }
+
     [Fact]
     public async Task A_critical_notification_triggers_an_early_read_well_before_the_next_poll()
     {

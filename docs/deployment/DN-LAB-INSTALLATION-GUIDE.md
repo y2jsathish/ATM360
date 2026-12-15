@@ -24,7 +24,7 @@ Rule of thumb: **MSI for everything in the pilot test plan; EXE or test ZIP only
 | Model, firmware, ProBase version, ATM application version | Certification D1 (`DN-GEN-003`) | |
 | Windows build, PowerShell version (`$PSVersionTable`) | Installer scripts need 5.1 or later | 10.0.19044 expected |
 | Local administrator account and whether application control (allow-listing) is active | Install and run the EXE and scripts | |
-| Logical service names to monitor (from `ATM360.Agent.exe --discover-devices`) | Device list | DN_SecDipCardRdr, DN_CdmRm4V + DN_CimRm4V, DN_PtrRcpt, DN_SystemCtrlInt (proven on the DN200V) |
+| Logical service names to monitor (from `ATM360.Agent.exe --discover-devices`) | Device list | DN_SecDipCardRdr, DN_CdmRm4V (CDM), DN_CimRm4V (CIM), DN_PtrRcpt, DN_SystemCtrlInt (proven on the DN200V) |
 | XFS manager DLL path | Discovery finds it; override only if not | `C:\ProBase\bin\msxfs.dll` |
 | Maintenance window and ATM state (out of service) | Safety | |
 | DN specialist contact | Header comparison, restart permission, ProBase restart | |
@@ -94,7 +94,8 @@ Save as `C:\ATM360\install\DN200V-lab.appsettings.json` (change `AgentId`):
     "PollIntervals": { "CardReader": "00:00:02", "Siu": "00:00:05" },
     "Devices": [
       { "DeviceId": "CARD",    "DeviceClass": "CardReader",     "LogicalName": "DN_SecDipCardRdr" },
-      { "DeviceId": "CASH",    "DeviceClass": "CashRecycler",   "LogicalName": "DN_CdmRm4V", "CashInLogicalName": "DN_CimRm4V" },
+      { "DeviceId": "CDM",     "DeviceClass": "CashDispenser",  "LogicalName": "DN_CdmRm4V" },
+      { "DeviceId": "CIM",     "DeviceClass": "CashAcceptor",   "LogicalName": "DN_CimRm4V" },
       { "DeviceId": "RECEIPT", "DeviceClass": "ReceiptPrinter", "LogicalName": "DN_PtrRcpt" },
       { "DeviceId": "SIU",     "DeviceClass": "Siu",            "LogicalName": "DN_SystemCtrlInt" }
     ]
@@ -106,7 +107,7 @@ Save as `C:\ATM360\install\DN200V-lab.appsettings.json` (change `AgentId`):
 Notes that matter:
 - This is the device list that ran on the DN200V (test zip), with two changes: no fixed data directory (the MSI uses `C:\ProgramData\ATM360`) and a shorter card reader poll. The 30 s default would miss a card that is inserted and removed within seconds; 2 s is the lab value for the card reader test. The test zip used 5 s for every device.
 - **Leave the PIN services out** (`DN_EPPV8`, `DN_PinRm4V`) for the first install: their status read failed in the capability matrix, and `DN_PinRm4V` was permanently Busy.
-- `--discover-devices` offers `CashDispenser` for the CDM; on this machine the recycler pair (`DN_CdmRm4V` with `DN_CimRm4V`) is configured as `CashRecycler` with `CashInLogicalName`, as above.
+- `--discover-devices` offers `CashDispenser` for a CDM service and `CashAcceptor` for a CIM service. A CIM service must be `CashAcceptor`: configured as `CashDispenser` or `CashRecycler` it is queried with the CDM category and answers InvalidCategory (-19), which was the first DN200V CIM defect (see `docs/deployment/CIM-ROOT-CAUSE-ANALYSIS.md`).
 - Class decoders stay off (`Xfs:Events:ClassDecoders` unset). Do not enable them (see the test plan, EV section).
 - No secrets in the file: the install script rejects keys containing password, secret, token, apikey, connectionstring or privatekey.
 

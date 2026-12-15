@@ -87,6 +87,7 @@ public class AdapterFactoryTests
             (DeviceClass.CardReader, typeof(ICardReader)),
             (DeviceClass.CashDispenser, typeof(ICashDispenser)),
             (DeviceClass.CashRecycler, typeof(ICashRecycler)),
+            (DeviceClass.CashAcceptor, typeof(ICashAcceptor)),
             (DeviceClass.ReceiptPrinter, typeof(IPrinter)),
             (DeviceClass.PinPad, typeof(IPINPad)),
             (DeviceClass.Siu, typeof(ISIUDevice)),
@@ -250,6 +251,8 @@ public class DeviceFactoryTests
     {
         Assert.Equal(XfsServiceClass.Idc, XfsDeviceFactory.PrimaryClass(DeviceClass.CardReader));
         Assert.Equal(XfsServiceClass.Cdm, XfsDeviceFactory.PrimaryClass(DeviceClass.CashRecycler));
+        Assert.Equal(XfsServiceClass.Cdm, XfsDeviceFactory.PrimaryClass(DeviceClass.CashDispenser));
+        Assert.Equal(XfsServiceClass.Cim, XfsDeviceFactory.PrimaryClass(DeviceClass.CashAcceptor));
         Assert.Equal(XfsServiceClass.Ptr, XfsDeviceFactory.PrimaryClass(DeviceClass.ReceiptPrinter));
         Assert.Equal(XfsServiceClass.Pin, XfsDeviceFactory.PrimaryClass(DeviceClass.PinPad));
         Assert.Equal(XfsServiceClass.Siu, XfsDeviceFactory.PrimaryClass(DeviceClass.Siu));

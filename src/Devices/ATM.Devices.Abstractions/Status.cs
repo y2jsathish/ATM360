@@ -110,6 +110,17 @@ public sealed record CashRecyclerStatus : CashDispenserStatus
     public bool AcceptorReported { get; init; }
 }
 
+/// <summary>Status of a cash-in module (XFS class CIM) monitored as its own device. Cash-unit data is not part of it: see <see cref="CashUnitsReported"/>.</summary>
+public sealed record CashAcceptorStatus : DeviceStatusSnapshot
+{
+    public ModuleState Acceptor { get; init; }
+
+    public DoorState SafeDoor { get; init; }
+
+    /// <summary>Always false until the CIM cash-unit category and structure are confirmed against the installed XFS headers. Cash counts are never inferred.</summary>
+    public bool CashUnitsReported { get; init; }
+}
+
 public sealed record PaperSource(int Index, PaperState State);
 
 public sealed record PrinterStatus : DeviceStatusSnapshot
