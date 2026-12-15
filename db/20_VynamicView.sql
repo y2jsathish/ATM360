@@ -6,6 +6,9 @@
 */
 SET NOCOUNT ON;
 GO
+:on error exit
+USE [$(DatabaseName)];
+GO
 ;WITH r (Name, Condition, AlertType, Title, BaseSeverity, ResolveHold, Description) AS
 (
     SELECT * FROM (VALUES

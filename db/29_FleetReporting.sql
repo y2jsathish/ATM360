@@ -71,9 +71,11 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fleet_RRu_Schedule' AN
     CREATE NONCLUSTERED INDEX IX_fleet_RRu_Schedule ON fleet.ReportRun (ScheduleUid, RunId);
 GO
 
-GRANT SELECT ON fleet.ReportSchedule, fleet.ReportRun TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.ReportSchedule TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.ReportRun TO atm360_api, atm360_worker, atm360_auditor;
 GRANT INSERT, UPDATE ON fleet.ReportSchedule TO atm360_api;
 GRANT INSERT ON fleet.ReportRun TO atm360_api;
-DENY DELETE ON fleet.ReportSchedule, fleet.ReportRun TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.ReportSchedule TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.ReportRun TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 DENY UPDATE ON fleet.ReportRun TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 GO

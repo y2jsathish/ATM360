@@ -47,7 +47,7 @@ sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 10_Sample_Data_DEV_ONLY.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i tests/Smoke_Tests.sql
 ```
 
-Scripts 00 to 09 are first-install only (they create objects). Scripts 11 to 18 and 99 are safe to re-run, so an upgrade is "re-run 11 to 18, then 99".
+Scripts 00 to 09 are first-install only (they create objects). Script 11 is first-install only (it creates tables with no existence guard). Scripts 12 to 30 and 99 are safe to re-run (verified against SQL Server 2022), so an upgrade is "re-run 12 to 30, then 99".
 
 `00_Create_Database.sql` pre-allocates about 46 GB of data files and a 4 GB log, and the file names are fixed, so a second ATM360 database on the same server needs the names edited. Edit sizes and paths before running it.
 

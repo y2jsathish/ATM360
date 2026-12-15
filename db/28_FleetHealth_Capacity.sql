@@ -60,9 +60,11 @@ CREATE TABLE fleet.RefreshPlan
 );
 GO
 
-GRANT SELECT ON fleet.HealthSnapshot, fleet.RefreshPlan TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.HealthSnapshot TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.RefreshPlan TO atm360_api, atm360_worker, atm360_auditor;
 GRANT INSERT, UPDATE ON fleet.RefreshPlan TO atm360_api;
 GRANT INSERT ON fleet.HealthSnapshot TO atm360_api, atm360_worker;
-DENY DELETE ON fleet.HealthSnapshot, fleet.RefreshPlan TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.HealthSnapshot TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.RefreshPlan TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 DENY UPDATE ON fleet.HealthSnapshot TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 GO

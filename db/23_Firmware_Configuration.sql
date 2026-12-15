@@ -94,9 +94,14 @@ CREATE TABLE fleet.ConfigBaselineRule
 );
 GO
 
-GRANT SELECT ON fleet.FirmwareImage, fleet.ConfigBaseline, fleet.ConfigBaselineRule TO atm360_api, atm360_worker, atm360_auditor;
-GRANT INSERT, UPDATE ON fleet.FirmwareImage, fleet.ConfigBaseline TO atm360_api;
+GRANT SELECT ON fleet.FirmwareImage TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.ConfigBaseline TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.ConfigBaselineRule TO atm360_api, atm360_worker, atm360_auditor;
+GRANT INSERT, UPDATE ON fleet.FirmwareImage TO atm360_api;
+GRANT INSERT, UPDATE ON fleet.ConfigBaseline TO atm360_api;
 GRANT INSERT ON fleet.ConfigBaselineRule TO atm360_api;
-DENY DELETE ON fleet.FirmwareImage, fleet.ConfigBaseline, fleet.ConfigBaselineRule TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.FirmwareImage TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.ConfigBaseline TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.ConfigBaselineRule TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 DENY UPDATE ON fleet.ConfigBaselineRule TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 GO

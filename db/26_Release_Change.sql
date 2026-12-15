@@ -158,9 +158,24 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fleet_CRE_Record' AND 
     CREATE NONCLUSTERED INDEX IX_fleet_CRE_Record ON fleet.ChangeReleaseEvent (RecordUid, EventId);
 GO
 
-GRANT SELECT ON fleet.ChangeRequest, fleet.FreezeWindow, fleet.Release, fleet.ReleaseItem, fleet.ReleaseRing, fleet.ChangeReleaseEvent TO atm360_api, atm360_worker, atm360_auditor;
-GRANT INSERT, UPDATE ON fleet.ChangeRequest, fleet.FreezeWindow, fleet.Release, fleet.ReleaseRing TO atm360_api;
-GRANT INSERT ON fleet.ReleaseItem, fleet.ChangeReleaseEvent TO atm360_api;
-DENY DELETE ON fleet.ChangeRequest, fleet.FreezeWindow, fleet.Release, fleet.ReleaseItem, fleet.ReleaseRing, fleet.ChangeReleaseEvent TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
-DENY UPDATE ON fleet.ReleaseItem, fleet.ChangeReleaseEvent TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+GRANT SELECT ON fleet.ChangeRequest TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.FreezeWindow TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.Release TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.ReleaseItem TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.ReleaseRing TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.ChangeReleaseEvent TO atm360_api, atm360_worker, atm360_auditor;
+GRANT INSERT, UPDATE ON fleet.ChangeRequest TO atm360_api;
+GRANT INSERT, UPDATE ON fleet.FreezeWindow TO atm360_api;
+GRANT INSERT, UPDATE ON fleet.Release TO atm360_api;
+GRANT INSERT, UPDATE ON fleet.ReleaseRing TO atm360_api;
+GRANT INSERT ON fleet.ReleaseItem TO atm360_api;
+GRANT INSERT ON fleet.ChangeReleaseEvent TO atm360_api;
+DENY DELETE ON fleet.ChangeRequest TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.FreezeWindow TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.Release TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.ReleaseItem TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.ReleaseRing TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.ChangeReleaseEvent TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY UPDATE ON fleet.ReleaseItem TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY UPDATE ON fleet.ChangeReleaseEvent TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 GO

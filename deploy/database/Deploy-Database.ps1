@@ -4,13 +4,13 @@
     Creates or upgrades the ATM360 database from the scripts in the package (or in a repository checkout).
 
 .DESCRIPTION
-    Create  : runs 00..09 (first install), 11..29, 99, then deploy-sql\Create-DatabaseUsers.sql when logins are given, then Verify-Deployment.sql.
-    Upgrade : takes a verified copy-only backup (the rollback point), runs only the re-runnable scripts 11..29, then 99 and Verify-Deployment.sql.
+    Create  : runs 00..09 (first install), 11..30, 99, then deploy-sql\Create-DatabaseUsers.sql when logins are given, then Verify-Deployment.sql.
+    Upgrade : takes a verified copy-only backup (the rollback point), runs only the re-runnable scripts 12..30, then 99 and Verify-Deployment.sql.
               Scripts 00..09 are never run again.
     Nothing here changes the database at application start-up. A DBA runs this, or a release pipeline running as a DBA-approved identity.
     Use -DryRun first: it prints every command and runs none.
 
-    Not executed against SQL Server from the environment that wrote it. Run -DryRun, then a Create on a throw-away server, before trusting it.
+    Create and Upgrade were executed against SQL Server 2022 (Linux container, Dev) in Phase S3; still run -DryRun first on a real server.
 
 .EXAMPLE
     .\Deploy-Database.ps1 -Mode Create -Environment Lab -Server SQLLAB01 -DatabaseName ATM360 -DataPath 'D:\SQLData\' -LogPath 'L:\SQLLogs\' `

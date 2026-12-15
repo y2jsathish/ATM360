@@ -78,7 +78,10 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_fleet_CertRen_Open' AN
     CREATE UNIQUE NONCLUSTERED INDEX UX_fleet_CertRen_Open ON fleet.CertificateRenewal (CertId) WHERE State IN (1, 2);
 GO
 
-GRANT SELECT ON fleet.Certificate, fleet.CertificateRenewal TO atm360_api, atm360_worker, atm360_auditor;
-GRANT INSERT, UPDATE ON fleet.Certificate, fleet.CertificateRenewal TO atm360_api, atm360_worker;
-DENY DELETE ON fleet.Certificate, fleet.CertificateRenewal TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+GRANT SELECT ON fleet.Certificate TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.CertificateRenewal TO atm360_api, atm360_worker, atm360_auditor;
+GRANT INSERT, UPDATE ON fleet.Certificate TO atm360_api, atm360_worker;
+GRANT INSERT, UPDATE ON fleet.CertificateRenewal TO atm360_api, atm360_worker;
+DENY DELETE ON fleet.Certificate TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.CertificateRenewal TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 GO
