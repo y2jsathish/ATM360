@@ -132,6 +132,7 @@ IF DATABASE_PRINCIPAL_ID('atm360_worker') IS NOT NULL
 BEGIN
     GRANT EXECUTE ON OBJECT::core.usp_ApplyAtmStatusBatch TO atm360_worker;
     GRANT EXECUTE ON OBJECT::core.usp_PurgeAtmStatusHistory TO atm360_worker;
+    GRANT EXECUTE ON OBJECT::cfg.fn_GetInt TO atm360_worker;   -- StatusStore.ReadEngineFlagAsync reads Status.ProjectionEngine directly (found in Phase S5 least-privilege run)
 END
 IF DATABASE_PRINCIPAL_ID('atm360_api') IS NOT NULL
     GRANT SELECT ON core.ATMStatusHistory TO atm360_api;
