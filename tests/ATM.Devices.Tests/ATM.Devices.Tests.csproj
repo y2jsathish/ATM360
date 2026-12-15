@@ -14,6 +14,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Devices\ATM.Devices.Vendors\ATM.Devices.Vendors.csproj" />
     <ProjectReference Include="..\..\src\Xfs\XFS.Events\XFS.Events.csproj" />
+    <ProjectReference Include="..\..\src\Xfs\XFS.Cim\XFS.Cim.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

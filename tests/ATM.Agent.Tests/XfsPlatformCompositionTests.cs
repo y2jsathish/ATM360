@@ -43,6 +43,44 @@ public sealed class XfsPlatformCompositionTests
     }
 }
 
+public sealed class CimConfigurationTests
+{
+    private static IConfiguration Config(params (string Key, string? Value)[] values) =>
+        new ConfigurationBuilder().AddInMemoryCollection(values.Select(v => new KeyValuePair<string, string?>(v.Key, v.Value))).Build();
+
+    [Fact]
+    public void Cash_unit_reading_is_on_by_default_and_nothing_is_confirmed()
+    {
+        var o = new Atm360.Devices.Vendors.VendorAdapterOptions();
+
+        AgentComposition.ApplyCim(o, Config());
+
+        Assert.True(o.Policy.Cim.ReadCashUnits);
+        Assert.True(o.Policy.Cim.ReadNoteTypes);
+        Assert.Empty(o.Policy.Cim.ConfirmedUnits);
+    }
+
+    [Fact]
+    public void The_switches_and_the_operator_confirmed_units_bind_from_configuration()
+    {
+        var o = new Atm360.Devices.Vendors.VendorAdapterOptions();
+
+        AgentComposition.ApplyCim(o, Config(
+            ("Xfs:Cim:ReadCashUnits", "false"),
+            ("Xfs:Cim:ReadNoteTypes", "false"),
+            ("Xfs:Cim:ConfirmedUnits:0:LogicalNumber", "8"),
+            ("Xfs:Cim:ConfirmedUnits:0:PhysicalUnitId", "69737"),
+            ("Xfs:Cim:ConfirmedUnits:0:Currency", "AED"),
+            ("Xfs:Cim:ConfirmedUnits:0:Denomination", "100"),
+            ("Xfs:Cim:ConfirmedUnits:1:LogicalNumber", "not-a-number")));
+
+        Assert.False(o.Policy.Cim.ReadCashUnits);
+        Assert.False(o.Policy.Cim.ReadNoteTypes);
+        var c = Assert.Single(o.Policy.Cim.ConfirmedUnits);   // the malformed entry is ignored, not guessed
+        Assert.Equal((8, "69737", "AED", 100L), (c.LogicalNumber, c.PhysicalUnitId, c.Currency, c.Denomination));
+    }
+}
+
 public sealed class DeviceDiscoveryReportTests
 {
     private static XfsRegistryHiveView View(params (string Name, string Class)[] services) =>

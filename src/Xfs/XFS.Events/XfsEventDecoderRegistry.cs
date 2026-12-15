@@ -21,6 +21,9 @@ public sealed class XfsEventDecoderRegistry
     /// </summary>
     public void SetFallback(XfsEventDecoder? decoder) => _fallback = decoder;
 
+    /// <summary>The current fallback, so a class-specific decoder set can wrap it (and still hand everything it does not recognise to the previous one).</summary>
+    public XfsEventDecoder? Fallback => _fallback;
+
     public void Register(XfsServiceClass serviceClass, XfsEventClass eventClass, uint eventId, XfsEventDecoder decoder)
     {
         ArgumentNullException.ThrowIfNull(decoder);

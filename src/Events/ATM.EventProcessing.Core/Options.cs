@@ -95,7 +95,7 @@ public sealed class EventProcessingOptions
         "root_device", "devices", "affected_devices", "dropped_normal", "dropped_critical", "atm_state", "stale", "version",
         "uptime_seconds", "previous_heartbeat_utc", "status", "entries", "pid",
         // CashUnitChanged (Phase 15E): counts and face values only, never transaction or customer data
-        "kind", "cash_unit_id", "service_class", "logical_service", "cause", "data_quality", "currency", "denomination", "previous_count", "current_count", "observed_delta",
+        "kind", "cash_unit_id", "service_class", "logical_service", "cause", "data_quality", "currency", "denomination", "previous_count", "current_count", "observed_delta", "logical_number", "physical_unit_id", "note_id",
     };
 
     /// <summary>Attribute keys containing any of these fragments are always dropped, even if allow-listed.</summary>

@@ -1,0 +1,266 @@
+{
+ "source": "tools/XfsExplorer/tests/evidence/DN200V-StageA-1.2.1/CimCashUnits.json (Explorer 1.2.1 Stage A, DN200V, service DN_CimRm4V, category 1303). Exact-size structure blocks only; addresses are the 32-bit addresses of the capture.",
+ "pointerSize": 4,
+ "regions": [
+  {
+   "address": 171215968,
+   "path": "$ (WFSCIMCASHINFO, 6 bytes)",
+   "hex": "0A00B01E310A"
+  },
+  {
+   "address": 170991280,
+   "path": "$.lppCashIn (pointer table, 10 entries)",
+   "hex": "D84B2B0A10412B0A00422B0AB0462B0A304E2B0A8008C70CC004C70C1807C70CD80AC70C500BC70C"
+  },
+  {
+   "address": 170609624,
+   "path": "$.lppCashIn[0] (WFSCIMCASHIN, 88 bytes)",
+   "hex": "01000400000003000000303837323620202000000000000000000000000000000000000000000000209A340A0100B096340A0000000000000000060000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171219488,
+   "path": "$.lppCashIn[0].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+   "hex": "000000000000"
+  },
+  {
+   "address": 171218608,
+   "path": "$.lppCashIn[0].lppPhysical (pointer table, 1 entries)",
+   "hex": "A04BCF02"
+  },
+  {
+   "address": 47139744,
+   "path": "$.lppCashIn[0].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+   "hex": "A8E33E0B3038373236000000000000000064000000000000000000187E560B0000000000000000000000000000000000000000"
+  },
+  {
+   "address": 188670888,
+   "path": "$.lppCashIn[0].lppPhysical[0].lpPhysicalPositionName (string)",
+   "hex": "48454144554E49542E52455400"
+  },
+  {
+   "address": 170606864,
+   "path": "$.lppCashIn[1] (WFSCIMCASHIN, 88 bytes)",
+   "hex": "020004000000030000003639373336202020000000000000000000000000000000000000000000001096340A0100C897340A0000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171218448,
+   "path": "$.lppCashIn[1].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+   "hex": "000000000000"
+  },
+  {
+   "address": 171218888,
+   "path": "$.lppCashIn[1].lppPhysical (pointer table, 1 entries)",
+   "hex": "D847CF02"
+  },
+  {
+   "address": 47138776,
+   "path": "$.lppCashIn[1].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+   "hex": "D8E33E0B36393733360000000000000000AC0D00000000010000003864340A0000000000000000000000000000000000000000"
+  },
+  {
+   "address": 188670936,
+   "path": "$.lppCashIn[1].lppPhysical[0].lpPhysicalPositionName (string)",
+   "hex": "534C4F54352E52455400"
+  },
+  {
+   "address": 170607104,
+   "path": "$.lppCashIn[2] (WFSCIMCASHIN, 88 bytes)",
+   "hex": "03000100000004000000363937343020202000000000000000000000000000000000070000000000000000000100F899340A000000006096340A0C0000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171219448,
+   "path": "$.lppCashIn[2].lppPhysical (pointer table, 1 entries)",
+   "hex": "9049CF02"
+  },
+  {
+   "address": 47139216,
+   "path": "$.lppCashIn[2].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+   "hex": "D896340A36393734300000000000000000AC0D000007000100000088EC300A0000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171218648,
+   "path": "$.lppCashIn[2].lppPhysical[0].lpPhysicalPositionName (string)",
+   "hex": "534C4F543400"
+  },
+  {
+   "address": 170608304,
+   "path": "$.lppCashIn[3] (WFSCIMCASHIN, 88 bytes)",
+   "hex": "040002000000100000003038373236202020000000000000000000000000000000000000000000009895340A01000097340A0000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171218328,
+   "path": "$.lppCashIn[3].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+   "hex": "000000000000"
+  },
+  {
+   "address": 171218688,
+   "path": "$.lppCashIn[3].lppPhysical (pointer table, 1 entries)",
+   "hex": "B8EA310A"
+  },
+  {
+   "address": 171043512,
+   "path": "$.lppCashIn[3].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+   "hex": "38E43E0B3038373236000000000000000064000000040000000000E058340A0000000000000000000000000000000000000000"
+  },
+  {
+   "address": 188671032,
+   "path": "$.lppCashIn[3].lppPhysical[0].lpPhysicalPositionName (string)",
+   "hex": "48454144554E495400"
+  },
+  {
+   "address": 170610224,
+   "path": "$.lppCashIn[4] (WFSCIMCASHIN, 88 bytes)",
+   "hex": "0500020000000B0000003639373336202020000000000000000039000000000000000000000000002897340A01003896340A0000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171218728,
+   "path": "$.lppCashIn[4].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+   "hex": "0300E8E23E0B"
+  },
+  {
+   "address": 188670696,
+   "path": "$.lppCashIn[4].lpNoteNumberList.lppNoteNumber (pointer table, 3 entries)",
+   "hex": "6898340A8099340AE895340A"
+  },
+  {
+   "address": 171219048,
+   "path": "$.lppCashIn[4].lpNoteNumberList.lppNoteNumber[0] (WFSCIMNOTENUMBER, 6 bytes)",
+   "hex": "07011C000000"
+  },
+  {
+   "address": 171219328,
+   "path": "$.lppCashIn[4].lpNoteNumberList.lppNoteNumber[1] (WFSCIMNOTENUMBER, 6 bytes)",
+   "hex": "09011B000000"
+  },
+  {
+   "address": 171218408,
+   "path": "$.lppCashIn[4].lpNoteNumberList.lppNoteNumber[2] (WFSCIMNOTENUMBER, 6 bytes)",
+   "hex": "0F0102000000"
+  },
+  {
+   "address": 171218488,
+   "path": "$.lppCashIn[4].lppPhysical (pointer table, 1 entries)",
+   "hex": "10EB310A"
+  },
+  {
+   "address": 171043600,
+   "path": "$.lppCashIn[4].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+   "hex": "5097340A36393733360000000039000000AC0D0000000001000000781AC70C0000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171218768,
+   "path": "$.lppCashIn[4].lppPhysical[0].lpPhysicalPositionName (string)",
+   "hex": "534C4F543500"
+  },
+  {
+   "address": 214370432,
+   "path": "$.lppCashIn[5] (WFSCIMCASHIN, 88 bytes)",
+   "hex": "06000600000003000000363937333620202000000000000000000000000000000000000000000000E098340A01007095340A0000000000000000060000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171219168,
+   "path": "$.lppCashIn[5].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+   "hex": "000000000000"
+  },
+  {
+   "address": 171218288,
+   "path": "$.lppCashIn[5].lppPhysical (pointer table, 1 entries)",
+   "hex": "B0CA2B0A"
+  },
+  {
+   "address": 170642096,
+   "path": "$.lppCashIn[5].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+   "hex": "F04C340A3639373336000000000000000064000000000000000000585A340A0000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171199728,
+   "path": "$.lppCashIn[5].lppPhysical[0].lpPhysicalPositionName (string)",
+   "hex": "434F4D504152544D454E54312E52455400"
+  },
+  {
+   "address": 214369472,
+   "path": "$.lppCashIn[6] (WFSCIMCASHIN, 88 bytes)",
+   "hex": "070006000000000000003639373336202020000000000000000000000000000000000000000000009098340A0100A899340A0000000000000000020000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171219088,
+   "path": "$.lppCashIn[6].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+   "hex": "000000000000"
+  },
+  {
+   "address": 171219368,
+   "path": "$.lppCashIn[6].lppPhysical (pointer table, 1 entries)",
+   "hex": "D828C70C"
+  },
+  {
+   "address": 214378712,
+   "path": "$.lppCashIn[6].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+   "hex": "C04A340A3639373336000000000000000064000000000000000000D856560B0000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171199168,
+   "path": "$.lppCashIn[6].lppPhysical[0].lpPhysicalPositionName (string)",
+   "hex": "434F4D504152544D454E54312E52454A00"
+  },
+  {
+   "address": 214370072,
+   "path": "$.lppCashIn[7] (WFSCIMCASHIN, 88 bytes)",
+   "hex": "08000600000000000000363937333741454464000000000000000400000000000000030000000000000000000100489A340A0000000000000000030000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171219528,
+   "path": "$.lppCashIn[7].lppPhysical (pointer table, 1 entries)",
+   "hex": "382AC70C"
+  },
+  {
+   "address": 214379064,
+   "path": "$.lppCashIn[7].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+   "hex": "7897340A36393733370000000004000000AC0D00000300010000005058560B0000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171218808,
+   "path": "$.lppCashIn[7].lppPhysical[0].lpPhysicalPositionName (string)",
+   "hex": "534C4F543100"
+  },
+  {
+   "address": 214371032,
+   "path": "$.lppCashIn[8] (WFSCIMCASHIN, 88 bytes)",
+   "hex": "090006000000000000003639373338414544F4010000000000000400000000000000030000000000000000000100A097340A0000000000000000030000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171218848,
+   "path": "$.lppCashIn[8].lppPhysical (pointer table, 1 entries)",
+   "hex": "6825C70C"
+  },
+  {
+   "address": 214377832,
+   "path": "$.lppCashIn[8].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+   "hex": "F097340A36393733380000000004000000AC0D00000300010000008833C70C0000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171218928,
+   "path": "$.lppCashIn[8].lppPhysical[0].lpPhysicalPositionName (string)",
+   "hex": "534C4F543200"
+  },
+  {
+   "address": 214371152,
+   "path": "$.lppCashIn[9] (WFSCIMCASHIN, 88 bytes)",
+   "hex": "0A0006000000000000003639373339414544E80300000000000000000000000000000400000000000000000001000899340A0000000000000000030000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171219208,
+   "path": "$.lppCashIn[9].lppPhysical (pointer table, 1 entries)",
+   "hex": "E029C70C"
+  },
+  {
+   "address": 214378976,
+   "path": "$.lppCashIn[9].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+   "hex": "3099340A36393733390000000000000000AC0D000004000100000050A3370B0000000000000000000000000000000000000000"
+  },
+  {
+   "address": 171219248,
+   "path": "$.lppCashIn[9].lppPhysical[0].lpPhysicalPositionName (string)",
+   "hex": "534C4F543300"
+  }
+ ]
+}

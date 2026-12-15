@@ -1,4 +1,5 @@
 using Atm360.Xfs;
+using Atm360.Xfs.Cim;
 using Atm360.Xfs.Platform.Profiles;
 
 namespace Atm360.Devices.Xfs;
@@ -7,6 +8,45 @@ public sealed class TranslationPolicy
 {
     /// <summary>Used only when the device reports no minimum for a unit: a unit at or below this fill percentage is Low.</summary>
     public double FallbackLowCashPercent { get; set; } = 20;
+
+    /// <summary>CIM cash-unit reading (WFS_INF_CIM_CASH_UNIT_INFO). Read only.</summary>
+    public CimOptions Cim { get; } = new();
+}
+
+/// <summary>
+/// An operator's confirmation that one CIM logical unit's identity matches the DN diagnostics screen. A unit is marked <see cref="CashDataQuality.Verified"/> only when
+/// an entry here matches what the Agent decoded (logical number, and every other field the entry names). The Agent never confirms a unit by itself, and the
+/// confirmation covers identity and decoding, not the live count.
+/// </summary>
+public sealed class CimConfirmedUnit
+{
+    public int LogicalNumber { get; set; }
+
+    public string? PhysicalUnitId { get; set; }
+
+    public string? Currency { get; set; }
+
+    public long? Denomination { get; set; }
+
+    public string? ConfirmedBy { get; set; }
+
+    public string? Evidence { get; set; }
+}
+
+public sealed class CimOptions
+{
+    /// <summary>Read the CIM cash-unit list with every CIM status read. A failed read leaves the status intact and the units "not reported".</summary>
+    public bool ReadCashUnits { get; set; } = true;
+
+    /// <summary>Also read WFS_INF_CIM_BANKNOTE_TYPES, once per <see cref="CacheNoteTypes"/>, to give note ids a currency and face value.</summary>
+    public bool ReadNoteTypes { get; set; } = true;
+
+    public TimeSpan CacheNoteTypes { get; set; } = TimeSpan.FromHours(1);
+
+    /// <summary>After the service answers InvalidCategory or UnsupportedCategory the category is not asked again for this long.</summary>
+    public TimeSpan UnsupportedRetry { get; set; } = TimeSpan.FromHours(1);
+
+    public List<CimConfirmedUnit> ConfirmedUnits { get; } = [];
 }
 
 /// <summary>
@@ -40,8 +80,14 @@ public sealed record TranslationContext(
     TranslationPolicy Policy,
     XfsLayoutOptions Layout,
     TimeProvider Time,
-    XfsCapabilityRules? CapabilityOverride = null)
+    XfsCapabilityRules? CapabilityOverride = null,
+    INativeMemory? NativeMemory = null)
 {
+    private INativeMemory? _memory = NativeMemory;
+
+    /// <summary>The bounded native memory reader used for CIM structures. On non-Windows it reads nothing (CIM units are then "not reported").</summary>
+    public INativeMemory Memory => _memory ??= NativeMemories.CreateDefault();
+
     /// <summary>
     /// The vendor's capability rules. Translators read these and never test the vendor name (Rule 5). Unless a test or a site sets
     /// <see cref="CapabilityOverride"/>, they come from the vendor profile in the shared platform.

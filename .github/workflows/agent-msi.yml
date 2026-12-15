@@ -45,15 +45,15 @@ jobs:
       - name: Build version 0.1.0 (staged tree, zip and MSI)
         shell: pwsh
         run: ./deploy/atm/Build-AgentOnlyPackage.ps1 -Version "0.1.0-ci.${{ github.run_number }}" -OutputRoot "$env:RUNNER_TEMP\out"
-      - name: Build version 0.4.0 (for the upgrade rehearsal)
+      - name: Build version 0.5.0 (for the upgrade rehearsal)
         shell: pwsh
-        run: ./deploy/atm/Build-AgentOnlyPackage.ps1 -Version "0.4.0-ci.${{ github.run_number }}" -OutputRoot "$env:RUNNER_TEMP\out"
+        run: ./deploy/atm/Build-AgentOnlyPackage.ps1 -Version "0.5.0-ci.${{ github.run_number }}" -OutputRoot "$env:RUNNER_TEMP\out"
 
       - name: Validate the artifacts
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'out'
-          foreach ($v in "0.1.0-ci.${{ github.run_number }}", "0.4.0-ci.${{ github.run_number }}") {
+          foreach ($v in "0.1.0-ci.${{ github.run_number }}", "0.5.0-ci.${{ github.run_number }}") {
             $msi = Join-Path $out "ATM360-agent-$v-win-x86.msi"
             if (-not (Test-Path $msi)) { throw "MSI not built: $msi" }
             $sumLine = (Get-Content "$msi.sha256" -Raw).Trim()
@@ -82,7 +82,7 @@ jobs:
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'out'
           $v1 = Join-Path $out "ATM360-agent-0.1.0-ci.${{ github.run_number }}-win-x86.msi"
-          $v2 = Join-Path $out "ATM360-agent-0.4.0-ci.${{ github.run_number }}-win-x86.msi"
+          $v2 = Join-Path $out "ATM360-agent-0.5.0-ci.${{ github.run_number }}-win-x86.msi"
           $log = Join-Path $env:RUNNER_TEMP 'msi-logs'; New-Item -ItemType Directory -Force $log | Out-Null
           function Msi($args2, $name) { $p = Start-Process msiexec -ArgumentList "$args2 /qn /l*v `"$log\$name.log`"" -Wait -PassThru; $p.ExitCode }
           function Ver { (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\ATM360\AgentOnly' -ErrorAction SilentlyContinue).Version }
@@ -98,14 +98,14 @@ jobs:
           if (-not (Test-Path "$env:ProgramData\ATM360")) { throw 'ProgramData\ATM360 was not created' }
           if (-not (Test-Path "${env:ProgramFiles(x86)}\ATM360\Agent\ATM360.Agent.exe")) { throw 'ATM360.Agent.exe is not in Program Files (x86)' }
 
-          if ((Msi "/i `"$v2`"" 'upgrade-2') -ne 0) { throw 'upgrade to 0.4.0 failed' }
-          if ((Ver) -ne '0.4.0') { throw "version key after upgrade is '$(Ver)', expected 0.4.0" }
+          if ((Msi "/i `"$v2`"" 'upgrade-2') -ne 0) { throw 'upgrade to 0.5.0 failed' }
+          if ((Ver) -ne '0.5.0') { throw "version key after upgrade is '$(Ver)', expected 0.5.0" }
           if (-not (Get-CimInstance Win32_Service -Filter "Name='ATM360Agent'")) { throw 'service lost in the upgrade' }
 
           $rc = Msi "/i `"$v1`"" 'downgrade-1'
           "downgrade exit code: $rc"
           if ($rc -eq 0) { throw 'downgrade was not refused' }
-          if ((Ver) -ne '0.4.0') { throw 'version changed by the refused downgrade' }
+          if ((Ver) -ne '0.5.0') { throw 'version changed by the refused downgrade' }
 
           if ((Msi "/x `"$v2`"" 'uninstall-2') -ne 0) { throw 'uninstall failed' }
           if (Get-CimInstance Win32_Service -Filter "Name='ATM360Agent'") { throw 'service still registered after uninstall' }
@@ -119,7 +119,7 @@ jobs:
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'out'
           $v1 = Join-Path $out "ATM360-agent-0.1.0-ci.${{ github.run_number }}-win-x86.msi"
-          $v2 = Join-Path $out "ATM360-agent-0.4.0-ci.${{ github.run_number }}-win-x86.msi"
+          $v2 = Join-Path $out "ATM360-agent-0.5.0-ci.${{ github.run_number }}-win-x86.msi"
           $scripts = Join-Path $out "ATM360-agent-0.1.0-ci.${{ github.run_number }}\scripts"
           powershell -NoProfile -ExecutionPolicy Bypass -File deploy/atm/windows-tests/Test-AgentOnlyInstaller.ps1 -MsiV1 $v1 -MsiV2 $v2 -ScriptsDir $scripts
           if ($LASTEXITCODE -ne 0) { throw "Test-AgentOnlyInstaller.ps1 failed" }
@@ -162,7 +162,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $out = Join-Path $env:RUNNER_TEMP 'out'
-          $v = "0.4.0-ci.${{ github.run_number }}"
+          $v = "0.5.0-ci.${{ github.run_number }}"
           $root = Join-Path $env:RUNNER_TEMP 'p15e'
           Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
           $null = New-Item -ItemType Directory -Force "$root/agent", "$root/server", "$root/database", "$root/tests", "$root/docs", "$root/release-notes"
@@ -174,7 +174,7 @@ jobs:
           Copy-Item deploy/atm/tests, deploy/atm/windows-tests "$root/tests" -Recurse
           Copy-Item docs/deployment/phase15e/* "$root/docs"
           Copy-Item docs/deployment/phase15e/PHASE-15E-RELEASE-NOTES.md "$root/release-notes"
-          Set-Content "$root/server/README.txt" 'api\ is the ATM360 API built from this commit (framework-dependent). Change since 0.3.0: cash report validation accepts device class 8. Run database\30_CashAcceptor_DeviceClass.sql first on an existing database. No credentials or keys are included; configure connection strings and certificates on the server as before.'
+          Set-Content "$root/server/README.txt" 'api\ is the ATM360 API built from this commit (framework-dependent). Server unchanged since 0.4.0 (change since 0.3.0: cash report validation accepts device class 8; run database\30_CashAcceptor_DeviceClass.sql first on an existing database). No credentials or keys are included; configure connection strings and certificates on the server as before.'
           Get-ChildItem $root -Recurse -File | Where-Object { $_.Extension -in '.pfx', '.key', '.pem' } | ForEach-Object { throw "private key material in package: $($_.FullName)" }
           Compress-Archive -Path "$root/*" -DestinationPath (Join-Path $out 'ATM360-Phase15E-Deployment.zip') -Force
           (Get-FileHash (Join-Path $out 'ATM360-Phase15E-Deployment.zip') -Algorithm SHA256).Hash.ToLower() + '  ATM360-Phase15E-Deployment.zip' | Set-Content (Join-Path $out 'ATM360-Phase15E-Deployment.zip.sha256')

@@ -44,7 +44,7 @@ internal sealed class Wire : IDisposable
     }
 
     /// <summary>Allocates a WFSRESULT whose lpBuffer points at <paramref name="payload"/>.</summary>
-    public nint Result(nint payload, int resultCode = 0, ushort service = 1)
+    public nint Result(nint payload, int resultCode = 0, ushort service = 1, uint commandOrEventId = 0)
     {
         var size = XfsResultView.OffsetBuffer + nint.Size;
         var p = Marshal.AllocHGlobal(size);
@@ -59,6 +59,7 @@ internal sealed class Wire : IDisposable
         Marshal.WriteInt16(p, XfsResultView.OffsetTimestamp + 2, 12);
         Marshal.WriteInt16(p, XfsResultView.OffsetTimestamp + 6, 9);
         Marshal.WriteInt32(p, XfsResultView.OffsetResultCode, resultCode);
+        Marshal.WriteInt32(p, XfsResultView.OffsetCommandOrEventId, unchecked((int)commandOrEventId));
         Marshal.WriteIntPtr(p, XfsResultView.OffsetBuffer, payload);
         return p;
     }
