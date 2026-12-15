@@ -167,7 +167,12 @@ public sealed record LayoutSet
     }
 }
 
-public sealed record PlausibilityRule(string Struct, string Field, long? Min = null, long? Max = null, bool Printable = false);
+public sealed record PlausibilityRule(string Struct, string Field, long? Min = null, long? Max = null, bool Printable = false, string? Source = null)
+{
+    /// <summary>True when a numeric value is inside Min..Max, or when every byte before the first NUL of a chars value is printable ASCII (when Printable).</summary>
+    public bool Accepts(long? number, byte[]? chars) =>
+        chars is not null ? !Printable || chars.TakeWhile(b => b != 0).All(b => b is >= 32 and < 127) : number is { } n && (Min is null || n >= Min) && (Max is null || n <= Max);
+}
 
 public sealed record FieldDef(string Name, string Type, int? Length = null, string? Struct = null, string? Count = null);
 
