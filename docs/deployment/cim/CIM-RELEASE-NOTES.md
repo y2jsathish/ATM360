@@ -21,3 +21,6 @@ See `CIM-DN200V-RETEST-PLAN.md`. Rollback is `Rollback-Atm360AgentOnly.ps1`, whi
 - CIM cash units, counts and events are not implemented (constants and structures not available).
 - `WFS_INF_CIM_STATUS` = 1301 and the status layout follow the CEN/XFS 3.x numbering and are unverified against the DN headers.
 - Scripts are unsigned unless built through the signing release workflow.
+
+## CI evidence
+`agent-msi` run 49461047386 and `ci` run 49461046572 on head `ff0ce93` succeeded on GitHub Windows runners (no XFS, no DN hardware): .NET build and tests, offline installer tests, Windows installer, upgrade (0.1.0 to 0.3.0), downgrade refusal, rollback and uninstall tests, and the signing tests. The package is the `agent-msi` artifact, `ATM360-agent-0.3.0-ci.<run>-win-x86.msi`.
