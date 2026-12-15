@@ -3,7 +3,7 @@ using Atm360.XfsExplorer.Core;
 
 namespace Atm360.XfsExplorer.XFS;
 
-public sealed record DeepCaptureOptions(int MaxRootBytes = 65536, int MaxRegionBytes = 4096, int MaxRegions = 64, int MaxTotalBytes = 262144, int MaxDepth = 3);
+public sealed record DeepCaptureOptions(int MaxRootBytes = 256, int MaxRegionBytes = 256, int MaxRegions = 16, int MaxTotalBytes = 8192, int MaxDepth = 2);
 
 /// <summary>One block of memory reached from the result buffer. <see cref="ReferencedFrom"/> is the address of the pointer word that led here (empty for the root).</summary>
 public sealed record RawRegion(ulong Address, string? ReferencedFrom, int Depth, int Bytes, bool Truncated, string Hex);
@@ -11,7 +11,8 @@ public sealed record RawRegion(ulong Address, string? ReferencedFrom, int Depth,
 public sealed record DeepRawCapture(IReadOnlyList<RawRegion> Regions, IReadOnlyList<string> Notes);
 
 /// <summary>
-/// Evidence capture for a structure whose layout is not known yet. It copies the result buffer and, breadth first and within hard budgets, every block
+/// FALLBACK evidence capture for a structure whose layout is not known at all (prefer the layout-guided capture, which reads exact structure sizes).
+/// The XFS result carries no length, so bytes past the real structure are unrelated heap memory of the process: the defaults are therefore small. It copies the result buffer and, breadth first and within hard budgets, every block
 /// that a pointer-sized word in it points to, but only memory the probe confirms readable. A word is a "candidate" pointer: small integers and counts
 /// fail the readability check, and an integer that happens to equal a readable address is captured as well, which is harmless (it is only a copy).
 /// Nothing is interpreted here. The output is what a header-less layout analysis needs, and it is exported with the addresses.
