@@ -5,12 +5,12 @@ using Atm360.XfsExplorer.XFS;
 namespace Atm360.XfsExplorer.Diagnostics;
 
 /// <summary>Parsed command line of the headless CIM cash-unit capture (the WPF window is not involved).</summary>
-public sealed record CimCaptureArguments(string Service, string? DefinitionsPath, string? DnNativePath, string OutputFolder, int TimeoutSeconds)
+public sealed record CimCaptureArguments(string Service, string? DefinitionsPath, string? DnNativePath, string OutputFolder, int TimeoutSeconds, bool RawOnly = false)
 {
     public const string Switch = "--cim-cash-units";
 
     public const string Usage =
-        "ATM360.XfsExplorer.exe --cim-cash-units --service <logical CIM service> [--definitions <cim-definitions.json>] [--dn-native <dn-values.json>] [--out <folder>] [--timeout <seconds>]\n" +
+        "ATM360.XfsExplorer.exe --cim-cash-units --service <logical CIM service> [--definitions <cim-definitions.json>] [--dn-native <dn-values.json>] [--out <folder>] [--timeout <seconds>] [--raw-only]\n" +
         "Read-only: one WFSGetInfo with the category taken from the definitions file. Without --definitions nothing is sent to the device.";
 
     public static CimCaptureArguments? TryParse(string[] args, out string error)
@@ -18,6 +18,7 @@ public sealed record CimCaptureArguments(string Service, string? DefinitionsPath
         var err = string.Empty;
         string? service = null, definitions = null, native = null, outFolder = null;
         var timeout = 30;
+        var rawOnly = false;
         for (var i = 0; i < args.Length; i++)
         {
             string Next()
@@ -38,6 +39,7 @@ public sealed record CimCaptureArguments(string Service, string? DefinitionsPath
                 case "--definitions": definitions = Next(); break;
                 case "--dn-native": native = Next(); break;
                 case "--out": outFolder = Next(); break;
+                case "--raw-only": rawOnly = true; break;
                 case "--timeout":
                     if (!int.TryParse(Next(), NumberStyles.None, CultureInfo.InvariantCulture, out timeout) || timeout is < 1 or > 300)
                     {
@@ -63,7 +65,7 @@ public sealed record CimCaptureArguments(string Service, string? DefinitionsPath
 
         error = string.Empty;
         outFolder ??= Path.Combine(Path.GetTempPath(), "ATM360-XfsExplorer-CIM-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
-        return new CimCaptureArguments(service.Trim(), definitions, native, outFolder, timeout);
+        return new CimCaptureArguments(service.Trim(), definitions, native, outFolder, timeout, rawOnly);
     }
 }
 
@@ -78,6 +80,10 @@ public static class CimCaptureCommand
             try
             {
                 defs = CimDefinitions.Load(a.DefinitionsPath);
+                if (a.RawOnly)
+                {
+                    defs = defs with { Verified = false }; // same single query, nothing decoded: Stage A evidence
+                }
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or System.Text.Json.JsonException)
             {

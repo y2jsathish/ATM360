@@ -115,4 +115,31 @@ public class CimCaptureTests
             Directory.Delete(Path.GetDirectoryName(files[0].Path)!, true);
         }
     }
+
+    [Fact]
+    public async Task The_shipped_3_50_definitions_query_1303_once_and_stop_on_InvalidCategory()
+    {
+        var (session, fake) = Make();
+        await using var disposer = session;
+        fake.GetInfoErrors[1303] = (int)XfsResultCode.InvalidCategory;
+        var defs = CimDefinitions.Load(Path.Combine(FindRoot(), "tools", "XfsExplorer", "docs", "cim-definitions.cwa16926-15-3.50.json"));
+        _ = session.AddManualService("CIM30", DeviceClassId.Cim);
+        _ = await session.ConnectAsync("CIM30");
+        var r = await session.CaptureCimCashUnitsAsync("CIM30", defs);
+        Assert.Equal(CimCaptureStatus.QueryFailed, r.Status);
+        Assert.Equal(1, fake.Calls.Count(c => c == "GetInfo:1303"));   // one query, no retry, no neighbouring category
+        Assert.DoesNotContain(fake.Calls, c => c.StartsWith("GetInfo:1304", StringComparison.Ordinal) || c.StartsWith("GetInfo:1314", StringComparison.Ordinal));
+        Assert.Equal(0, fake.ExecuteCalls);
+    }
+
+    private static string FindRoot()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "ATM360.sln")))
+        {
+            d = d.Parent;
+        }
+
+        return d?.FullName ?? throw new DirectoryNotFoundException("repository root");
+    }
 }

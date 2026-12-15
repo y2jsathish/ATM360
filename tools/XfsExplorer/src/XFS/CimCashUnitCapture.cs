@@ -182,7 +182,7 @@ public static class DnNativeComparison
             Add(rows, name, "currency", u.Currency, n.Currency);
             Add(rows, name, "denomination", u.Denomination?.ToString(CultureInfo.InvariantCulture), n.Denomination?.ToString(CultureInfo.InvariantCulture));
             Add(rows, name, "noteCount", u.NoteCount?.ToString(CultureInfo.InvariantCulture), n.NoteCount?.ToString(CultureInfo.InvariantCulture));
-            Add(rows, name, "status", u.Status, n.Status);
+            Add(rows, name, "status", u.Status, n.Status, StatusKey);
         }
 
         foreach (var u in units.Where(u => !native.Any(n => n.LogicalId is not null ? n.LogicalId == u.LogicalId : n.PhysicalId is not null && n.PhysicalId == u.PhysicalId)))
@@ -193,9 +193,18 @@ public static class DnNativeComparison
         return rows;
     }
 
-    private static void Add(List<ComparisonRow> rows, string unit, string field, string? ours, string? theirs)
+    /// <summary>"STATCUOK", "WFS_CIM_STATCUOK", "Ok" and "OK" are the same status; anything else is compared as written.</summary>
+    private static string StatusKey(string s)
     {
-        var result = theirs is null ? "NotCompared" : ours is null ? "Missing in Explorer" : string.Equals(ours, theirs, StringComparison.OrdinalIgnoreCase) ? "Match" : "Mismatch";
+        var t = s.Trim().Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
+        var i = t.IndexOf("STATCU", StringComparison.Ordinal);
+        return i >= 0 ? t[(i + 6)..] : t;
+    }
+
+    private static void Add(List<ComparisonRow> rows, string unit, string field, string? ours, string? theirs, Func<string, string>? key = null)
+    {
+        var k = key ?? (x => x);
+        var result = theirs is null ? "NotCompared" : ours is null ? "Missing in Explorer" : string.Equals(k(ours), k(theirs), StringComparison.OrdinalIgnoreCase) ? "Match" : "Mismatch";
         rows.Add(new ComparisonRow(unit, field, ours, theirs, result));
     }
 }

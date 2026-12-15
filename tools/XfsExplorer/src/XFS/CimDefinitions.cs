@@ -26,6 +26,9 @@ public sealed record CimDefinitions
     /// <summary>Raw status code (as text) to a label, copied from the header's WFS_CIM_STATCU* values. Unmapped codes are reported as raw.</summary>
     public IReadOnlyDictionary<string, string> StatusLabels { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>Optional: structure name to its size in bytes on x86 (4-byte pointers, pack 1). When present, a layout whose computed size differs is rejected.</summary>
+    public IReadOnlyDictionary<string, int>? ExpectedSizesX86 { get; init; }
+
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, Converters = { new JsonStringEnumConverter() } };
 
     public static CimDefinitions Parse(string json)
@@ -59,6 +62,18 @@ public sealed record CimDefinitions
         if (Layout is not null)
         {
             p.AddRange(Layout.Validate());
+            foreach (var (name, expected) in ExpectedSizesX86 ?? new Dictionary<string, int>())
+            {
+                if (!Layout.Structs.ContainsKey(name))
+                {
+                    p.Add($"expectedSizesX86 names '{name}', which is not a defined structure.");
+                }
+                else if (Layout.SizeOf(name, 4) != expected)
+                {
+                    p.Add($"{name} computes to {Layout.SizeOf(name, 4)} bytes on x86 but the definitions expect {expected}.");
+                }
+            }
+
             if (Canonical is not null && !Layout.HasPath(Layout.Root, Canonical.UnitsField))
             {
                 p.Add($"canonical.unitsField '{Canonical.UnitsField}' is not a field of the root structure '{Layout.Root}'.");
@@ -78,8 +93,17 @@ public sealed record LayoutSet
 
     public static readonly IReadOnlySet<string> FieldTypes = new HashSet<string>(StringComparer.Ordinal)
     {
-        "u16", "u32", "i32", "chars", "ptrString", "ptrMultiString", "ptrStruct", "ptrStructPtrArray", "ptrU16Array",
+        "u16", "u32", "i32", "chars", "ptrString", "ptrMultiString", "ptrStruct", "ptrStructPtrArray", "ptrU16Array", "ptrOpaque", "ptrU16ZeroTerm",
     };
+
+    /// <summary>Pack-1 size of a structure with the given pointer width (4 = x86). Pointer-typed fields are one pointer each; chars are their length.</summary>
+    public int SizeOf(string structName, int pointerSize) => Structs[structName].Sum(f => f.Type switch
+    {
+        "u16" => 2,
+        "u32" or "i32" => 4,
+        "chars" => f.Length ?? 0,
+        _ => pointerSize,
+    });
 
     public bool HasPath(string structName, string field) => Structs.TryGetValue(structName, out var f) && f.Any(x => x.Name == field);
 
