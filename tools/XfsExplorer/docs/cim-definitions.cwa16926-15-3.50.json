@@ -241,64 +241,75 @@
       "struct": "WFSCIMCASHIN",
       "field": "usNumber",
       "min": 1,
-      "max": 256
+      "max": 256,
+      "source": "CWA 16926-15:2022 section 5.3 (WFS_INF_CIM_CASH_UNIT_INFO), usNumber: unique logical number starting at 1"
     },
     {
       "struct": "WFSCIMCASHIN",
       "field": "fwType",
       "min": 1,
-      "max": 6
+      "max": 6,
+      "source": "section 12 header 'values of WFSCIMCASHIN.fwType': 1..6"
     },
     {
       "struct": "WFSCIMCASHIN",
       "field": "fwItemType",
-      "min": 1,
-      "max": 255
+      "min": 0,
+      "max": 255,
+      "source": "CWA 16926-15:2022 section 5.3 (WFS_INF_CIM_CASH_UNIT_INFO), fwItemType: a combination of flags 0x0001..0x0080; 'This value is zero for cash units that cannot accept media items, i.e. cash units that can only dispense, or for cash units that are configured not to accept any items.' So 0 is valid, and the flag mask is 0x00FF"
     },
     {
       "struct": "WFSCIMCASHIN",
       "field": "usStatus",
       "min": 0,
-      "max": 9
+      "max": 9,
+      "source": "section 12 header 'values of WFSCIMCASHIN.usStatus': 0..9"
     },
     {
       "struct": "WFSCIMCASHIN",
       "field": "usNumPhysicalCUs",
       "min": 0,
-      "max": 64
+      "max": 64,
+      "source": "CWA 16926-15:2022 section 5.3 (WFS_INF_CIM_CASH_UNIT_INFO), count of WFSCIMPHCU entries (explorer bound 64)"
     },
     {
       "struct": "WFSCIMCASHIN",
       "field": "cUnitID",
-      "printable": true
+      "printable": true,
+      "source": "CWA 16926-15:2022 section 5.3 (WFS_INF_CIM_CASH_UNIT_INFO), cUnitID: 5-character identifier"
     },
     {
       "struct": "WFSCIMCASHIN",
       "field": "cCurrencyID",
-      "printable": true
+      "printable": true,
+      "source": "CWA 16926-15:2022 section 5.3 (WFS_INF_CIM_CASH_UNIT_INFO), cCurrencyID: ISO currency or three ASCII 0x20 characters"
     },
     {
       "struct": "WFSCIMPHCU",
       "field": "usPStatus",
       "min": 0,
-      "max": 9
+      "max": 9,
+      "source": "section 12 header 'values of WFSCIMPHCU.usPStatus': 0..9"
     },
     {
       "struct": "WFSCIMPHCU",
       "field": "cUnitID",
-      "printable": true
+      "printable": true,
+      "source": "CWA 16926-15:2022 section 5.3 (WFS_INF_CIM_CASH_UNIT_INFO), WFSCIMPHCU.cUnitID: 5-character identifier"
     },
     {
       "struct": "WFSCIMNOTENUMBERLIST",
       "field": "usNumOfNoteNumbers",
       "min": 0,
-      "max": 256
+      "max": 256,
+      "source": "CWA 16926-15:2022 section 5.3 (WFS_INF_CIM_CASH_UNIT_INFO), number of WFSCIMNOTENUMBER entries (explorer bound 256)"
     },
     {
       "struct": "WFSCIMCASHINFO",
       "field": "usCount",
       "min": 0,
-      "max": 256
+      "max": 256,
+      "source": "CWA 16926-15:2022 section 5.3 (WFS_INF_CIM_CASH_UNIT_INFO), usCount: number of WFSCIMCASHIN structures (explorer bound 256)"
     }
   ]
 }

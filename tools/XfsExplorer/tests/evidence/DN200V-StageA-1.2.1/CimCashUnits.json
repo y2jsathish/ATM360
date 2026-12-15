@@ -1,0 +1,532 @@
+{
+  "capture": {
+    "CapturedUtc": "2026-12-15T06:34:26.4889728+00:00",
+    "LogicalName": "DN_CimRm4V",
+    "Category": 1303,
+    "Status": "RawOnly",
+    "DefinitionsSource": "CWA 16926-15:2022 (CEN/XFS 3.50 CIM), section 12 \u0027C - Header file\u0027 xfscim.h Version 3.50 (November 18 2022), #pragma pack(push,1); WFS_INF_CIM_CASH_UNIT_INFO = CIM_SERVICE_OFFSET(13*100)\u002B3; structures WFSCIMCASHINFO, WFSCIMCASHIN, WFSCIMPHCU, WFSCIMNOTENUMBERLIST, WFSCIMNOTENUMBER; section 5.3. https://www.cencenelec.eu/media/CEN-CENELEC/AreasOfWork/CEN%20sectors/Digital%20Society/CWA%20Download%20Area/XFS/CWA16926_Release350/cwa16926_part15.pdf",
+    "DefinitionsVerified": false,
+    "ResultCode": 0,
+    "ElapsedMs": 47,
+    "Raw": {
+      "RequestId": 27149,
+      "ServiceHandle": 84,
+      "ResultCode": 0,
+      "CommandOrEventId": 1303,
+      "ResultTimestampLocal": "2026-12-15T10:34:26.501",
+      "BufferAddress": 171215968,
+      "BufferBytesCaptured": 16,
+      "BufferTruncated": true,
+      "BufferHex": "0000  0A 00 B0 1E 31 0A 00 00 00 00 00 00 00 00 00 00  ....1...........\n",
+      "BufferNote": null
+    },
+    "RawGraph": {
+      "Regions": [
+        {
+          "Address": 171215968,
+          "ReferencedFrom": "$ (WFSCIMCASHINFO, 6 bytes)",
+          "Depth": 0,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  0A 00 B0 1E 31 0A                                ....1.\n"
+        },
+        {
+          "Address": 170991280,
+          "ReferencedFrom": "$.lppCashIn (pointer table, 10 entries)",
+          "Depth": 1,
+          "Bytes": 40,
+          "Truncated": false,
+          "Hex": "0000  D8 4B 2B 0A 10 41 2B 0A 00 42 2B 0A B0 46 2B 0A  .K\u002B..A\u002B..B\u002B..F\u002B.\n0010  30 4E 2B 0A 80 08 C7 0C C0 04 C7 0C 18 07 C7 0C  0N\u002B.............\n0020  D8 0A C7 0C 50 0B C7 0C                          ....P...\n"
+        },
+        {
+          "Address": 170609624,
+          "ReferencedFrom": "$.lppCashIn[0] (WFSCIMCASHIN, 88 bytes)",
+          "Depth": 1,
+          "Bytes": 88,
+          "Truncated": false,
+          "Hex": "0000  01 00 04 00 00 00 03 00 00 00 30 38 37 32 36 20  ..........08726 \n0010  20 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ..............\n0020  00 00 00 00 00 00 00 00 20 9A 34 0A 01 00 B0 96  ........ .4.....\n0030  34 0A 00 00 00 00 00 00 00 00 06 00 00 00 00 00  4...............\n0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0050  00 00 00 00 00 00 00 00                          ........\n"
+        },
+        {
+          "Address": 171219488,
+          "ReferencedFrom": "$.lppCashIn[0].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+          "Depth": 2,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  00 00 00 00 00 00                                ......\n"
+        },
+        {
+          "Address": 171218608,
+          "ReferencedFrom": "$.lppCashIn[0].lppPhysical (pointer table, 1 entries)",
+          "Depth": 2,
+          "Bytes": 4,
+          "Truncated": false,
+          "Hex": "0000  A0 4B CF 02                                      .K..\n"
+        },
+        {
+          "Address": 47139744,
+          "ReferencedFrom": "$.lppCashIn[0].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+          "Depth": 2,
+          "Bytes": 51,
+          "Truncated": false,
+          "Hex": "0000  A8 E3 3E 0B 30 38 37 32 36 00 00 00 00 00 00 00  ..\u003E.08726.......\n0010  00 64 00 00 00 00 00 00 00 00 00 18 7E 56 0B 00  .d..........~V..\n0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0030  00 00 00                                         ...\n"
+        },
+        {
+          "Address": 188670888,
+          "ReferencedFrom": "$.lppCashIn[0].lppPhysical[0].lpPhysicalPositionName (string)",
+          "Depth": 0,
+          "Bytes": 13,
+          "Truncated": false,
+          "Hex": "0000  48 45 41 44 55 4E 49 54 2E 52 45 54 00           HEADUNIT.RET.\n"
+        },
+        {
+          "Address": 170606864,
+          "ReferencedFrom": "$.lppCashIn[1] (WFSCIMCASHIN, 88 bytes)",
+          "Depth": 1,
+          "Bytes": 88,
+          "Truncated": false,
+          "Hex": "0000  02 00 04 00 00 00 03 00 00 00 36 39 37 33 36 20  ..........69736 \n0010  20 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ..............\n0020  00 00 00 00 00 00 00 00 10 96 34 0A 01 00 C8 97  ..........4.....\n0030  34 0A 00 00 00 00 00 00 00 00 00 00 00 00 00 00  4...............\n0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0050  00 00 00 00 00 00 00 00                          ........\n"
+        },
+        {
+          "Address": 171218448,
+          "ReferencedFrom": "$.lppCashIn[1].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+          "Depth": 2,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  00 00 00 00 00 00                                ......\n"
+        },
+        {
+          "Address": 171218888,
+          "ReferencedFrom": "$.lppCashIn[1].lppPhysical (pointer table, 1 entries)",
+          "Depth": 2,
+          "Bytes": 4,
+          "Truncated": false,
+          "Hex": "0000  D8 47 CF 02                                      .G..\n"
+        },
+        {
+          "Address": 47138776,
+          "ReferencedFrom": "$.lppCashIn[1].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+          "Depth": 2,
+          "Bytes": 51,
+          "Truncated": false,
+          "Hex": "0000  D8 E3 3E 0B 36 39 37 33 36 00 00 00 00 00 00 00  ..\u003E.69736.......\n0010  00 AC 0D 00 00 00 00 01 00 00 00 38 64 34 0A 00  ...........8d4..\n0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0030  00 00 00                                         ...\n"
+        },
+        {
+          "Address": 188670936,
+          "ReferencedFrom": "$.lppCashIn[1].lppPhysical[0].lpPhysicalPositionName (string)",
+          "Depth": 0,
+          "Bytes": 10,
+          "Truncated": false,
+          "Hex": "0000  53 4C 4F 54 35 2E 52 45 54 00                    SLOT5.RET.\n"
+        },
+        {
+          "Address": 170607104,
+          "ReferencedFrom": "$.lppCashIn[2] (WFSCIMCASHIN, 88 bytes)",
+          "Depth": 1,
+          "Bytes": 88,
+          "Truncated": false,
+          "Hex": "0000  03 00 01 00 00 00 04 00 00 00 36 39 37 34 30 20  ..........69740 \n0010  20 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ..............\n0020  00 00 07 00 00 00 00 00 00 00 00 00 01 00 F8 99  ................\n0030  34 0A 00 00 00 00 60 96 34 0A 0C 00 00 00 00 00  4.....\u0060.4.......\n0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0050  00 00 00 00 00 00 00 00                          ........\n"
+        },
+        {
+          "Address": 171219448,
+          "ReferencedFrom": "$.lppCashIn[2].lppPhysical (pointer table, 1 entries)",
+          "Depth": 2,
+          "Bytes": 4,
+          "Truncated": false,
+          "Hex": "0000  90 49 CF 02                                      .I..\n"
+        },
+        {
+          "Address": 47139216,
+          "ReferencedFrom": "$.lppCashIn[2].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+          "Depth": 2,
+          "Bytes": 51,
+          "Truncated": false,
+          "Hex": "0000  D8 96 34 0A 36 39 37 34 30 00 00 00 00 00 00 00  ..4.69740.......\n0010  00 AC 0D 00 00 07 00 01 00 00 00 88 EC 30 0A 00  .............0..\n0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0030  00 00 00                                         ...\n"
+        },
+        {
+          "Address": 171218648,
+          "ReferencedFrom": "$.lppCashIn[2].lppPhysical[0].lpPhysicalPositionName (string)",
+          "Depth": 0,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  53 4C 4F 54 34 00                                SLOT4.\n"
+        },
+        {
+          "Address": 170608304,
+          "ReferencedFrom": "$.lppCashIn[3] (WFSCIMCASHIN, 88 bytes)",
+          "Depth": 1,
+          "Bytes": 88,
+          "Truncated": false,
+          "Hex": "0000  04 00 02 00 00 00 10 00 00 00 30 38 37 32 36 20  ..........08726 \n0010  20 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ..............\n0020  00 00 00 00 00 00 00 00 98 95 34 0A 01 00 00 97  ..........4.....\n0030  34 0A 00 00 00 00 00 00 00 00 00 00 00 00 00 00  4...............\n0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0050  00 00 00 00 00 00 00 00                          ........\n"
+        },
+        {
+          "Address": 171218328,
+          "ReferencedFrom": "$.lppCashIn[3].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+          "Depth": 2,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  00 00 00 00 00 00                                ......\n"
+        },
+        {
+          "Address": 171218688,
+          "ReferencedFrom": "$.lppCashIn[3].lppPhysical (pointer table, 1 entries)",
+          "Depth": 2,
+          "Bytes": 4,
+          "Truncated": false,
+          "Hex": "0000  B8 EA 31 0A                                      ..1.\n"
+        },
+        {
+          "Address": 171043512,
+          "ReferencedFrom": "$.lppCashIn[3].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+          "Depth": 2,
+          "Bytes": 51,
+          "Truncated": false,
+          "Hex": "0000  38 E4 3E 0B 30 38 37 32 36 00 00 00 00 00 00 00  8.\u003E.08726.......\n0010  00 64 00 00 00 04 00 00 00 00 00 E0 58 34 0A 00  .d..........X4..\n0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0030  00 00 00                                         ...\n"
+        },
+        {
+          "Address": 188671032,
+          "ReferencedFrom": "$.lppCashIn[3].lppPhysical[0].lpPhysicalPositionName (string)",
+          "Depth": 0,
+          "Bytes": 9,
+          "Truncated": false,
+          "Hex": "0000  48 45 41 44 55 4E 49 54 00                       HEADUNIT.\n"
+        },
+        {
+          "Address": 170610224,
+          "ReferencedFrom": "$.lppCashIn[4] (WFSCIMCASHIN, 88 bytes)",
+          "Depth": 1,
+          "Bytes": 88,
+          "Truncated": false,
+          "Hex": "0000  05 00 02 00 00 00 0B 00 00 00 36 39 37 33 36 20  ..........69736 \n0010  20 20 00 00 00 00 00 00 00 00 39 00 00 00 00 00    ........9.....\n0020  00 00 00 00 00 00 00 00 28 97 34 0A 01 00 38 96  ........(.4...8.\n0030  34 0A 00 00 00 00 00 00 00 00 00 00 00 00 00 00  4...............\n0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0050  00 00 00 00 00 00 00 00                          ........\n"
+        },
+        {
+          "Address": 171218728,
+          "ReferencedFrom": "$.lppCashIn[4].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+          "Depth": 2,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  03 00 E8 E2 3E 0B                                ....\u003E.\n"
+        },
+        {
+          "Address": 188670696,
+          "ReferencedFrom": "$.lppCashIn[4].lpNoteNumberList.lppNoteNumber (pointer table, 3 entries)",
+          "Depth": 3,
+          "Bytes": 12,
+          "Truncated": false,
+          "Hex": "0000  68 98 34 0A 80 99 34 0A E8 95 34 0A              h.4...4...4.\n"
+        },
+        {
+          "Address": 171219048,
+          "ReferencedFrom": "$.lppCashIn[4].lpNoteNumberList.lppNoteNumber[0] (WFSCIMNOTENUMBER, 6 bytes)",
+          "Depth": 3,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  07 01 1C 00 00 00                                ......\n"
+        },
+        {
+          "Address": 171219328,
+          "ReferencedFrom": "$.lppCashIn[4].lpNoteNumberList.lppNoteNumber[1] (WFSCIMNOTENUMBER, 6 bytes)",
+          "Depth": 3,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  09 01 1B 00 00 00                                ......\n"
+        },
+        {
+          "Address": 171218408,
+          "ReferencedFrom": "$.lppCashIn[4].lpNoteNumberList.lppNoteNumber[2] (WFSCIMNOTENUMBER, 6 bytes)",
+          "Depth": 3,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  0F 01 02 00 00 00                                ......\n"
+        },
+        {
+          "Address": 171218488,
+          "ReferencedFrom": "$.lppCashIn[4].lppPhysical (pointer table, 1 entries)",
+          "Depth": 2,
+          "Bytes": 4,
+          "Truncated": false,
+          "Hex": "0000  10 EB 31 0A                                      ..1.\n"
+        },
+        {
+          "Address": 171043600,
+          "ReferencedFrom": "$.lppCashIn[4].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+          "Depth": 2,
+          "Bytes": 51,
+          "Truncated": false,
+          "Hex": "0000  50 97 34 0A 36 39 37 33 36 00 00 00 00 39 00 00  P.4.69736....9..\n0010  00 AC 0D 00 00 00 00 01 00 00 00 78 1A C7 0C 00  ...........x....\n0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0030  00 00 00                                         ...\n"
+        },
+        {
+          "Address": 171218768,
+          "ReferencedFrom": "$.lppCashIn[4].lppPhysical[0].lpPhysicalPositionName (string)",
+          "Depth": 0,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  53 4C 4F 54 35 00                                SLOT5.\n"
+        },
+        {
+          "Address": 214370432,
+          "ReferencedFrom": "$.lppCashIn[5] (WFSCIMCASHIN, 88 bytes)",
+          "Depth": 1,
+          "Bytes": 88,
+          "Truncated": false,
+          "Hex": "0000  06 00 06 00 00 00 03 00 00 00 36 39 37 33 36 20  ..........69736 \n0010  20 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ..............\n0020  00 00 00 00 00 00 00 00 E0 98 34 0A 01 00 70 95  ..........4...p.\n0030  34 0A 00 00 00 00 00 00 00 00 06 00 00 00 00 00  4...............\n0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0050  00 00 00 00 00 00 00 00                          ........\n"
+        },
+        {
+          "Address": 171219168,
+          "ReferencedFrom": "$.lppCashIn[5].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+          "Depth": 2,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  00 00 00 00 00 00                                ......\n"
+        },
+        {
+          "Address": 171218288,
+          "ReferencedFrom": "$.lppCashIn[5].lppPhysical (pointer table, 1 entries)",
+          "Depth": 2,
+          "Bytes": 4,
+          "Truncated": false,
+          "Hex": "0000  B0 CA 2B 0A                                      ..\u002B.\n"
+        },
+        {
+          "Address": 170642096,
+          "ReferencedFrom": "$.lppCashIn[5].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+          "Depth": 2,
+          "Bytes": 51,
+          "Truncated": false,
+          "Hex": "0000  F0 4C 34 0A 36 39 37 33 36 00 00 00 00 00 00 00  .L4.69736.......\n0010  00 64 00 00 00 00 00 00 00 00 00 58 5A 34 0A 00  .d.........XZ4..\n0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0030  00 00 00                                         ...\n"
+        },
+        {
+          "Address": 171199728,
+          "ReferencedFrom": "$.lppCashIn[5].lppPhysical[0].lpPhysicalPositionName (string)",
+          "Depth": 0,
+          "Bytes": 17,
+          "Truncated": false,
+          "Hex": "0000  43 4F 4D 50 41 52 54 4D 45 4E 54 31 2E 52 45 54  COMPARTMENT1.RET\n0010  00                                               .\n"
+        },
+        {
+          "Address": 214369472,
+          "ReferencedFrom": "$.lppCashIn[6] (WFSCIMCASHIN, 88 bytes)",
+          "Depth": 1,
+          "Bytes": 88,
+          "Truncated": false,
+          "Hex": "0000  07 00 06 00 00 00 00 00 00 00 36 39 37 33 36 20  ..........69736 \n0010  20 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ..............\n0020  00 00 00 00 00 00 00 00 90 98 34 0A 01 00 A8 99  ..........4.....\n0030  34 0A 00 00 00 00 00 00 00 00 02 00 00 00 00 00  4...............\n0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0050  00 00 00 00 00 00 00 00                          ........\n"
+        },
+        {
+          "Address": 171219088,
+          "ReferencedFrom": "$.lppCashIn[6].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)",
+          "Depth": 2,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  00 00 00 00 00 00                                ......\n"
+        },
+        {
+          "Address": 171219368,
+          "ReferencedFrom": "$.lppCashIn[6].lppPhysical (pointer table, 1 entries)",
+          "Depth": 2,
+          "Bytes": 4,
+          "Truncated": false,
+          "Hex": "0000  D8 28 C7 0C                                      .(..\n"
+        },
+        {
+          "Address": 214378712,
+          "ReferencedFrom": "$.lppCashIn[6].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+          "Depth": 2,
+          "Bytes": 51,
+          "Truncated": false,
+          "Hex": "0000  C0 4A 34 0A 36 39 37 33 36 00 00 00 00 00 00 00  .J4.69736.......\n0010  00 64 00 00 00 00 00 00 00 00 00 D8 56 56 0B 00  .d..........VV..\n0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0030  00 00 00                                         ...\n"
+        },
+        {
+          "Address": 171199168,
+          "ReferencedFrom": "$.lppCashIn[6].lppPhysical[0].lpPhysicalPositionName (string)",
+          "Depth": 0,
+          "Bytes": 17,
+          "Truncated": false,
+          "Hex": "0000  43 4F 4D 50 41 52 54 4D 45 4E 54 31 2E 52 45 4A  COMPARTMENT1.REJ\n0010  00                                               .\n"
+        },
+        {
+          "Address": 214370072,
+          "ReferencedFrom": "$.lppCashIn[7] (WFSCIMCASHIN, 88 bytes)",
+          "Depth": 1,
+          "Bytes": 88,
+          "Truncated": false,
+          "Hex": "0000  08 00 06 00 00 00 00 00 00 00 36 39 37 33 37 41  ..........69737A\n0010  45 44 64 00 00 00 00 00 00 00 04 00 00 00 00 00  EDd.............\n0020  00 00 03 00 00 00 00 00 00 00 00 00 01 00 48 9A  ..............H.\n0030  34 0A 00 00 00 00 00 00 00 00 03 00 00 00 00 00  4...............\n0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0050  00 00 00 00 00 00 00 00                          ........\n"
+        },
+        {
+          "Address": 171219528,
+          "ReferencedFrom": "$.lppCashIn[7].lppPhysical (pointer table, 1 entries)",
+          "Depth": 2,
+          "Bytes": 4,
+          "Truncated": false,
+          "Hex": "0000  38 2A C7 0C                                      8*..\n"
+        },
+        {
+          "Address": 214379064,
+          "ReferencedFrom": "$.lppCashIn[7].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+          "Depth": 2,
+          "Bytes": 51,
+          "Truncated": false,
+          "Hex": "0000  78 97 34 0A 36 39 37 33 37 00 00 00 00 04 00 00  x.4.69737.......\n0010  00 AC 0D 00 00 03 00 01 00 00 00 50 58 56 0B 00  ...........PXV..\n0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0030  00 00 00                                         ...\n"
+        },
+        {
+          "Address": 171218808,
+          "ReferencedFrom": "$.lppCashIn[7].lppPhysical[0].lpPhysicalPositionName (string)",
+          "Depth": 0,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  53 4C 4F 54 31 00                                SLOT1.\n"
+        },
+        {
+          "Address": 214371032,
+          "ReferencedFrom": "$.lppCashIn[8] (WFSCIMCASHIN, 88 bytes)",
+          "Depth": 1,
+          "Bytes": 88,
+          "Truncated": false,
+          "Hex": "0000  09 00 06 00 00 00 00 00 00 00 36 39 37 33 38 41  ..........69738A\n0010  45 44 F4 01 00 00 00 00 00 00 04 00 00 00 00 00  ED..............\n0020  00 00 03 00 00 00 00 00 00 00 00 00 01 00 A0 97  ................\n0030  34 0A 00 00 00 00 00 00 00 00 03 00 00 00 00 00  4...............\n0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0050  00 00 00 00 00 00 00 00                          ........\n"
+        },
+        {
+          "Address": 171218848,
+          "ReferencedFrom": "$.lppCashIn[8].lppPhysical (pointer table, 1 entries)",
+          "Depth": 2,
+          "Bytes": 4,
+          "Truncated": false,
+          "Hex": "0000  68 25 C7 0C                                      h%..\n"
+        },
+        {
+          "Address": 214377832,
+          "ReferencedFrom": "$.lppCashIn[8].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+          "Depth": 2,
+          "Bytes": 51,
+          "Truncated": false,
+          "Hex": "0000  F0 97 34 0A 36 39 37 33 38 00 00 00 00 04 00 00  ..4.69738.......\n0010  00 AC 0D 00 00 03 00 01 00 00 00 88 33 C7 0C 00  ............3...\n0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0030  00 00 00                                         ...\n"
+        },
+        {
+          "Address": 171218928,
+          "ReferencedFrom": "$.lppCashIn[8].lppPhysical[0].lpPhysicalPositionName (string)",
+          "Depth": 0,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  53 4C 4F 54 32 00                                SLOT2.\n"
+        },
+        {
+          "Address": 214371152,
+          "ReferencedFrom": "$.lppCashIn[9] (WFSCIMCASHIN, 88 bytes)",
+          "Depth": 1,
+          "Bytes": 88,
+          "Truncated": false,
+          "Hex": "0000  0A 00 06 00 00 00 00 00 00 00 36 39 37 33 39 41  ..........69739A\n0010  45 44 E8 03 00 00 00 00 00 00 00 00 00 00 00 00  ED..............\n0020  00 00 04 00 00 00 00 00 00 00 00 00 01 00 08 99  ................\n0030  34 0A 00 00 00 00 00 00 00 00 03 00 00 00 00 00  4...............\n0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0050  00 00 00 00 00 00 00 00                          ........\n"
+        },
+        {
+          "Address": 171219208,
+          "ReferencedFrom": "$.lppCashIn[9].lppPhysical (pointer table, 1 entries)",
+          "Depth": 2,
+          "Bytes": 4,
+          "Truncated": false,
+          "Hex": "0000  E0 29 C7 0C                                      .)..\n"
+        },
+        {
+          "Address": 214378976,
+          "ReferencedFrom": "$.lppCashIn[9].lppPhysical[0] (WFSCIMPHCU, 51 bytes)",
+          "Depth": 2,
+          "Bytes": 51,
+          "Truncated": false,
+          "Hex": "0000  30 99 34 0A 36 39 37 33 39 00 00 00 00 00 00 00  0.4.69739.......\n0010  00 AC 0D 00 00 04 00 01 00 00 00 50 A3 37 0B 00  ...........P.7..\n0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................\n0030  00 00 00                                         ...\n"
+        },
+        {
+          "Address": 171219248,
+          "ReferencedFrom": "$.lppCashIn[9].lppPhysical[0].lpPhysicalPositionName (string)",
+          "Depth": 0,
+          "Bytes": 6,
+          "Truncated": false,
+          "Hex": "0000  53 4C 4F 54 33 00                                SLOT3.\n"
+        }
+      ],
+      "Notes": [
+        "Layout-guided capture: 52 block(s) of exact structure size; no unrelated memory was copied."
+      ]
+    },
+    "Units": [],
+    "Diagnostics": [
+      {
+        "Path": "$",
+        "Severity": "Info",
+        "Message": "The definitions are not marked verified, so no value was decoded or published. Raw evidence only."
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.cCurrencyID",
+        "Severity": "Info",
+        "Message": "10 of 10 value(s) are plausible for WFSCIMCASHIN.cCurrencyID."
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.cUnitID",
+        "Severity": "Info",
+        "Message": "10 of 10 value(s) are plausible for WFSCIMCASHIN.cUnitID."
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.fwItemType",
+        "Severity": "Warning",
+        "Message": "6 of 10 value(s) are plausible for WFSCIMCASHIN.fwItemType."
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.fwItemType",
+        "Severity": "Warning",
+        "Message": "$.lppCashIn[6].fwItemType=0 is outside 1..255"
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.fwItemType",
+        "Severity": "Warning",
+        "Message": "$.lppCashIn[7].fwItemType=0 is outside 1..255"
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.fwItemType",
+        "Severity": "Warning",
+        "Message": "$.lppCashIn[8].fwItemType=0 is outside 1..255"
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.fwItemType",
+        "Severity": "Warning",
+        "Message": "$.lppCashIn[9].fwItemType=0 is outside 1..255"
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.fwType",
+        "Severity": "Info",
+        "Message": "10 of 10 value(s) are plausible for WFSCIMCASHIN.fwType."
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.usNumPhysicalCUs",
+        "Severity": "Info",
+        "Message": "10 of 10 value(s) are plausible for WFSCIMCASHIN.usNumPhysicalCUs."
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.usNumber",
+        "Severity": "Info",
+        "Message": "10 of 10 value(s) are plausible for WFSCIMCASHIN.usNumber."
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHIN.usStatus",
+        "Severity": "Info",
+        "Message": "10 of 10 value(s) are plausible for WFSCIMCASHIN.usStatus."
+      },
+      {
+        "Path": "plausibility:WFSCIMCASHINFO.usCount",
+        "Severity": "Info",
+        "Message": "1 of 1 value(s) are plausible for WFSCIMCASHINFO.usCount."
+      },
+      {
+        "Path": "plausibility:WFSCIMNOTENUMBERLIST.usNumOfNoteNumbers",
+        "Severity": "Info",
+        "Message": "6 of 6 value(s) are plausible for WFSCIMNOTENUMBERLIST.usNumOfNoteNumbers."
+      },
+      {
+        "Path": "plausibility:WFSCIMPHCU.cUnitID",
+        "Severity": "Info",
+        "Message": "10 of 10 value(s) are plausible for WFSCIMPHCU.cUnitID."
+      },
+      {
+        "Path": "plausibility:WFSCIMPHCU.usPStatus",
+        "Severity": "Info",
+        "Message": "10 of 10 value(s) are plausible for WFSCIMPHCU.usPStatus."
+      }
+    ],
+    "DecodedTree": null
+  },
+  "comparison": null
+}

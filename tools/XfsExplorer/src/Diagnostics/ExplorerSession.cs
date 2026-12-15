@@ -17,7 +17,7 @@ public sealed record ExportedFile(string Path, string Kind);
 /// </summary>
 public sealed class ExplorerSession : IAsyncDisposable
 {
-    public const string ToolVersion = "1.2.1";
+    public const string ToolVersion = "1.2.2";
 
     private readonly IXfsRegistryReader _registry;
     private readonly IFileProbe _files;

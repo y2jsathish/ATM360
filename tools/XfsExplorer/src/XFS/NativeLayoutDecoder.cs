@@ -22,6 +22,7 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
     private readonly DecodeLimits _limits = limits ?? new DecodeLimits();
     private List<RawRegion> _regions = [];
     private IReadOnlyList<PlausibilityRule> _rules = [];
+    private readonly Dictionary<string, string> _ruleSources = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (int Checked, int Passed, List<string> Failures)> _plausibility = new(StringComparer.Ordinal);
 
     /// <summary>Records the bytes of one block the walk actually read (exact structure size, table size or string length), labelled with its layout path.</summary>
@@ -42,7 +43,7 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
         foreach (var r in _rules.Where(x => x.Struct == structName && x.Field == f.Name))
         {
             var key = $"{r.Struct}.{r.Field}";
-            var ok = chars is not null ? !r.Printable || chars.TakeWhile(b => b != 0).All(b => b is >= 32 and < 127) : number is { } n && (r.Min is null || n >= r.Min) && (r.Max is null || n <= r.Max);
+            var ok = r.Accepts(number, chars);
             var cur = _plausibility.TryGetValue(key, out var c) ? c : (0, 0, []);
             if (!ok && cur.Item3.Count < 5)
             {
@@ -60,6 +61,11 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
         _regions = [];
         _rules = rules ?? [];
         _plausibility.Clear();
+        _ruleSources.Clear();
+        foreach (var r in _rules.Where(r => r.Source is not null))
+        {
+            _ruleSources[$"{r.Struct}.{r.Field}"] = r.Source!;
+        }
         var nodes = 0;
         if (address == 0)
         {
@@ -70,7 +76,7 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
         var root = DecodeStruct(address, layout.Root, layout, "$", 0, diagnostics, ref nodes);
         foreach (var (key, (n, ok, failures)) in _plausibility.OrderBy(k => k.Key, StringComparer.Ordinal))
         {
-            diagnostics.Add(new DecodeDiagnostic($"plausibility:{key}", ok == n ? "Info" : "Warning", $"{ok} of {n} value(s) are plausible for {key}."));
+            diagnostics.Add(new DecodeDiagnostic($"plausibility:{key}", ok == n ? "Info" : "Warning", $"{ok} of {n} value(s) are plausible for {key}." + (_ruleSources.TryGetValue(key, out var src) ? $" Rule source: {src}" : string.Empty)));
             diagnostics.AddRange(failures.Select(f => new DecodeDiagnostic($"plausibility:{key}", "Warning", f)));
         }
 
