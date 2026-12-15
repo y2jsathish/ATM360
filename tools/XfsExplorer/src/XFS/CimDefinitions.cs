@@ -32,6 +32,9 @@ public sealed record CimDefinitions
     /// <summary>Raw fwType value (as text) to a label copied from the header's WFS_CIM_TYPE* values. Unmapped values are reported as raw.</summary>
     public IReadOnlyDictionary<string, string> TypeLabels { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>WFSCIMCASHIN.usCDMType value (as text) to a label from the CDM specification (CWA 16926-5, WFS_CDM_TYPE*). Unmapped values are reported as raw.</summary>
+    public IReadOnlyDictionary<string, string> CdmTypeLabels { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Optional sanity rules checked while walking the layout (for example fwType between 1 and 6). They never change what is decoded; they report how well real bytes fit the layout.</summary>
     public IReadOnlyList<PlausibilityRule>? Plausibility { get; init; }
 
@@ -90,6 +93,14 @@ public sealed record CimDefinitions
                 else if (Layout.SizeOf(name, 4) != expected)
                 {
                     p.Add($"{name} computes to {Layout.SizeOf(name, 4)} bytes on x86 but the definitions expect {expected}.");
+                }
+            }
+
+            foreach (var n in Canonical?.NullRules ?? [])
+            {
+                if (n.Target is not ("denomination" or "noteCount" or "threshold" or "rejectCount" or "retractCount" or "capacity") || string.IsNullOrWhiteSpace(n.Source) || n.WhenValues.Count == 0)
+                {
+                    p.Add($"nullRule for '{n.Target}' needs a known target, at least one value and a source.");
                 }
             }
 
@@ -170,6 +181,9 @@ public sealed record LayoutSet
     }
 }
 
+/// <summary>Target is a canonical name: denomination, noteCount, threshold, rejectCount, retractCount or capacity. WhenField is a unit field; the target is null when that field holds one of WhenValues.</summary>
+public sealed record NullRule(string Target, string WhenField, IReadOnlyList<long> WhenValues, string Source);
+
 public sealed record PlausibilityRule(string Struct, string Field, long? Min = null, long? Max = null, bool Printable = false, string? Source = null)
 {
     /// <summary>True when a numeric value is inside Min..Max, or when every byte before the first NUL of a chars value is printable ASCII (when Printable).</summary>
@@ -204,6 +218,9 @@ public sealed record CanonicalMap
     public string? RejectCount { get; init; }
 
     public string? RetractCount { get; init; }
+
+    /// <summary>Spec-based rules that make a canonical value null instead of a misleading number (for example a count that is not an item count). The raw value is always kept in the decoded tree and in the inventory.</summary>
+    public IReadOnlyList<NullRule>? NullRules { get; init; }
 
     /// <summary>Unit field holding the array of physical units (a ptrStructPtrArray), when the structure has one.</summary>
     public string? PhysicalUnitsField { get; init; }

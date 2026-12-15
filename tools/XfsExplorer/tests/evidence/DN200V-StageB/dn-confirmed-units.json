@@ -1,0 +1,6 @@
+[
+  { "logicalId": 5,  "physicalId": "69736", "currency": null,  "denomination": null, "noteCount": 57, "status": "OK" },
+  { "logicalId": 8,  "physicalId": "69737", "currency": "AED", "denomination": 100,  "noteCount": 4,  "status": "Low" },
+  { "logicalId": 9,  "physicalId": "69738", "currency": "AED", "denomination": 500,  "noteCount": 4,  "status": "Low" },
+  { "logicalId": 10, "physicalId": "69739", "currency": "AED", "denomination": 1000, "noteCount": 0,  "status": "Empty" }
+]
