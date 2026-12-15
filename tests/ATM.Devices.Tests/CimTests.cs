@@ -113,21 +113,11 @@ public class CimBehaviourTests
     }
 
     [Fact] // CIM-010
-    public async Task A_result_with_no_buffer_is_a_protocol_error_not_a_healthy_status()
+    public async Task A_result_with_a_null_buffer_is_a_protocol_error_not_a_healthy_status()
     {
         await using var f = new DeviceTestsFixture();
         var s = f.Session(XfsServiceClass.Cim);
-        s.Responses[1301] = () => f.Wire.Alloc([]);
-        await using var d = new XfsCashAcceptor(f.Deps(DeviceClass.CashAcceptor, s));
-        await Assert.ThrowsAnyAsync<Exception>(() => d.ReadStatusAsync());
-    }
-
-    [Fact] // CIM-010
-    public async Task A_truncated_CIM_structure_is_rejected()
-    {
-        await using var f = new DeviceTestsFixture();
-        var s = f.Session(XfsServiceClass.Cim);
-        s.Responses[1301] = () => f.Wire.Alloc([0, 0]);
+        s.Responses[1301] = () => 0; // a null lpBuffer (the only malformed shape that can be detected: an XFS buffer carries no length)
         await using var d = new XfsCashAcceptor(f.Deps(DeviceClass.CashAcceptor, s));
         await Assert.ThrowsAnyAsync<Exception>(() => d.ReadStatusAsync());
     }

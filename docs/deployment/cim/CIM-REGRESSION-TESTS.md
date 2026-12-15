@@ -13,7 +13,7 @@ All automated tests use fake XFS responses. They prove selection, translation an
 | CIM-007 | ConnectionLost stays a bounded retry that escalates to a rebuild (existing supervisor behaviour, classification pinned) | `CimRecoveryTests.cs`, existing `ServiceTests` | passed |
 | CIM-008 | unknown or unmapped acceptor code stays Unknown, never Ok | `CimTests.cs` | passed |
 | CIM-009 | cash-unit pointer parsing | **not implemented** (structure unavailable) | not tested |
-| CIM-010 | empty and truncated native result rejected | `CimTests.cs` | passed |
+| CIM-010 | null native buffer rejected. A truncated structure cannot be detected: an XFS result buffer carries no length, so the first version of this test read past the allocation and crashed the test host on CI; it was removed, not skipped. | `CimTests.cs` | passed |
 | CIM-011 | CIM event decoding | **not implemented** (ids unavailable) | not tested |
 | CIM-012 | 4 reading + 1 failed CIM: Partial, Degraded, exact reason; 5 reading: Operational | `InstallerContractTests.cs` | passed |
 | CIM-013 | five-device DN200V configuration accepted by the Agent's own validator | `InstallerContractTests.cs`, offline installer tests | passed |
