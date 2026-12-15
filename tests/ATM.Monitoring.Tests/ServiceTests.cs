@@ -218,6 +218,29 @@ public class ServiceTests
         await service.RemoveDeviceAsync("card");
     }
 
+    [Fact] // CIM-CASH-011 (reconciliation part): a user event (service events were already critical and already refresh) from a cash device schedules one bounded read-only status read, whatever its id means
+    public async Task A_user_event_from_a_cash_device_schedules_an_early_status_read_but_one_from_a_card_reader_does_not()
+    {
+        var options = FastOptions.Create();
+        options.DefaultPollInterval = TimeSpan.FromSeconds(30);
+        var factory = FakeFactory.Healthy(d => d.DeviceClass == DeviceClass.CardReader ? S.Card() : S.Cdm());
+        var service = Build(factory, options);
+        await service.AddDeviceAsync(S.Desc("cash", DeviceClass.CashAcceptor));
+        await service.AddDeviceAsync(S.Desc("card", DeviceClass.CardReader));
+        Assert.True(await Wait.UntilAsync(() => factory.Devices.Count == 2 && factory.Devices.All(d => d.Reads == 1)));
+        await Task.Delay(50);
+
+        var cash = factory.Devices.Single(d => d.Descriptor.DeviceId == "cash");
+        var card = factory.Devices.Single(d => d.Descriptor.DeviceId == "card");
+        card.Raise(DeviceNotificationKind.UserEvent);
+        cash.Raise(DeviceNotificationKind.UserEvent);
+
+        Assert.True(await Wait.UntilAsync(() => cash.Reads >= 2, 2000));
+        Assert.Equal(1, card.Reads);
+        await service.RemoveDeviceAsync("cash");
+        await service.RemoveDeviceAsync("card");
+    }
+
     [Fact]
     public async Task A_burst_of_notifications_is_served_by_one_read()
     {

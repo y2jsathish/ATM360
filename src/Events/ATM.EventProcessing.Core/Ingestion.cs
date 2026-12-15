@@ -262,6 +262,49 @@ public sealed class MonitoringEventSource(
             }
         }
 
+        if (change.Kinds.HasFlag(DeviceChangeKinds.CashUnits))
+        {
+            foreach (var c in DeviceStateCache.CashUnitChanges(change.Previous, cur))
+            {
+                var u = c.Current ?? c.Previous!;
+                var attrs = new List<KeyValuePair<string, string>>
+                {
+                    P("kind", c.Kind.ToString()),
+                    P("cash_unit_id", c.CashUnitId),
+                    P("service_class", u.ServiceClass),
+                    P("logical_service", u.LogicalServiceName),
+                    P("cause", c.InferredCause),
+                    P("data_quality", u.DataQuality.ToString()),
+                };
+                if (u.Currency is not null)
+                {
+                    attrs.Add(P("currency", u.Currency));
+                }
+
+                if (u.Denomination is { } den)
+                {
+                    attrs.Add(P("denomination", den.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+
+                if (c.Previous?.NoteCount is { } before)
+                {
+                    attrs.Add(P("previous_count", before.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+
+                if (c.Current?.NoteCount is { } after)
+                {
+                    attrs.Add(P("current_count", after.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+
+                if (c.ObservedDelta is { } delta)
+                {
+                    attrs.Add(P("observed_delta", delta.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+
+                yield return Make(EventTypes.CashUnitChanged, SeverityLevel.Info, [.. attrs]);
+            }
+        }
+
         if (change.Kinds.HasFlag(DeviceChangeKinds.Link) && change.Previous is not null)
         {
             var sev = cur.Link switch

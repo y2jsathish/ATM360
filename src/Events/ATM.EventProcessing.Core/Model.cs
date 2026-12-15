@@ -37,6 +37,9 @@ public static class EventTypes
     public const string HealthBandChanged = "HealthBandChanged";
     public const string AtmStateChanged = "AtmStateChanged";
 
+    /// <summary>An observed cash-unit change (count, status, insert, remove, replace). Carries the counter delta and an explicit Undetermined cause.</summary>
+    public const string CashUnitChanged = "CashUnitChanged";
+
     // produced by the agent host (Phase 8)
     public const string AgentStarted = "AgentStarted";
     public const string AgentStopping = "AgentStopping";

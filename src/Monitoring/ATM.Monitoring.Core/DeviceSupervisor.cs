@@ -271,6 +271,13 @@ internal sealed class DeviceSupervisor : IAsyncDisposable
             {
                 owner.RequestRefresh();
             }
+            else if (value.Kind is DeviceNotificationKind.ServiceEvent or DeviceNotificationKind.UserEvent
+                     && owner._descriptor.DeviceClass is DeviceClass.CashDispenser or DeviceClass.CashRecycler or DeviceClass.CashAcceptor)
+            {
+                // A cash device announced something (cash-unit information, threshold, door...). Whatever its id means, the cheap, correct reaction is one
+                // coalesced read-only status read: requests merge while one is pending and the debounce bounds the rate.
+                owner.RequestRefresh();
+            }
         }
     }
 }

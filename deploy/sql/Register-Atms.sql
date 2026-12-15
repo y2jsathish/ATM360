@@ -11,7 +11,7 @@
                 VendorType: 1 DieboldNixdorf, 2 NCR, 3 Hyosung, 4 GRG, 5 OKI, 6 GenericXfs
                 Country: two letters (may be empty); Criticality: 0 Standard, 1 High, 2 Critical
    devices.csv  TerminalId,DeviceClass,LogicalName
-                DeviceClass: 1 CardReader, 2 CashDispenser, 3 CashRecycler, 4 ReceiptPrinter, 5 PinPad, 6 Siu, 7 Other
+                DeviceClass: 1 CardReader, 2 CashDispenser, 3 CashRecycler, 4 ReceiptPrinter, 5 PinPad, 6 Siu, 7 Other, 8 CashAcceptor (a CIM service monitored on its own)
                 LogicalName must equal the agent's Monitoring:Devices:DeviceId for that device (cash units are reported under it)
 
  Variables (sqlcmd -v): DatabaseName, CsvDirectory (ending in a path separator), DryRun (1 = check and roll back, 0 = commit),
