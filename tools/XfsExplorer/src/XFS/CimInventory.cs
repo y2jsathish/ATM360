@@ -20,6 +20,8 @@ public sealed record CimInventoryUnit(
     string? StatusLabel,
     string? Currency,
     long? DeclaredPhysicalCount,
+    long? CdmTypeRaw,
+    string? CdmTypeLabel,
     IReadOnlyList<CimInventoryPhysical> PhysicalUnits,
     IReadOnlyDictionary<string, object?> RawFields);
 
@@ -98,7 +100,7 @@ public static class CimInventoryBuilder
                 }
 
                 units.Add(new CimInventoryUnit(index, number, Text(u, map.PhysicalId), type, Label(defs.TypeLabels, type), Num(u, "fwItemType"), status, Label(defs.StatusLabels, status), Text(u, map.Currency),
-                    declaredPhysical, physical, Scalars(layout, unitStruct, u)));
+                    declaredPhysical, Num(u, "usCDMType"), Label(defs.CdmTypeLabels, Num(u, "usCDMType")), physical, Scalars(layout, unitStruct, u)));
                 index++;
             }
         }

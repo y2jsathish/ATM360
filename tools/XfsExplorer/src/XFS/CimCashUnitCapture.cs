@@ -149,8 +149,9 @@ public static class CimCashUnitCapture
             }
 
             var statusRaw = Num(item, map.Status);
-            units.Add(new CimCashUnitView(Num(item, map.LogicalId), Text(item, map.PhysicalId), Text(item, map.Currency), Num(item, map.Denomination), Num(item, map.NoteCount),
-                Label(defs, statusRaw), statusRaw, Num(item, map.Capacity), Num(item, map.Threshold), Num(item, map.RejectCount), Num(item, map.RetractCount), phys));
+            long? Canon(string target, string? field) => map.NullRules?.Any(r => r.Target == target && Num(item, r.WhenField) is { } w && r.WhenValues.Contains(w)) == true ? null : Num(item, field);
+            units.Add(new CimCashUnitView(Num(item, map.LogicalId), Text(item, map.PhysicalId), Text(item, map.Currency), Canon("denomination", map.Denomination), Canon("noteCount", map.NoteCount),
+                Label(defs, statusRaw), statusRaw, Canon("capacity", map.Capacity), Canon("threshold", map.Threshold), Canon("rejectCount", map.RejectCount), Canon("retractCount", map.RetractCount), phys));
         }
 
         return units;
@@ -191,6 +192,14 @@ public static class DnNativeComparison
             {
                 rows.Add(new ComparisonRow(name, "unit", null, "present", "Missing in Explorer"));
                 continue;
+            }
+
+            if (n.PhysicalId is not null)
+            {
+                // the physical id is a different thing from the logical number: it must be one of this logical unit's physical units (WFSCIMPHCU.cUnitID)
+                var ours = string.Join(",", u.PhysicalUnits.Select(p => p.PhysicalId).Where(x => x is not null));
+                var hit = u.PhysicalUnits.Any(p => string.Equals(p.PhysicalId, n.PhysicalId, StringComparison.OrdinalIgnoreCase));
+                rows.Add(new ComparisonRow(name, "physicalId", ours.Length == 0 ? null : ours, n.PhysicalId, ours.Length == 0 ? "Missing in Explorer" : hit ? "Match" : "Mismatch"));
             }
 
             Add(rows, name, "currency", u.Currency, n.Currency);
