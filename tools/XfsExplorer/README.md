@@ -36,3 +36,7 @@ Tests run against a fake XFS manager (real unmanaged WFSRESULT memory, no hardwa
 
 ## Guides
 [Build](docs/BUILD.md) | [Deployment](docs/DEPLOYMENT-GUIDE.md) | [Operator](docs/OPERATOR-GUIDE.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) | [SQLite schema](docs/SQLITE-SCHEMA.md) | [Screen wireframes](docs/WIREFRAMES.md)
+
+
+## CIM cash-unit capture (1.1.0)
+Read-only capture of the CIM cash-unit information with raw evidence, JSON and certification report and a DN comparison. Native decoding needs a definitions file taken from the DN CIM header; see [docs/CIM-CASH-UNIT-CAPTURE.md](docs/CIM-CASH-UNIT-CAPTURE.md).
