@@ -347,6 +347,29 @@
         }
       }
     },
+    "/api/v1/atms/{terminalId}/cash-units": {
+      "get": {
+        "tags": [
+          "Cash"
+        ],
+        "operationId": "GetAtmCashAcceptorUnits",
+        "parameters": [
+          {
+            "name": "terminalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/atms": {
       "get": {
         "tags": [
@@ -994,6 +1017,29 @@
           }
         }
       }
+    },
+    "/api/v1/ingest/cash-units": {
+      "post": {
+        "tags": [
+          "Agent ingest"
+        ],
+        "operationId": "IngestCashAcceptorUnits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashAcceptorSnapshotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1114,6 +1160,116 @@
             ]
           }
         }
+      },
+      "CashAcceptorSnapshotRequest": {
+        "type": "object",
+        "properties": {
+          "terminalId": {
+            "type": "string"
+          },
+          "observedUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashAcceptorUnitDto"
+            }
+          }
+        },
+        "description": "POST /api/v1/ingest/cash-units. Additive contract: /ingest/cash (dispensers and recyclers) is unchanged. An agent that does not publish CIM units\n(Agent 0.3.0) simply never calls this endpoint."
+      },
+      "CashAcceptorUnitDto": {
+        "required": [
+          "logicalName",
+          "logicalUnitNumber",
+          "physicalUnitId",
+          "unitType",
+          "currency",
+          "denomination",
+          "count",
+          "capacity",
+          "lowThreshold",
+          "cashState"
+        ],
+        "type": "object",
+        "properties": {
+          "logicalName": {
+            "type": "string"
+          },
+          "logicalUnitNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "physicalUnitId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "denomination": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "capacity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lowThreshold": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cashState": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "One cash unit of a cash-in module (CIM, device class CashAcceptor) as the agent read it. Everything the agent could not read is null: the server stores\nnull and never substitutes a default. int CashAcceptorUnitDto.CashState uses ref.CashState (0 Unknown, 1 Ok, 2 Low, 3 Empty, 4 High, 5 Full, ...)."
       },
       "CashAttentionDto": {
         "required": [
@@ -2038,6 +2194,9 @@
     },
     {
       "name": "Analytics"
+    },
+    {
+      "name": "Cash"
     },
     {
       "name": "Alerts"

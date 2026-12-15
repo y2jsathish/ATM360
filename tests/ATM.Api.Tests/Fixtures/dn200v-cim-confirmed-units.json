@@ -1,0 +1,11 @@
+{
+  "_note": "Synthetic REPLAY fixture built from the four logical units confirmed on the DN200V lab ATM (XfsExplorer 1.3.1, dn-confirmed-units.json). It is NOT a capture of an Agent publishing: Agent 0.3.0 does not publish CIM cash units. The other six logical units are unverified and are deliberately absent. Capacity and thresholds were not read, so they are null and must stay null.",
+  "terminalId": "DN200V-LAB01",
+  "device": "DN200V-LAB01-CIM",
+  "units": [
+    { "logicalUnitNumber": 5,  "physicalUnitId": "69736", "unitType": "CashIn", "currency": null,  "denomination": null, "count": 57, "capacity": null, "lowThreshold": null, "cashState": 1 },
+    { "logicalUnitNumber": 8,  "physicalUnitId": "69737", "unitType": "Cassette", "currency": "AED", "denomination": 100,  "count": 4, "capacity": null, "lowThreshold": null, "cashState": 2 },
+    { "logicalUnitNumber": 9,  "physicalUnitId": "69738", "unitType": "Cassette", "currency": "AED", "denomination": 500,  "count": 4, "capacity": null, "lowThreshold": null, "cashState": 2 },
+    { "logicalUnitNumber": 10, "physicalUnitId": "69739", "unitType": "Cassette", "currency": "AED", "denomination": 1000, "count": 0, "capacity": null, "lowThreshold": null, "cashState": 3 }
+  ]
+}

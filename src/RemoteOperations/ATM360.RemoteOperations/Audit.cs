@@ -45,6 +45,9 @@ public sealed class HashChainAuditService(IAuditSink sink, byte[] hmacKey, TimeP
 
     internal static AuditRow Seal(long seq, DateTimeOffset at, AuditEntry e, string previousHash, byte[] key)
     {
+        // ops.CommandAudit.AtUtc is DATETIME2(3). Hashing the full 100 ns clock reading would make every row fail verification after a round trip through SQL Server,
+        // so the time is cut to whole milliseconds before it is hashed and stored (found by running the SQL-backed tests against SQL Server in Phase S3).
+        at = new DateTimeOffset(at.UtcDateTime.Ticks - (at.UtcDateTime.Ticks % TimeSpan.TicksPerMillisecond), TimeSpan.Zero);
         var hash = Hash(seq, at, e, previousHash, key);
         return new AuditRow(seq, at, e, previousHash, hash);
     }

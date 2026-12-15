@@ -249,6 +249,7 @@ if (apiOptions.Features.Api)
     read.MapAlertEndpoints();
     read.MapHostReadEndpoints();
     read.MapAnalyticsReadEndpoints();
+    read.MapCashAcceptorReadEndpoints();
     if (remoteOps)
     {
         read.MapOperationsEndpoints();

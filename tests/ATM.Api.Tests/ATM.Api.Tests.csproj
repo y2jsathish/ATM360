@@ -23,6 +23,9 @@
     <ProjectReference Include="..\..\src\Host\ATM.Agent.HostMonitor\ATM.Agent.HostMonitor.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

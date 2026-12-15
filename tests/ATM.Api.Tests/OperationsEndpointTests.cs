@@ -508,7 +508,8 @@ public class SqlCommandStoreTests
         var audit = new HashChainAuditService(sink, Enumerable.Repeat((byte)7, 32).ToArray(), TimeProvider.System);
         await audit.AppendAsync(new AuditEntry("Test", "alice", "User", Guid.NewGuid()), default);
         await audit.AppendAsync(new AuditEntry("Test2", "alice", "User", Guid.NewGuid()), default);
-        Assert.True((await audit.VerifyAsync(default)).Intact);
+        var verified = await audit.VerifyAsync(default);
+        Assert.True(verified.Intact, $"Audit chain broken at {verified.BrokenAtSeq}: {verified.Problem}");
     }
 }
 

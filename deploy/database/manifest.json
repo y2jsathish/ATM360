@@ -32,6 +32,7 @@
     { "file": "28_FleetHealth_Capacity.sql", "mode": "Rerunnable" },
     { "file": "29_FleetReporting.sql", "mode": "Rerunnable" },
     { "file": "30_CashAcceptor_DeviceClass.sql", "mode": "Rerunnable" },
+    { "file": "31_CashAcceptorUnits.sql", "mode": "Rerunnable" },
     { "file": "99_Validate.sql", "mode": "Validate" }
   ],
   "devOnly": [

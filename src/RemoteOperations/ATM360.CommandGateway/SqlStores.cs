@@ -203,7 +203,7 @@ public sealed class SqlAuditSink(string connectionString) : IAuditSink
         var e = row.Entry;
         cmd.Parameters.AddRange(
         [
-            new("@Seq", row.Seq), new("@AtUtc", row.AtUtc.UtcDateTime), new("@Action", e.Action), new("@Actor", e.Actor), new("@ActorType", e.ActorType), new("@CorrelationId", e.CorrelationId),
+            new("@Seq", row.Seq), new SqlParameter("@AtUtc", SqlDbType.DateTime2) { Value = row.AtUtc.UtcDateTime }, new("@Action", e.Action), new("@Actor", e.Actor), new("@ActorType", e.ActorType), new("@CorrelationId", e.CorrelationId),
             new("@CommandId", (object?)e.CommandId ?? DBNull.Value), new("@TerminalId", (object?)e.TerminalId ?? DBNull.Value), new("@Detail", (object?)e.Detail ?? DBNull.Value),
             new("@SourceIp", (object?)e.SourceIp ?? DBNull.Value), new("@PreviousHash", row.PreviousHash), new("@RowHash", row.RowHash),
         ]);
