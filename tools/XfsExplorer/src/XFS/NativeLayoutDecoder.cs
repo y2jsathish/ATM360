@@ -89,7 +89,13 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
         foreach (var f in fields)
         {
             var fp = $"{path}.{f.Name}";
-            if (f.Type is "ptrString" or "ptrMultiString" or "ptrStruct" or "ptrStructPtrArray" or "ptrU16Array")
+            if (f.Type == "ptrOpaque")
+            {
+                // recorded, never followed: a pointer the lab does not need decoded (kept so the evidence shows whether the provider filled it)
+                var raw = Marshal.ReadIntPtr(cursor);
+                result[f.Name] = raw == 0 ? null : $"0x{(ulong)raw:X}";
+            }
+            else if (f.Type is "ptrString" or "ptrMultiString" or "ptrStruct" or "ptrStructPtrArray" or "ptrU16Array" or "ptrU16ZeroTerm")
             {
                 var target = Marshal.ReadIntPtr(cursor);
                 result[f.Name] = target == 0 ? null : ResolvePointer(f, target, result, layout, fp, depth, d, ref nodes);
@@ -115,6 +121,8 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
                 return ReadMulti(target, path, d);
             case "ptrStruct":
                 return DecodeStruct(target, f.Struct!, layout, path, depth + 1, d, ref nodes);
+            case "ptrU16ZeroTerm":
+                return ReadU16ZeroTerminated(target, path, d);
             default:
                 break;
         }
@@ -166,6 +174,30 @@ public sealed class NativeLayoutDecoder(IMemoryProbe probe, DecodeLimits? limits
         }
 
         return items;
+    }
+
+    private List<object?>? ReadU16ZeroTerminated(nint target, string path, List<DecodeDiagnostic> d)
+    {
+        var list = new List<object?>();
+        for (var i = 0; i < _limits.MaxCount; i++)
+        {
+            if (probe.ReadableBytes(target + (i * 2), 2) < 2)
+            {
+                d.Add(new DecodeDiagnostic(path, "Error", $"Element {i} at 0x{(ulong)(target + (i * 2)):X} is not readable before a zero terminator; the list was cut."));
+                return list;
+            }
+
+            var v = (ushort)Marshal.ReadInt16(target + (i * 2));
+            if (v == 0)
+            {
+                return list;
+            }
+
+            list.Add((long)v);
+        }
+
+        d.Add(new DecodeDiagnostic(path, "Error", $"No zero terminator within {_limits.MaxCount} entries; the list was cut."));
+        return list;
     }
 
     private static int SizeOf(FieldDef f) => f.Type switch

@@ -1,0 +1,239 @@
+{
+  "_readme": "Generated from the official CWA 16926-15:2022 (3.50) header text. Every field name, type and order below was read from the spec's xfscim.h; offsets are derived (pack 1, x86) and checked by expectedSizesX86 and by the unit tests. 'verified' means verified AGAINST THE 3.50 SPECIFICATION. It does not prove that the DN200V service provider returns the 3.50 layout: the Stage A raw capture and the comparison with the DN native diagnostics decide that. The spec has no logical-unit capacity field (physical ulMaximum is deprecated, real capacity is WFS_INF_CIM_CASH_UNIT_CAPABILITIES, a different category not queried here), so logical capacity stays null. 'threshold' is the logical ulMaximum (count that raises the HIGH threshold event; 0 = hardware sensors). ulValues is in minimum dispense units, 0 for mixed or no denomination.",
+  "source": "CWA 16926-15:2022 (CEN/XFS 3.50 CIM), section 12 'C - Header file' xfscim.h Version 3.50 (November 18 2022), #pragma pack(push,1); WFS_INF_CIM_CASH_UNIT_INFO = CIM_SERVICE_OFFSET(13*100)+3; structures WFSCIMCASHINFO, WFSCIMCASHIN, WFSCIMPHCU, WFSCIMNOTENUMBERLIST, WFSCIMNOTENUMBER; section 5.3. https://www.cencenelec.eu/media/CEN-CENELEC/AreasOfWork/CEN%20sectors/Digital%20Society/CWA%20Download%20Area/XFS/CWA16926_Release350/cwa16926_part15.pdf",
+  "verified": true,
+  "cashUnitInfoCategory": 1303,
+  "expectedSizesX86": {
+    "WFSCIMCASHINFO": 6,
+    "WFSCIMCASHIN": 88,
+    "WFSCIMPHCU": 51,
+    "WFSCIMNOTENUMBERLIST": 6,
+    "WFSCIMNOTENUMBER": 6
+  },
+  "layout": {
+    "root": "WFSCIMCASHINFO",
+    "structs": {
+      "WFSCIMCASHINFO": [
+        {
+          "name": "usCount",
+          "type": "u16"
+        },
+        {
+          "name": "lppCashIn",
+          "type": "ptrStructPtrArray",
+          "struct": "WFSCIMCASHIN",
+          "count": "usCount"
+        }
+      ],
+      "WFSCIMCASHIN": [
+        {
+          "name": "usNumber",
+          "type": "u16"
+        },
+        {
+          "name": "fwType",
+          "type": "u32"
+        },
+        {
+          "name": "fwItemType",
+          "type": "u32"
+        },
+        {
+          "name": "cUnitID",
+          "type": "chars",
+          "length": 5
+        },
+        {
+          "name": "cCurrencyID",
+          "type": "chars",
+          "length": 3
+        },
+        {
+          "name": "ulValues",
+          "type": "u32"
+        },
+        {
+          "name": "ulCashInCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulMaximum",
+          "type": "u32"
+        },
+        {
+          "name": "usStatus",
+          "type": "u16"
+        },
+        {
+          "name": "bAppLock",
+          "type": "i32"
+        },
+        {
+          "name": "lpNoteNumberList",
+          "type": "ptrStruct",
+          "struct": "WFSCIMNOTENUMBERLIST"
+        },
+        {
+          "name": "usNumPhysicalCUs",
+          "type": "u16"
+        },
+        {
+          "name": "lppPhysical",
+          "type": "ptrStructPtrArray",
+          "struct": "WFSCIMPHCU",
+          "count": "usNumPhysicalCUs"
+        },
+        {
+          "name": "lpszExtra",
+          "type": "ptrMultiString"
+        },
+        {
+          "name": "lpusNoteIDs",
+          "type": "ptrU16ZeroTerm"
+        },
+        {
+          "name": "usCDMType",
+          "type": "u16"
+        },
+        {
+          "name": "lpszCashUnitName",
+          "type": "ptrString"
+        },
+        {
+          "name": "ulInitialCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulDispensedCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulPresentedCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulRetractedCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulRejectCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulMinimum",
+          "type": "u32"
+        }
+      ],
+      "WFSCIMPHCU": [
+        {
+          "name": "lpPhysicalPositionName",
+          "type": "ptrString"
+        },
+        {
+          "name": "cUnitID",
+          "type": "chars",
+          "length": 5
+        },
+        {
+          "name": "ulCashInCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulMaximum",
+          "type": "u32"
+        },
+        {
+          "name": "usPStatus",
+          "type": "u16"
+        },
+        {
+          "name": "bHardwareSensors",
+          "type": "i32"
+        },
+        {
+          "name": "lpszExtra",
+          "type": "ptrMultiString"
+        },
+        {
+          "name": "ulInitialCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulDispensedCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulPresentedCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulRetractedCount",
+          "type": "u32"
+        },
+        {
+          "name": "ulRejectCount",
+          "type": "u32"
+        }
+      ],
+      "WFSCIMNOTENUMBERLIST": [
+        {
+          "name": "usNumOfNoteNumbers",
+          "type": "u16"
+        },
+        {
+          "name": "lppNoteNumber",
+          "type": "ptrStructPtrArray",
+          "struct": "WFSCIMNOTENUMBER",
+          "count": "usNumOfNoteNumbers"
+        }
+      ],
+      "WFSCIMNOTENUMBER": [
+        {
+          "name": "usNoteID",
+          "type": "u16"
+        },
+        {
+          "name": "ulCount",
+          "type": "u32"
+        }
+      ]
+    }
+  },
+  "canonical": {
+    "unitsField": "lppCashIn",
+    "logicalId": "usNumber",
+    "physicalId": "cUnitID",
+    "currency": "cCurrencyID",
+    "denomination": "ulValues",
+    "noteCount": "ulCount",
+    "status": "usStatus",
+    "threshold": "ulMaximum",
+    "rejectCount": "ulRejectCount",
+    "retractCount": "ulRetractedCount",
+    "physicalUnitsField": "lppPhysical",
+    "physicalPhysicalId": "cUnitID",
+    "physicalNoteCount": "ulCount",
+    "physicalCapacity": "ulMaximum",
+    "physicalStatus": "usPStatus"
+  },
+  "statusLabels": {
+    "0": "STATCUOK",
+    "1": "STATCUFULL",
+    "2": "STATCUHIGH",
+    "3": "STATCULOW",
+    "4": "STATCUEMPTY",
+    "5": "STATCUINOP",
+    "6": "STATCUMISSING",
+    "7": "STATCUNOVAL",
+    "8": "STATCUNOREF",
+    "9": "STATCUMANIP"
+  }
+}
