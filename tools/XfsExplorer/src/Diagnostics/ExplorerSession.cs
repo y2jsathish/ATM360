@@ -17,7 +17,7 @@ public sealed record ExportedFile(string Path, string Kind);
 /// </summary>
 public sealed class ExplorerSession : IAsyncDisposable
 {
-    public const string ToolVersion = "1.2.2";
+    public const string ToolVersion = "1.3.0";
 
     private readonly IXfsRegistryReader _registry;
     private readonly IFileProbe _files;
@@ -213,6 +213,18 @@ public sealed class ExplorerSession : IAsyncDisposable
 
     /// <summary>The last CIM cash-unit capture (and its comparison with DN native values), exported with the evidence set.</summary>
     public CimCashUnitCaptureResult? LastCimCashUnits { get; private set; }
+
+    /// <summary>Inventory-only view of the last CIM capture (logical numbers and physical ids, no DN native values needed). Null until <see cref="CaptureCimInventoryAsync"/> runs.</summary>
+    public CimInventory? LastCimInventory { get; private set; }
+
+    /// <summary>One read-only WFSGetInfo (WFS_INF_CIM_CASH_UNIT_INFO), then the inventory view. Needs verified definitions; no comparison file.</summary>
+    public async Task<CimInventory> CaptureCimInventoryAsync(string logicalName, CimDefinitions definitions, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(definitions);
+        var result = await CaptureCimCashUnitsAsync(logicalName, definitions, null, timeout, ct).ConfigureAwait(false);
+        LastCimInventory = CimInventoryBuilder.Build(result, definitions, ToolVersion);
+        return LastCimInventory;
+    }
 
     public IReadOnlyList<ComparisonRow>? LastCimComparison { get; private set; }
 
@@ -452,6 +464,11 @@ public sealed class ExplorerSession : IAsyncDisposable
         {
             Put("CimCashUnits.json", "cim", CimCashUnitExport.ToJson(cim, LastCimComparison));
             Put("CimCashUnits.md", "report", CimCashUnitExport.ToMarkdown(cim, LastCimComparison));
+            if (LastCimInventory is { } inventory)
+            {
+                Put("CIMLogicalUnits.json", "cim", CimInventoryExport.ToJson(inventory));
+                Put("CIMLogicalUnits.txt", "report", CimInventoryExport.ToText(inventory));
+            }
         }
 
         var evidence = new List<EvidenceFile>

@@ -29,6 +29,9 @@ public sealed record CimDefinitions
     /// <summary>Optional: structure name to its size in bytes on x86 (4-byte pointers, pack 1). When present, a layout whose computed size differs is rejected.</summary>
     public IReadOnlyDictionary<string, int>? ExpectedSizesX86 { get; init; }
 
+    /// <summary>Raw fwType value (as text) to a label copied from the header's WFS_CIM_TYPE* values. Unmapped values are reported as raw.</summary>
+    public IReadOnlyDictionary<string, string> TypeLabels { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Optional sanity rules checked while walking the layout (for example fwType between 1 and 6). They never change what is decoded; they report how well real bytes fit the layout.</summary>
     public IReadOnlyList<PlausibilityRule>? Plausibility { get; init; }
 

@@ -1,4 +1,4 @@
-# CIM cash-unit information capture (Explorer 1.2.1)
+# CIM cash-unit information capture (Explorer 1.3.0)
 
 Read-only. One `WFSGetInfo` on the CIM service, raw evidence kept, optional decoding, JSON and Markdown report, comparison with the DN native diagnostics.
 No `WFSExecute`, no counter change, no command that moves cash. Do not run it during a customer transaction; it only reads, but a lab ATM should be out of service.
@@ -26,6 +26,18 @@ The WPF window has no new tab yet; the same capture is available to code as `Exp
 ## Output files
 - `CimCashUnits.json`: status, category, definitions source, units (logical id, physical id, currency, denomination, note count, status, capacity, threshold, reject and retract counts, physical units; every field null when not decoded or not mapped, never zero), raw regions with hex, diagnostics, comparison rows.
 - `CimCashUnits.md`: the certification report: what was queried, what was decoded, what was not, comparison table, and an explicit "Not performed" line when no DN values were supplied.
+
+## Inventory-only mode (1.3.0): logical units and physical ids, no DN values file
+```
+ATM360.XfsExplorer.exe --cim-cash-units --inventory --service DN_CimRm4V --definitions cim-definitions.cwa16926-15-3.50.json --out C:\lab\cim-inv
+```
+One read-only `WFSGetInfo` 1303, decoded with the verified 3.50 definitions. No `--dn-native` / `dn-values.json`, no execute call. `--inventory` needs `--definitions` and cannot be combined with `--raw-only`.
+- **Logical units:** `WFSCIMCASHIN.usNumber` of every unit, listed as received in array order. It is **not** assumed to be sequential, contiguous or unique; a duplicate or missing number is reported as a warning, never repaired.
+- **Physical units:** `WFSCIMPHCU.cUnitID` (and the position name) are listed separately under each logical unit. The logical `cUnitID` text is kept as `LogicalUnitIdText` and is not used as a key (it repeats on the DN200V).
+- **Raw values and diagnostics:** every scalar field of each unit and physical unit as decoded (`RawFields`), the decode and plausibility diagnostics, and the exact-size raw blocks (`RawBlocks`).
+- **Label:** every export states "UNVERIFIED against DN diagnostics" until Stage B compares it with the DN native tool.
+- **Files:** `CIMLogicalUnits.json`, `CIMLogicalUnits.txt` (the on-screen table), plus the normal `CimCashUnits.json/.md`. The table is also written to the startup log. From code: `ExplorerSession.CaptureCimInventoryAsync`.
+Exit code 0 when decoded, 1 when the query failed or decoding failed.
 
 ## DN native values file
 ```json
