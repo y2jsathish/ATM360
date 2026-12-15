@@ -8,6 +8,7 @@
     <ProjectReference Include="..\ATM.Devices.Abstractions\ATM.Devices.Abstractions.csproj" />
     <ProjectReference Include="..\..\Xfs\XFS.Platform\XFS.Platform.csproj" />
     <ProjectReference Include="..\..\Xfs\XFS.Contracts\XFS.Contracts.csproj" />
+    <ProjectReference Include="..\..\Xfs\XFS.Cim\XFS.Cim.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ATM.Devices.Tests" />

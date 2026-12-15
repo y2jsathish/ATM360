@@ -151,9 +151,21 @@ public sealed class XfsCashDispenser(XfsDeviceDependencies deps) : XfsDevice<Cas
 /// </summary>
 public sealed class XfsCashAcceptor(XfsDeviceDependencies deps) : XfsDevice<CashAcceptorStatus>(deps, DeviceClass.CashAcceptor), ICashAcceptor
 {
-    public override Task<CashAcceptorStatus> ReadStatusAsync(CancellationToken cancellationToken = default) =>
-        Session.GetInfoAsync(XfsCategories.Status(XfsServiceClass.Cim), null,
-            (scoped in XfsResultView v) => CimTranslator.TranslateStatus(v, Context), Deps.CallTimeout, cancellationToken);
+    private readonly CimUnitsReader _units = new();
+
+    public override async Task<CashAcceptorStatus> ReadStatusAsync(CancellationToken cancellationToken = default)
+    {
+        var status = await Session.GetInfoAsync(XfsCategories.Status(XfsServiceClass.Cim), null,
+            (scoped in XfsResultView v) => CimTranslator.TranslateStatus(v, Context), Deps.CallTimeout, cancellationToken).ConfigureAwait(false);
+        if (!Context.Policy.Cim.ReadCashUnits)
+        {
+            return status;
+        }
+
+        // The status is good whatever happens next: a failed or refused cash-unit read leaves the units "not reported" (never zero) and keeps the status.
+        var read = await _units.ReadAsync(Session, Context, Deps.CallTimeout, cancellationToken).ConfigureAwait(false);
+        return status with { CashUnitsReported = read.Reported, Units = read.Units, CashUnitDiagnostics = read.Diagnostics };
+    }
 }
 
 public sealed class XfsCashRecycler(XfsDeviceDependencies deps) : XfsDevice<CashRecyclerStatus>(deps, DeviceClass.CashRecycler), ICashRecycler

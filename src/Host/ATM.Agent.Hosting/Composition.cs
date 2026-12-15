@@ -182,6 +182,13 @@ public static class AgentComposition
             Atm360.Xfs.Events.Decoding.StandardEventDecoders.RegisterClassDecoders(decoders);
         }
 
+        // CIM events (CWA 16926-15:2022 section 7): ids and payload layouts read from the specification, payload memory read only as far as it is confirmed readable.
+        // On by default; Xfs:Events:CimDecoders=false turns it off and CIM events are then delivered with their raw ids only.
+        if (!bool.TryParse(configuration["Xfs:Events:CimDecoders"], out var cimDecoders) || cimDecoders)
+        {
+            Atm360.Xfs.Cim.CimEventRegistration.RegisterCimEvents(decoders, Atm360.Xfs.Cim.NativeMemories.CreateDefault());
+        }
+
         services.TryAddSingleton(decoders);
         services.AddAtm360Xfs(
             o =>
@@ -194,7 +201,7 @@ public static class AgentComposition
             {
                 n.LibraryPath = xfsEnvironment.DllPath is { } found && Path.IsPathRooted(found) ? found : null;
             });
-        services.AddAtm360DeviceAdapters();
+        services.AddAtm360DeviceAdapters(o => ApplyCim(o, configuration));
         services.AddAtm360EventProcessing(o => ApplyEventProcessing(o, configuration, agent));
         services.AddAtm360Monitoring(o =>
         {
@@ -254,6 +261,43 @@ public static class AgentComposition
     /// Only plain settings are bound. EnableExecute and the execute policy are deliberately not configurable: this agent monitors, and a setting
     /// in a text file must not be able to make it command hardware (Phase 4 decision).
     /// </summary>
+    /// <summary>
+    /// CIM cash-unit reading. Xfs:Cim:ReadCashUnits (default true) turns the read-only category 1303 read on or off; Xfs:Cim:ConfirmedUnits lists the logical units an
+    /// operator confirmed against the DN diagnostics (logical number, plus physical id, currency and denomination where known). Only a matching entry makes a unit
+    /// "Verified"; the Agent never verifies a unit itself.
+    /// </summary>
+    internal static void ApplyCim(Atm360.Devices.Vendors.VendorAdapterOptions o, IConfiguration configuration)
+    {
+        var s = configuration.GetSection("Xfs:Cim");
+        if (bool.TryParse(s["ReadCashUnits"], out var read))
+        {
+            o.Policy.Cim.ReadCashUnits = read;
+        }
+
+        if (bool.TryParse(s["ReadNoteTypes"], out var types))
+        {
+            o.Policy.Cim.ReadNoteTypes = types;
+        }
+
+        foreach (var c in s.GetSection("ConfirmedUnits").GetChildren())
+        {
+            if (!int.TryParse(c["LogicalNumber"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var logical))
+            {
+                continue;
+            }
+
+            o.Policy.Cim.ConfirmedUnits.Add(new Atm360.Devices.Xfs.CimConfirmedUnit
+            {
+                LogicalNumber = logical,
+                PhysicalUnitId = string.IsNullOrWhiteSpace(c["PhysicalUnitId"]) ? null : c["PhysicalUnitId"],
+                Currency = string.IsNullOrWhiteSpace(c["Currency"]) ? null : c["Currency"],
+                Denomination = long.TryParse(c["Denomination"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null,
+                ConfirmedBy = c["ConfirmedBy"],
+                Evidence = c["Evidence"],
+            });
+        }
+    }
+
     private static void ApplyXfs(Atm360.Xfs.Core.XfsOptions o, IConfiguration configuration)
     {
         var s = configuration.GetSection("Xfs");

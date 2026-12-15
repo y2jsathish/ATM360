@@ -286,6 +286,21 @@ public sealed class MonitoringEventSource(
                     attrs.Add(P("denomination", den.ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 }
 
+                if (u.LogicalNumber is { } logical)
+                {
+                    attrs.Add(P("logical_number", logical.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+
+                if (u.PhysicalUnitId is not null)
+                {
+                    attrs.Add(P("physical_unit_id", u.PhysicalUnitId));
+                }
+
+                if (c.Counter?.NoteId is { } noteId)
+                {
+                    attrs.Add(P("note_id", noteId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+
                 if (c.Previous?.NoteCount is { } before)
                 {
                     attrs.Add(P("previous_count", before.ToString(System.Globalization.CultureInfo.InvariantCulture)));

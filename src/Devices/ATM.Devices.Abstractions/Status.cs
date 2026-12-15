@@ -117,8 +117,14 @@ public sealed record CashAcceptorStatus : DeviceStatusSnapshot
 
     public DoorState SafeDoor { get; init; }
 
-    /// <summary>Always false until the CIM cash-unit category and structure are confirmed against the installed XFS headers. Cash counts are never inferred.</summary>
+    /// <summary>True only when the CIM cash-unit list (category 1303) was read and decoded in this read. Cash counts are never inferred: false means "unknown".</summary>
     public bool CashUnitsReported { get; init; }
+
+    /// <summary>The logical cash units as read. Empty when <see cref="CashUnitsReported"/> is false.</summary>
+    public IReadOnlyList<CashAcceptorUnit> Units { get; init; } = [];
+
+    /// <summary>Why the units were not reported, or decoding notes when they were. Empty when there is nothing to say.</summary>
+    public IReadOnlyList<string> CashUnitDiagnostics { get; init; } = [];
 }
 
 public sealed record PaperSource(int Index, PaperState State);

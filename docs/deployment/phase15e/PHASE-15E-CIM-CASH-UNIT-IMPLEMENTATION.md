@@ -12,20 +12,11 @@
 | Server reference data | `db/01`, `db/30_CashAcceptor_DeviceClass.sql`, `RefNames`, `AnalyticsEndpoints.ValidateUnits` | device class 8 `CashAcceptor` accepted end to end (see audit item 12) |
 | Config / discovery | (Phase 15D) | CIM is `CashAcceptor` |
 
-## Not implemented, and exactly why
-**CIM cash-unit reader, parser and translator (`ICimCashUnitReader`, `CimCashUnitReader`, `CimCashUnitTranslator`).** Writing them needs three things that exist nowhere in the repository or the uploaded DN captures, and the brief forbids inventing them:
-1. the numeric value of the CIM cash-unit information category on DN ProBase (`WFS_INF_CIM_CASH_UNIT_INFO`);
-2. the exact native layout the DN service provider returns for it at XFS 3.50 under pack 1 on x86: the cash-unit struct, the nested physical-unit array and the note-number list, with their pointer fields;
-3. the CIM banknote-type category and layout, if denominations are to be resolved (the DN tool shows CIM note types such as `263=AED 100`, so DN supports it, but the category is unknown here).
+## Update for 0.5.0
+The CIM cash-unit reader, the CIM event decoders and CIM snapshot comparison are now implemented. The blocker described in earlier versions of this page (no category number, no native layout) was removed by reading the official CWA 16926-15:2022 specification and checking the layouts byte for byte against the DN200V Stage A capture. See `PHASE-15E-AGENT-CIM-INTEGRATION.md`.
 
-The brief names `WFS_INF_CIM_CASH_UNIT_INFO`, but I did not take the number from memory. The existing `[verify]` rule in `XfsStatusCodes.cs` applies. Where to get them: the DN ProBase XFS SDK headers (`XFSCIM.H`), or an XFS Explorer or Test Tool trace of the DN native cash-unit call with the raw buffer captured in full.
-
-Because of this, **CIM cash-unit inventory, denomination-level CIM counts, capacity, thresholds and CIM reject/retract counters are not available**, and a CashAcceptor status reports `CashUnitsReported = false`. Nothing is estimated.
-
-**CIM event decoders.** No CIM event id is confirmed against a header. DN's CIM service raised 1301, 1302 and 1318 in field captures, but a number seen next to an action is not an identification, and the brief forbids guessing. These events remain canonical "Unknown" events with the raw id, class, service, timestamp and payload preserved, and they now trigger a status refresh.
-
-## Also not done in this increment
+## Still not done
 - Cash-unit snapshot store beyond the event journal (events carry changes, not periodic snapshots).
-- API endpoints `GET /api/v1/atms/{terminalId}/cash-units`, `/cash-units/history`, `/cash-summary`, and dashboard views. The existing server ingests CDM and recycler levels (`POST /cash`, `core.CashLevelHistory`) and shows fleet cash attention; extending it with data-quality and CIM views depends on CIM data that cannot be read yet. `CashUnitChanged` events do reach the server through the existing event ingestion.
+- API endpoints `GET /api/v1/atms/{terminalId}/cash-units`, `/cash-units/history`, `/cash-summary`, and dashboard views.
 - Transport contract changes (the existing DTO is unchanged and still backward compatible).
 - Performance measurement (no hardware run).

@@ -60,6 +60,15 @@ public sealed record DeviceNotification
 
     public string? Detail { get; init; }
 
+    /// <summary>Name of the decoded event (for example "Cim.CashUnitInfoChanged"), or null when no decoder understood the payload. The raw id is always in <see cref="RawEventId"/>.</summary>
+    public string? EventName { get; init; }
+
+    /// <summary>Decoded payload fields, or for an undecoded event the raw facts kept for audit (readable size, reason, short hex prefix). Null when there was no payload information at all.</summary>
+    public IReadOnlyDictionary<string, string>? Fields { get; init; }
+
+    /// <summary>True when a decoder understood the payload. False for an event that is delivered with its raw ids and facts only.</summary>
+    public bool PayloadDecoded { get; init; }
+
     /// <summary>Timestamp written by the service provider, in ATM local time, unconverted. Null when the provider gave none.</summary>
     public DateTime? DeviceTimestampLocal { get; init; }
 

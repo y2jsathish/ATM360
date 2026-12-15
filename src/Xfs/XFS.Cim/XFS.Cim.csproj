@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Atm360.Xfs.Cim</RootNamespace>
+    <AssemblyName>XFS.Cim</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Description>Read-only CEN/XFS 3.50 CIM decoding (WFS_INF_CIM_CASH_UNIT_INFO, WFS_INF_CIM_BANKNOTE_TYPES, CIM events), bounded by a native memory probe. No Execute call exists in this assembly.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\XFS.Contracts\XFS.Contracts.csproj" />
+    <ProjectReference Include="..\XFS.Events\XFS.Events.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM.Devices.Tests" />
+    <InternalsVisibleTo Include="XFS.Core.Tests" />
+  </ItemGroup>
+</Project>
