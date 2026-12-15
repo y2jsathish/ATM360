@@ -151,4 +151,34 @@ public partial class CimDnEvidenceTests
         var list = LayoutBlockReader.ReadScalars(Defs.Layout!, "WFSCIMNOTENUMBERLIST", b["$.lppCashIn[4].lpNoteNumberList (WFSCIMNOTENUMBERLIST, 6 bytes)"]);
         Assert.Equal(3L, list["usNumOfNoteNumbers"]);
     }
+
+    [Fact]
+    public void The_inventory_built_from_the_real_dn_evidence_lists_ten_logical_units_and_their_physical_ids_separately()
+    {
+        var defs = Defs;
+        var b = Blocks();
+        var units = new List<object?>();
+        for (var i = 0; i < 10; i++)
+        {
+            var u = LayoutBlockReader.ReadScalars(defs.Layout!, "WFSCIMCASHIN", Unit(i)).Where(kv => !kv.Key.EndsWith("#raw", StringComparison.Ordinal)).ToDictionary(kv => kv.Key, kv => kv.Value);
+            var ph = LayoutBlockReader.ReadScalars(defs.Layout!, "WFSCIMPHCU", b[$"$.lppCashIn[{i}].lppPhysical[0] (WFSCIMPHCU, 51 bytes)"]).Where(kv => !kv.Key.EndsWith("#raw", StringComparison.Ordinal)).ToDictionary(kv => kv.Key, kv => kv.Value);
+            var name = b[$"$.lppCashIn[{i}].lppPhysical[0].lpPhysicalPositionName (string)"];
+            ph["lpPhysicalPositionName"] = System.Text.Encoding.ASCII.GetString(name).TrimEnd('\0');
+            u["lppPhysical"] = new List<object?> { ph };
+            units.Add(u);
+        }
+
+        var tree = new Dictionary<string, object?> { ["usCount"] = 10L, ["lppCashIn"] = units };
+        var result = new CimCashUnitCaptureResult(DateTimeOffset.UnixEpoch, "DN_CimRm4V", 1303, CimCaptureStatus.Decoded, defs.Source, true, 0, 1, null, null, [], [], tree);
+        var inv = CimInventoryBuilder.Build(result, defs, "t");
+
+        Assert.Equal(Enumerable.Range(1, 10).Select(n => (long?)n).ToArray(), inv.LogicalUnits.Select(x => x.LogicalNumber).ToArray());
+        Assert.Equal(10, inv.DeclaredUnitCount);
+        Assert.Equal(new[] { "08726", "69736", "69740", "08726", "69736", "69736", "69736", "69737", "69738", "69739" }, inv.LogicalUnits.Select(x => x.LogicalUnitIdText).ToArray());
+        Assert.All(inv.LogicalUnits, x => Assert.Single(x.PhysicalUnits));
+        Assert.All(inv.LogicalUnits, x => Assert.False(string.IsNullOrEmpty(x.PhysicalUnits[0].PhysicalUnitId)));
+        Assert.DoesNotContain(inv.Diagnostics, d => d.Severity == "Warning");   // repeated cUnitID text across logical units is not a logical-number duplicate
+        Assert.Equal("TYPECDMSPECIFIC", inv.LogicalUnits[6].TypeLabel);
+        Assert.Equal(0L, inv.LogicalUnits[6].ItemTypeRaw);
+    }
 }

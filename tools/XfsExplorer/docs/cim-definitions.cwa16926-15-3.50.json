@@ -311,5 +311,13 @@
       "max": 256,
       "source": "CWA 16926-15:2022 section 5.3 (WFS_INF_CIM_CASH_UNIT_INFO), usCount: number of WFSCIMCASHIN structures (explorer bound 256)"
     }
-  ]
+  ],
+  "typeLabels": {
+    "1": "TYPERECYCLING",
+    "2": "TYPECASHIN",
+    "3": "TYPEREPCONTAINER",
+    "4": "TYPERETRACTCASSETTE",
+    "5": "TYPEREJECT",
+    "6": "TYPECDMSPECIFIC"
+  }
 }
