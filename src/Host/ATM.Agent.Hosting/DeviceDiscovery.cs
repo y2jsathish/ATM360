@@ -78,6 +78,7 @@ public static class DeviceDiscoveryReport
         {
             "IDC" => "CardReader",
             "CDM" => "CashDispenser",
+            "CIM" => "CashAcceptor",
             "PTR" => "ReceiptPrinter",
             "PIN" => "PinPad",
             "SIU" => "Siu",

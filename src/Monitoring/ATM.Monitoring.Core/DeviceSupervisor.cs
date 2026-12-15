@@ -91,6 +91,7 @@ internal sealed class DeviceSupervisor : IAsyncDisposable
         var failures = 0;
         var recoveryFailures = 0;
         var needRecreate = false;
+        string? lastUnsupported = null;
 
         try
         {
@@ -127,6 +128,7 @@ internal sealed class DeviceSupervisor : IAsyncDisposable
 
                     failures = 0;
                     recoveryFailures = 0;
+                    lastUnsupported = null;
                     await DelayAsync(_options.PollIntervalFor(_descriptor.DeviceClass), true, ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -140,7 +142,26 @@ internal sealed class DeviceSupervisor : IAsyncDisposable
                     // a failure while there is no device is a failed connect: there is no session to retry, so it counts as a failed recovery
                     var recreating = action == RecoveryAction.Recreate || (action == RecoveryAction.Retry && (failures >= _options.FailuresBeforeRecovery || device is null));
 
-                    if (action == RecoveryAction.Misconfigured)
+                    if (action == RecoveryAction.Unsupported)
+                    {
+                        // Keep the session: it is fine, the query is wrong for this service. Say so once at Error, then quietly at the slow interval.
+                        var reason = $"{ex.Message} The service does not support this information category; check that DeviceClass matches the XFS service class of '{_descriptor.LogicalName}'. The session was kept and the query is retried every {_options.MisconfiguredRetryInterval}.";
+                        if (!string.Equals(lastUnsupported, ex.Message, StringComparison.Ordinal))
+                        {
+                            _logger.LogError(ex, "Device {DeviceId}: {Reason}", DeviceId, reason);
+                            lastUnsupported = ex.Message;
+                        }
+                        else
+                        {
+                            _logger.LogDebug("Device {DeviceId}: unsupported category again; session kept.", DeviceId);
+                        }
+
+                        _cache.ApplyFailure(DeviceId, DeviceLinkState.Misconfigured, reason);
+                        recoveryFailures = 0;
+                        failures = 0;
+                        await DelayAsync(_options.MisconfiguredRetryInterval, false, ct).ConfigureAwait(false);
+                    }
+                    else if (action == RecoveryAction.Misconfigured)
                     {
                         _logger.LogError(ex, "Device {DeviceId} is misconfigured for XFS; retrying every {Interval}.", DeviceId, _options.MisconfiguredRetryInterval);
                         _cache.ApplyFailure(DeviceId, DeviceLinkState.Misconfigured, ex.Message);

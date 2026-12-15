@@ -111,7 +111,9 @@ public sealed class DevicesHealthCheck(IDeviceStateReader devices) : IHealthChec
         data["pending"] = pending;
         if (blind.Count > 0 || stale > 0)
         {
-            return Task.FromResult(HealthCheckResult.Degraded($"{blind.Count} of {all.Count} devices cannot be read, {stale} are stale, {pending} have not been read yet.", data: data));
+            var reasons = string.Join("; ", all.Where(d => d.Link is DeviceLinkState.Unreachable or DeviceLinkState.Misconfigured).Select(d => $"{d.DeviceId}: {d.LastError ?? "no reason recorded"}"));
+            var tail = reasons.Length == 0 ? string.Empty : $" Reasons: {reasons}";
+            return Task.FromResult(HealthCheckResult.Degraded($"{blind.Count} of {all.Count} devices cannot be read, {stale} are stale, {pending} have not been read yet.{tail}", data: data));
         }
 
         if (pending > 0)

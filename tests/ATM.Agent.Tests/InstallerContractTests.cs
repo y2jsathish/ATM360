@@ -24,7 +24,7 @@ public class ConfigFileValidationTests
           "Monitoring": { "Devices": [
             { "DeviceId": "DN200V-IDC", "AtmId": "DN200V-LAB", "DeviceClass": "CardReader",    "LogicalName": "DN_SecDipCardRdr" },
             { "DeviceId": "DN200V-CDM", "AtmId": "DN200V-LAB", "DeviceClass": "CashDispenser", "LogicalName": "DN_CdmRm4V" },
-            { "DeviceId": "DN200V-CIM", "AtmId": "DN200V-LAB", "DeviceClass": "CashRecycler",  "LogicalName": "DN_CimRm4V" },
+            { "DeviceId": "DN200V-CIM", "AtmId": "DN200V-LAB", "DeviceClass": "CashAcceptor",  "LogicalName": "DN_CimRm4V" },
             { "DeviceId": "DN200V-PTR", "AtmId": "DN200V-LAB", "DeviceClass": "ReceiptPrinter","LogicalName": "DN_PtrRcpt" },
             { "DeviceId": "DN200V-SIU", "AtmId": "DN200V-LAB", "DeviceClass": "Siu",           "LogicalName": "DN_SystemCtrlInt" } ] }
         }
@@ -61,7 +61,7 @@ public class ConfigFileValidationTests
         var r = await Run("--validate-config", $"--config-file={file}", $"--Agent:DataDirectory={Path.Combine(dir.Path, "data")}");
         Assert.Equal(AgentExitCodes.Configuration, r.Code);
         Assert.Contains(deviceClass, r.Output);
-        Assert.Contains("CardReader, CashDispenser, CashRecycler, ReceiptPrinter, PinPad, Siu, Other", r.Output);
+        Assert.Contains("CardReader, CashDispenser, CashRecycler, ReceiptPrinter, PinPad, Siu, Other, CashAcceptor", r.Output);
     }
 
     [Fact]
@@ -169,5 +169,34 @@ public class HealthDiagnosticsTests
         Assert.Equal(HealthStatus.Degraded, (await new DevicesHealthCheck(mixed).CheckHealthAsync(ctx)).Status);
         var ok = new FakeDevices(Dev("a", DeviceLinkState.Connected));
         Assert.Equal(HealthStatus.Healthy, (await new DevicesHealthCheck(ok).CheckHealthAsync(ctx)).Status);
+    }
+
+    [Fact] // CIM-012
+    public async Task Four_working_devices_and_one_failed_CIM_is_degraded_with_the_exact_reason_and_the_other_four_stay_connected()
+    {
+        var t = new DateTimeOffset(2026, 1, 1, 0, 0, 5, TimeSpan.Zero);
+        var xfs = new XfsSummary(true, 5, 0, 0, RegisteredSessions: 5, EventsReceived: 9, LastEventUtc: t);
+        var cim = Dev("DN200V-CIM", DeviceLinkState.Misconfigured) with { LastError = "XFS WFSGetInfo failed: InvalidCategory (-19). Check DeviceClass." };
+        var all = new[] { Dev("IDC", DeviceLinkState.Connected, t), Dev("CDM", DeviceLinkState.Connected, t), Dev("PTR", DeviceLinkState.Connected, t), Dev("SIU", DeviceLinkState.Connected, t), cim };
+
+        var d = AgentStatusProvider.BuildDiagnostics("Running", all, xfs, new Health(null));
+        Assert.True(d.AgentRunning);
+        Assert.True(d.XfsManagerConnected);
+        Assert.Equal(5, d.ConfiguredDevices);
+        Assert.Equal(4, d.ConnectedDevices);
+        Assert.Equal(1, d.FailedDevices);
+        Assert.Equal("Partial", d.MonitoringLevel);
+        Assert.Contains("InvalidCategory", d.FailedDeviceReasons!["DN200V-CIM"]);
+
+        var check = await new DevicesHealthCheck(new FakeDevices(all)).CheckHealthAsync(new HealthCheckContext());
+        Assert.Equal(HealthStatus.Degraded, check.Status);
+        Assert.Contains("DN200V-CIM: XFS WFSGetInfo failed: InvalidCategory", check.Description);
+
+        // all five reading: not degraded, no failures
+        var ok = all.Take(4).Append(Dev("CIM", DeviceLinkState.Connected, t)).ToArray();
+        var good = AgentStatusProvider.BuildDiagnostics("Running", ok, xfs, new Health(null));
+        Assert.Equal(5, good.ConnectedDevices);
+        Assert.Equal(0, good.FailedDevices);
+        Assert.Equal("Operational", good.MonitoringLevel);
     }
 }

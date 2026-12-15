@@ -309,6 +309,29 @@ public static class CimTranslator
         return new CimPart(state, acceptor, door, sink.Signals);
     }
 
+    /// <summary>The CIM status of a cash-in module monitored on its own (no CDM involved).</summary>
+    public static CashAcceptorStatus TranslateStatus(scoped in XfsResultView view, TranslationContext ctx)
+    {
+        var buffer = TranslatorCommon.RequireBuffer(view, "CIM status");
+        var rawState = new PayloadReader(buffer).U16();
+        var part = Translate(view, ctx);
+        var (extras, _) = ExtrasReader.Read(buffer, XfsServiceClass.Cim, ctx);
+        return new CashAcceptorStatus
+        {
+            DeviceClass = DeviceClass.CashAcceptor,
+            State = part.State,
+            RawDeviceCode = rawState,
+            Vendor = ctx.Vendor,
+            ObservedUtc = ctx.Time.GetUtcNow(),
+            DeviceTimestampLocal = view.TimestampLocal,
+            Acceptor = part.Acceptor,
+            SafeDoor = part.SafeDoor,
+            CashUnitsReported = false,
+            Signals = part.Signals,
+            VendorExtras = extras,
+        };
+    }
+
     /// <summary>Combines the dispense side (CDM) with the optional accept side (CIM) into one recycler status.</summary>
     public static CashRecyclerStatus Compose(CashDispenserStatus cdm, CimPart? cim)
     {

@@ -102,6 +102,8 @@ public interface ICashRecycler : IATMDevice<CashRecyclerStatus>
     Task<IReadOnlyList<CashUnitSnapshot>> GetCashUnitsAsync(CancellationToken cancellationToken = default);
 }
 
+public interface ICashAcceptor : IATMDevice<CashAcceptorStatus>;
+
 public interface IPrinter : IATMDevice<PrinterStatus>;
 
 public interface IPINPad : IATMDevice<PinPadStatus>;

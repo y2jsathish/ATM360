@@ -38,7 +38,8 @@ public sealed record AgentDiagnostics(
     DateTimeOffset? LastEventReceived,
     string HealthStatus,
     string HealthReason,
-    string MonitoringLevel);
+    string MonitoringLevel,
+    IReadOnlyDictionary<string, string>? FailedDeviceReasons = null);
 
 /// <summary>Point-in-time description of the agent. Written to the heartbeat file and, in Phase 9, served by the API.</summary>
 public sealed record AgentStatus
@@ -162,7 +163,8 @@ public sealed class AgentStatusProvider(
             xfs?.LastEventUtc,
             health.Last is null ? "Unknown" : health.Overall.ToString(),
             ExplainHealth(health.Last),
-            level);
+            level,
+            all.Where(d => d.Link is DeviceLinkState.Unreachable or DeviceLinkState.Misconfigured).ToDictionary(d => d.DeviceId, d => d.LastError ?? "No reason was recorded."));
     }
 
     public static string ExplainHealth(Microsoft.Extensions.Diagnostics.HealthChecks.HealthReport? report)

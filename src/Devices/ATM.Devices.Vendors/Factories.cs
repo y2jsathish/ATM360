@@ -109,6 +109,7 @@ public sealed class XfsDeviceFactory(IXfsManager manager, IVendorAdapterFactory 
     {
         DeviceClass.CardReader => XfsServiceClass.Idc,
         DeviceClass.CashDispenser or DeviceClass.CashRecycler => XfsServiceClass.Cdm,
+        DeviceClass.CashAcceptor => XfsServiceClass.Cim,
         DeviceClass.ReceiptPrinter => XfsServiceClass.Ptr,
         DeviceClass.PinPad => XfsServiceClass.Pin,
         DeviceClass.Siu => XfsServiceClass.Siu,
