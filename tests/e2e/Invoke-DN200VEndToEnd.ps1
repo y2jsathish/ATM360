@@ -26,6 +26,7 @@ param(
     [string]$CaCert,
     [Parameter(Mandatory)][string]$TokenFile,
     [string]$RoguePfx,
+    [string]$RoguePfxPasswordEnv = $PfxPasswordEnv,
     [string]$TerminalId = 'DN200V-LAB01',
     [string]$FixturePath = (Join-Path $PSScriptRoot '..\ATM.Api.Tests\Fixtures\dn200v-cim-confirmed-units.json'),
     [string]$HubProbeDll,
@@ -68,10 +69,10 @@ $token = (Get-Content -LiteralPath $TokenFile -Raw).Trim()
 $ca = if ($CaCert) { [Security.Cryptography.X509Certificates.X509Certificate2]::new($CaCert) } else { $null }
 $devices = [ordered]@{ IDC = 'CardReader'; CDM = 'CashDispenser'; CIM = 'CashAcceptor'; PTR = 'ReceiptPrinter'; SIU = 'Siu' }
 
-function New-Client([string]$Pfx) {
+function New-Client([string]$Pfx, [string]$PasswordEnv = $PfxPasswordEnv) {
     $h = [System.Net.Http.HttpClientHandler]::new()
     if ($Pfx) {
-        $pw = [Environment]::GetEnvironmentVariable($PfxPasswordEnv)
+        $pw = [Environment]::GetEnvironmentVariable($PasswordEnv)
         $h.ClientCertificates.Add([Security.Cryptography.X509Certificates.X509Certificate2]::new($Pfx, $pw)) | Out-Null
     }
     $h.ServerCertificateCustomValidationCallback = [Atm360E2E.PrivateCaTrust]::Callback($ca)
@@ -133,7 +134,7 @@ $anon = New-Client $null
 $r = Send $anon 'POST' "$ingest/heartbeat" @{ terminalId = $TerminalId; sequence = 1 }
 Check 'E02' 'A client with no certificate is refused (positive control E01 must have passed)' ($e01 -and $r.Status -in 0, 401, 403 -and ($r.Status -ne 0 -or $r.Error -notmatch 'Runspace|script block')) "HTTP $($r.Status) $($r.Error)"
 if ($RoguePfx) {
-    $rogue = New-Client $RoguePfx
+    $rogue = New-Client $RoguePfx $RoguePfxPasswordEnv
     $r = Send $rogue 'POST' "$ingest/heartbeat" @{ terminalId = $TerminalId; sequence = 1 }
     Check 'E03' 'A certificate from an untrusted CA is refused (positive control E01 must have passed)' ($e01 -and $r.Status -in 0, 401, 403 -and ($r.Status -ne 0 -or $r.Error -notmatch 'Runspace|script block')) "HTTP $($r.Status) $($r.Error)"
 }
