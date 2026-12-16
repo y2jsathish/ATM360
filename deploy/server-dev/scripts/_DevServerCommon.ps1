@@ -21,7 +21,8 @@ function Expand-Template([Parameter(Mandatory)][string]$Path, [Parameter(Mandato
         if ($v -is [bool]) { $values[$k] = $v.ToString().ToLowerInvariant() }
         elseif ($v -is [string] -and $k -match '(?i)password|secret|key|token' -and $k -ne 'ServerCertSubject') { throw "Parameter '$k' looks like a secret. Secrets are never written to configuration files." }
     }
-    $text = [regex]::Replace($text, '\{\{(\w+)\}\}', { param($m) $n = $m.Groups[1].Value; if (-not $values.ContainsKey($n)) { throw "No value for {{$n}} in the parameters file." }; $s = [string]$values[$n]; if ($m.Index -ge 0 -and $n -eq 'LogRoot') { $s.Replace('\', '\\') } else { $s } })
+    # Every value lands inside a JSON string, so backslash and quote are escaped.
+    $text = [regex]::Replace($text, '\{\{(\w+)\}\}', { param($m) $n = $m.Groups[1].Value; if (-not $values.ContainsKey($n)) { throw "No value for {{$n}} in the parameters file." }; $s = [string]$values[$n]; $s.Replace('\', '\\').Replace('"', '\"') })
     $obj = $text | ConvertFrom-Json   # must be valid JSON after filling
     $obj.PSObject.Properties.Remove('_README')
     $obj | ConvertTo-Json -Depth 12

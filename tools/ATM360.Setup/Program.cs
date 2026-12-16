@@ -86,6 +86,13 @@ internal static class Program
         // 2 questions
         Console.WriteLine("\n[2/6] A few questions (Enter accepts the value in brackets)");
         var hostName = hostArg ?? Ask("Name the ATMs and operators will use to reach this server (goes into the server certificate)", DefaultHostName());
+        while (!assumeYes && !Resolves(hostName))
+        {
+            Console.WriteLine($"  '{hostName}' does not resolve to an address on this network. Clients (and this setup's own health check) use this name, and it goes into the server certificate.");
+            hostName = Ask("Type the server name again (Enter keeps the same name)", hostName);
+            if (Resolves(hostName)) break;
+            if (Confirm("  Still not resolving. Keep it anyway?")) break;
+        }
         var sqlServer = sqlArg ?? Ask("SQL Server (server or server\\instance)", "localhost");
         var sqlHost = sqlServer.Split('\\')[0].Split(',')[0].Trim();
         var sqlLocal = sqlHost is "localhost" or "." or "(local)" or "127.0.0.1" || sqlHost.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase);
@@ -168,6 +175,11 @@ Next steps
   * The real DN200V stays disconnected (Agent 0.3.0 has transport disabled) until you enable it on purpose: docs\README-INSTALL.md section 6.
   * Setup log: {((FileStream)log!.BaseStream).Name}");
         return vrc == 0 ? 0 : 4;
+    }
+
+    private static bool Resolves(string name)
+    {
+        try { return System.Net.Dns.GetHostAddresses(name).Length > 0; } catch (Exception e) when (e is System.Net.Sockets.SocketException or ArgumentException) { return false; }
     }
 
     private static string WithSlash(string p) => p.EndsWith('\\') ? p : p + "\\";
