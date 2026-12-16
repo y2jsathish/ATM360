@@ -66,7 +66,8 @@ internal static class Program
         Console.WriteLine("\n[2/6] A few questions (Enter accepts the value in brackets)");
         var hostName = hostArg ?? Ask("Name the ATMs and operators will use to reach this server (goes into the server certificate)", DefaultHostName());
         var sqlServer = sqlArg ?? Ask("SQL Server (server or server\\instance)", "localhost");
-        var sqlLocal = sqlServer is "localhost" or "." or "(local)" || sqlServer.StartsWith("localhost\\", StringComparison.OrdinalIgnoreCase) || sqlServer.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase);
+        var sqlHost = sqlServer.Split('\\')[0].Split(',')[0].Trim();
+        var sqlLocal = sqlHost is "localhost" or "." or "(local)" or "127.0.0.1" || sqlHost.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase);
         var trust = Ask("Trust the SQL Server's own certificate? (yes for a default install, no if it has a CA-issued certificate)", "yes").StartsWith('y');
         var agentPort = AskInt("Agent port (ATMs connect here, mutual TLS)", 5001);
         var userPort = AskInt("Dashboard/API port", 5002);
@@ -74,11 +75,12 @@ internal static class Program
         var (defData, defLog) = SqlDefaults(sqlcmd!, sqlServer, trust);
         var dataPath = Ask("SQL data folder on the SQL Server", defData ?? @"C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQL\DATA\");
         var logPath = Ask("SQL log folder on the SQL Server", defLog ?? dataPath);
+        dataPath = WithSlash(dataPath); logPath = WithSlash(logPath);
         string csvDir;
         if (sqlLocal) { csvDir = Path.Combine(installRoot, "csv") + Path.DirectorySeparatorChar; Directory.CreateDirectory(csvDir); }
         else csvDir = Ask(@"Folder the SQL Server can read, as a UNC path (for example \\sqlhost\atm360csv\)", "");
         if (string.IsNullOrWhiteSpace(csvDir)) return Fail("A folder the SQL Server can read is needed to register DN200V-LAB01.");
-        if (!csvDir.EndsWith('\\')) csvDir += "\\";
+        csvDir = WithSlash(csvDir);
 
         // 3 certificates and parameters
         Console.WriteLine("\n[3/6] DEV certificates and settings");
@@ -111,7 +113,7 @@ internal static class Program
         string[] installArgs(bool dry)
         {
             var a = new List<string> { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(package, "scripts", "Install-ATM360Server.ps1"),
-                "-ParametersFile", parametersFile, "-InstallRoot", installRoot, "-CertDirectory", certDir, "-TrustDevCa", "-DevSigningKeyFile", keyFile,
+                "-ParametersFile", parametersFile, "-PackagePath", package, "-InstallRoot", installRoot, "-CertDirectory", certDir, "-TrustDevCa", "-DevSigningKeyFile", keyFile,
                 "-DeployDatabase", "-DataPath", dataPath, "-LogPath", logPath, "-RegisterDn200v", "-CsvDirectory", csvDir, "-OpenFirewall" };
             if (dry) a.Add("-DryRun");
             return a.ToArray();
@@ -131,7 +133,7 @@ internal static class Program
         // 6 verify
         Console.WriteLine("\n[6/6] Verifying");
         var verifyArgs = new List<string> { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(package, "scripts", "Verify-ATM360Server.ps1"),
-            "-ParametersFile", parametersFile, "-InstallRoot", installRoot, "-SqlServer", sqlServer,
+            "-ParametersFile", parametersFile, "-PackagePath", package, "-InstallRoot", installRoot, "-SqlServer", sqlServer,
             "-AgentUrl", $"https://{hostName}:{agentPort}", "-UserUrl", $"https://{hostName}:{userPort}",
             "-ProbePfx", Path.Combine(certDir, "client-DN200V-LAB01.pfx"), "-CaCert", Path.Combine(certDir, "dev-ca.crt") };
         if (trust) verifyArgs.Add("-SqlTrustServerCertificate");
@@ -146,6 +148,8 @@ Next steps
   * Setup log: {((FileStream)log!.BaseStream).Name}");
         return vrc == 0 ? 0 : 4;
     }
+
+    private static string WithSlash(string p) => p.EndsWith('\\') ? p : p + "\\";
 
     private static string DefaultHostName()
     {
