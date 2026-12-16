@@ -3,6 +3,12 @@
 Do this only after `Verify-ATM360Server.ps1` shows 0 FAIL and, ideally, after the replay
 (`scripts\Invoke-ReplayOnThisServer.ps1`) passed. Server host name used below: `desktop-8fpju0l` (use the one in `C:\ATM360\server-dev.parameters.json`).
 
+## Quick way: ATM360-AtmCheck.exe
+Copy `atm-tools\ATM360-AtmCheck.exe` to the ATM together with `dev-ca.crt` and `client-DN200V-LAB01.pfx` (same folder), double-click it (it asks for administrator).
+* `ATM360-AtmCheck.exe --setup` imports the two certificates, writes the Transport block (after asking), validates the agent config and offers to restart the service, then runs the checks.
+* `ATM360-AtmCheck.exe` alone is read-only: service, config, certificate, CA trust, DNS, port 5001, server certificate, mutual-TLS acceptance and clock difference; each FAIL says what to fix.
+* It sends no transaction or command. The manual steps below are what it automates.
+
 ## 0. What you need to carry from the server (DEV only)
 | File (server `C:\ATM360\certs`) | Goes to the ATM? |
 |---|---|

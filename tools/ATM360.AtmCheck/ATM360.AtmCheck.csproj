@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ATM360-AtmCheck</AssemblyName>
+    <RootNamespace>Atm360.AtmCheck</RootNamespace>
+    <Description>Runs on the DN200V (ATM). Checks that the ATM360 agent can reach and authenticate to the DEV server (network, clock, certificates, Transport config, agent service) and, with --setup, imports the DEV certificates and writes the Transport block. It sends no transaction and no command, and never touches XFS hardware.</Description>
+    <IsPackable>false</IsPackable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+</Project>
