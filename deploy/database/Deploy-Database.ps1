@@ -47,7 +47,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_Common.ps1')
 
-Assert-EnvironmentRules -Environment $Environment -IncludeDevSeed:$IncludeDevSeed -SkipBackup:$SkipBackup -Mode $Mode -DevOnlyOptions:($DevSmallFiles -or $SkipAgentJobs -or $SkipVerify) -TrustServerCertificate:$TrustServerCertificate
+Assert-EnvironmentRules -Environment $Environment -IncludeDevSeed:$IncludeDevSeed -SkipBackup:$SkipBackup -Mode $Mode -DevOnlyOptions:($SkipVerify) -TrustServerCertificate:$TrustServerCertificate -SmallFiles:$DevSmallFiles -NoAgentJobs:$SkipAgentJobs
 $manifest = Get-Manifest (Join-Path $PSScriptRoot 'manifest.json')
 $roots = Resolve-SqlRoots -ScriptRoot $PSScriptRoot -SqlRoot $SqlRoot -DeploySqlRoot $DeploySqlRoot
 

@@ -42,7 +42,8 @@ Test 'Upgrade without a backup is refused in Production and needs a path elsewhe
     Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Upgrade -Environment Uat @d } '*BackupFile*'
 }
 Test 'Dev-only options and trust-server-certificate are guarded' {
-    Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Lab @d -DataPath x -LogPath y -SkipAgentJobs } '*Dev only*'
+    Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Lab @d -DataPath x -LogPath y -SkipVerify } '*Dev only*'
+    Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Production @d -DataPath x -LogPath y -SkipAgentJobs } '*Dev and Lab only*'
     Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Production @d -DataPath x -LogPath y -TrustServerCertificate } '*Dev and Lab only*'
 }
 Test 'Dev create: small files script, no 09, no verify, -C passed' {
@@ -54,6 +55,11 @@ Test 'Dev create: small files script, no 09, no verify, -C passed' {
     . (Join-Path $root '_Common.ps1'); New-SmallFilesScript (Join-Path $root '..\..\db\00_Create_Database.sql') $tmpScript
     $s = Get-Content $tmpScript -Raw
     if ($s -match 'SIZE = (2|16|8|4)GB' -or $s -notmatch 'SIZE = 64MB') { throw 'sizes not rewritten' }
+}
+Test 'Small DEV files are allowed in Lab (SQL Express limit) and refused in Production' {
+    $out = & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Lab @d -DataPath x -LogPath y -DevSmallFiles *>&1 | ForEach-Object { "$_" }
+    if (@(Files $out) -notcontains '00_Create_Database.sql') { throw 'Create did not run in Lab with -DevSmallFiles' }
+    Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Production @d -DataPath x -LogPath y -DevSmallFiles } '*Dev and Lab only*'
 }
 Test 'Create without paths is refused' { Throws { & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Lab @d } '*DataPath*' }
 Test 'Rollback needs the database name typed twice' {
