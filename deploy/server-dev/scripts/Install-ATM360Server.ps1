@@ -215,7 +215,14 @@ foreach ($s in 'Agent', 'User') {
             throw 'Service start failed (details above).' } }
 }
 if (-not $DryRun) {
-    $ok = $false; foreach ($i in 1..30) { try { $h = Invoke-WebRequest -Uri "https://$($par.HostName):$($port.User)/health/ready" -UseBasicParsing -TimeoutSec 5; if ($h.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 2 } }
+    $healthUrl = "https://$($par.HostName):$($port.User)/health/ready"
+    $ok = $false
+    # A first start can be slow or leave the database check unhealthy; if the site is not ready after about a minute, restart it once and look again.
+    foreach ($round in 1..2) {
+        foreach ($i in 1..30) { try { $h = Invoke-WebRequest -Uri $healthUrl -UseBasicParsing -TimeoutSec 5; if ($h.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 2 } }
+        if ($ok) { break }
+        if ($round -eq 1) { Write-Host "[ATM360 dev server] The user site was not ready after a minute; restarting it once." -ForegroundColor Yellow; Restart-Service $svc.User -Force -ErrorAction SilentlyContinue }
+    }
     if (-not $ok) { throw "The user site did not become ready at https://$($par.HostName):$($port.User)/health/ready. See $logRoot\user and the Windows event log." }
     New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
     ($state | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath (Join-Path $InstallRoot 'install-state.json') -Encoding utf8
