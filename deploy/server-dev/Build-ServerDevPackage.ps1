@@ -12,7 +12,7 @@
                               lock) and are switched on by configuration. README explains how to scale them out.
         dashboard\            the WPF operator dashboard published win-x64 (run it on an operator PC, not on the server) with a DEV appsettings example (token mode).
         database\             the database package (db\*.sql in manifest order, Deploy-Database.ps1, Rollback-Database.ps1, Register-Atms.sql ...), built by deploy\database\Build-DatabasePackage.ps1
-        sql\                  Enable-StatusProjection.sql, Verify-Database.sql
+        sql\                  Enable-StatusProjection.sql, Allow-SingleIdentityWorker.sql, Verify-Database.sql
         configuration\        site configuration templates, DN200V registration CSVs, agent transport example, parameters example
         certificates-template\ New-Atm360DevCertificates.ps1 (creates DEV certificates OUTSIDE the package) and a README. No certificate or key is shipped.
         scripts\              Install-ATM360Server.ps1, Verify-ATM360Server.ps1, Rollback-ATM360Server.ps1 and helpers

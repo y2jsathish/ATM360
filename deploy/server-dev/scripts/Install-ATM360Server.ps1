@@ -144,6 +144,7 @@ if ($DeployDatabase) {
     $dbVar = @('-v', "DatabaseName=$($par.Database)")
     if ($par.SqlTrustServerCertificate -eq 'True') { $sqlArgs += '-C' }
     Do-Step 'make the status projection engine the single status writer (Enable-StatusProjection.sql)' { & sqlcmd @sqlArgs @dbVar -i (Join-Path $PackagePath 'sql/Enable-StatusProjection.sql'); if ($LASTEXITCODE) { throw 'Enable-StatusProjection.sql failed.' } }
+    Do-Step 'let the single user-site identity run the alert engine (Allow-SingleIdentityWorker.sql; DEV only, see KNOWN-LIMITATIONS)' { & sqlcmd @sqlArgs @dbVar -i (Join-Path $PackagePath 'sql/Allow-SingleIdentityWorker.sql'); if ($LASTEXITCODE) { throw 'Allow-SingleIdentityWorker.sql failed.' } }
     if ($RegisterDn200v) {
         if (-not $CsvDirectory) { throw '-RegisterDn200v needs -CsvDirectory: a folder the SQL Server can read (BULK INSERT). The two CSV files are copied there.' }
         Do-Step "register DN200V-LAB01 and its five devices (CSV copied to $CsvDirectory)" {
@@ -163,7 +164,10 @@ foreach ($s in 'Agent', 'User') {
     Do-Step "[$s] release $rel (copy of api\), configuration $cfgDir\appsettings.Production.json" {
         New-Item -ItemType Directory -Force -Path $rel, $cfgDir, (Join-Path $logRoot $s.ToLower()) | Out-Null
         if (Get-Service $name -ErrorAction SilentlyContinue) { Stop-Service $name -Force }
-        Copy-Item (Join-Path $PackagePath 'api\*') $rel -Recurse -Force
+        # robocopy leaves unchanged files alone. Rewriting identical files makes the virus scanner rescan them, which made every start after a re-run slow.
+        & robocopy (Join-Path $PackagePath 'api') $rel /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "robocopy failed copying the API files to $rel (exit code $LASTEXITCODE)." }
+        $global:LASTEXITCODE = 0
         Set-Content -LiteralPath (Join-Path $cfgDir 'appsettings.Production.json') -Value $rendered[$s] -Encoding utf8
         Copy-Item (Join-Path $cfgDir 'appsettings.Production.json') (Join-Path $rel 'appsettings.Production.json') -Force
         # The User site runs as Environment=Development when it signs in with DEV tokens, and ASP.NET Core then reads appsettings.Development.json, not Production.json. Ship the same settings under both names.
@@ -218,10 +222,10 @@ if (-not $DryRun) {
     $healthUrl = "https://$($par.HostName):$($port.User)/health/ready"
     $ok = $false
     # A first start can be slow or leave the database check unhealthy; if the site is not ready after about a minute, restart it once and look again.
-    foreach ($round in 1..2) {
+    foreach ($round in 1..3) {
         foreach ($i in 1..30) { try { $h = Invoke-WebRequest -Uri $healthUrl -UseBasicParsing -TimeoutSec 5; if ($h.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 2 } }
         if ($ok) { break }
-        if ($round -eq 1) { Write-Host "[ATM360 dev server] The user site was not ready after a minute; restarting it once." -ForegroundColor Yellow; Restart-Service $svc.User -Force -ErrorAction SilentlyContinue }
+        if ($round -lt 3) { Write-Host "[ATM360 dev server] The user site was not ready after a minute; restarting it (a fresh copy is slow to start while Windows Defender scans it)." -ForegroundColor Yellow; Restart-Service $svc.User -Force -ErrorAction SilentlyContinue }
     }
     if (-not $ok) { throw "The user site did not become ready at https://$($par.HostName):$($port.User)/health/ready. See $logRoot\user and the Windows event log." }
     New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
