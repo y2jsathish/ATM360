@@ -61,6 +61,7 @@ foreach ($s in $sites) {
         if (Test-Path $cur) { cmd /c rmdir `"$cur`" | Out-Null }
         cmd /c mklink /J `"$cur`" `"$($target.FullName)`" | Out-Null
         Copy-Item (Join-Path $InstallRoot "config/$($s.ToLower())/appsettings.Production.json") $target.FullName -Force
+        Copy-Item (Join-Path $InstallRoot "config/$($s.ToLower())/appsettings.Production.json") (Join-Path $target.FullName 'appsettings.Development.json') -Force
         Start-Service $svc[$s] }
 }
 if (-not $DryRun) { Write-Host '[ATM360 dev server] Rolled back. Run scripts\Verify-ATM360Server.ps1.' -ForegroundColor Green }

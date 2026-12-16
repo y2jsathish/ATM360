@@ -165,7 +165,9 @@ foreach ($s in 'Agent', 'User') {
         if (Get-Service $name -ErrorAction SilentlyContinue) { Stop-Service $name -Force }
         Copy-Item (Join-Path $PackagePath 'api\*') $rel -Recurse -Force
         Set-Content -LiteralPath (Join-Path $cfgDir 'appsettings.Production.json') -Value $rendered[$s] -Encoding utf8
-        Copy-Item (Join-Path $cfgDir 'appsettings.Production.json') (Join-Path $rel 'appsettings.Production.json') -Force }
+        Copy-Item (Join-Path $cfgDir 'appsettings.Production.json') (Join-Path $rel 'appsettings.Production.json') -Force
+        # The User site runs as Environment=Development when it signs in with DEV tokens, and ASP.NET Core then reads appsettings.Development.json, not Production.json. Ship the same settings under both names.
+        Copy-Item (Join-Path $cfgDir 'appsettings.Production.json') (Join-Path $rel 'appsettings.Development.json') -Force }
     Do-Step "[$s] point $cur at the release (directory junction), service $name as NT SERVICE\$name" {
         $previous = $null; if (Test-Path $cur) { $previous = (Get-Item $cur).Target; cmd /c rmdir `"$cur`" | Out-Null }
         cmd /c mklink /J `"$cur`" `"$rel`" | Out-Null
