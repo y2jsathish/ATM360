@@ -175,7 +175,15 @@ foreach ($s in 'Agent', 'User') {
         $scOut = & sc.exe config $name binPath= "`"$exe`"" obj= "NT SERVICE\$name" start= delayed-auto; if ($LASTEXITCODE) { throw "sc.exe config $name failed ($LASTEXITCODE): $scOut" }
         & sc.exe failure $name reset= 86400 actions= restart/5000/restart/30000/restart/60000 | Out-Null
         & icacls (Join-Path $logRoot $s.ToLower()) /grant "NT SERVICE\${name}:(OI)(CI)M" | Out-Null
-        $svcEnv = @('ASPNETCORE_ENVIRONMENT=' + $(if ($s -eq 'User' -and $authMode -eq 'DevToken') { 'Development' } else { 'Production' }), "ASPNETCORE_CONTENTROOT=$cur")
+        # The service must find a .NET 10 runtime. Look for the dotnet that has ASP.NET Core 10 and tell the service where it is (DOTNET_ROOT).
+        $dotnetRoot = $null
+        foreach ($d in @(Get-Command dotnet.exe -All -ErrorAction SilentlyContinue)) {
+            $rt = & $d.Source --list-runtimes 2>$null
+            if (($rt -match '^Microsoft\.AspNetCore\.App 10\.') -and ($rt -match '^Microsoft\.NETCore\.App 10\.')) { $dotnetRoot = Split-Path $d.Source -Parent; break } }
+        if (-not $dotnetRoot) { throw 'No dotnet.exe with both Microsoft.NETCore.App 10 and Microsoft.AspNetCore.App 10 was found. Install the ASP.NET Core Runtime 10 (winget install Microsoft.DotNet.AspNetCore.10), then run this setup again.' }
+        if ($dotnetRoot -like "$env:USERPROFILE*") { Write-Warning "The .NET 10 runtime is under your user profile ($dotnetRoot); the service account may not be able to read it. Prefer a machine-wide install in C:\Program Files\dotnet." }
+        $envName = if ($s -eq 'User' -and $authMode -eq 'DevToken') { 'Development' } else { 'Production' }
+        $svcEnv = @("DOTNET_ROOT=$dotnetRoot", "ASPNETCORE_ENVIRONMENT=$envName", "ASPNETCORE_CONTENTROOT=$cur")   # (a comma binds tighter than +, so no string concatenation here)
         if ($s -eq 'User' -and $authMode -eq 'DevToken') { $svcEnv += 'Api__Auth__DevelopmentSigningKey=' + (Get-Content -LiteralPath $DevSigningKeyFile -Raw).Trim(); $svcEnv += 'Api__Auth__RequireHttpsMetadata=false' }
         Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$name" -Name Environment -Value $svcEnv -Type MultiString
         # the service identity must be able to read the server certificate's private key

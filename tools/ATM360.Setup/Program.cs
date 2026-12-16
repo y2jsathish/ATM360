@@ -70,7 +70,8 @@ internal static class Program
         var ps7 = Find("pwsh.exe") ?? Find(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PowerShell", "7", "pwsh.exe"));
         var sqlcmd = Find("sqlcmd.exe");
         var runtimes = Capture(Find("dotnet.exe") ?? "dotnet", "--list-runtimes").output;
-        var hasAspNet10 = runtimes.Split('\n').Any(l => l.StartsWith("Microsoft.AspNetCore.App 10.", StringComparison.Ordinal));
+        var hasAspNet10 = runtimes.Split('\n').Any(l => l.StartsWith("Microsoft.AspNetCore.App 10.", StringComparison.Ordinal))
+            && runtimes.Split('\n').Any(l => l.StartsWith("Microsoft.NETCore.App 10.", StringComparison.Ordinal));
         var problems = new List<string>();
         Log($"powershell={ps5} pwsh={ps7} sqlcmd={sqlcmd} aspnet10={hasAspNet10}");
         Check("Windows PowerShell 5.1 (powershell.exe)", ps5 != null, "Part of Windows.", problems);
