@@ -5,6 +5,7 @@
 
 .DESCRIPTION
     Layout:
+        ATM360-Setup.exe      one-click wizard: checks prerequisites, asks a few questions, creates DEV certificates, runs the installer (dry run first) and the verifier.
         api\                  ATM360.Api published win-x64, framework-dependent (the ASP.NET Core 10 runtime must be on the server). It hosts the agent site AND the user site:
                               the same binary, two configurations, two Windows services.
         workers\              nothing to run: the status projection engine, the alert engine and health scoring are hosted inside the user site (leader-elected by a SQL application
@@ -39,6 +40,12 @@ function Pub([string]$proj, [string]$rid, [string]$out) {
 Run 'publish ATM360.Api (win-x64, framework-dependent)' { Pub 'src\Server\ATM360.Api\ATM360.Api.csproj' 'win-x64' (Join-Path $pkg 'api') }
 if (-not $SkipDashboard) { Run 'publish the WPF dashboard (win-x64, framework-dependent)' { Pub 'src\Dashboard\ATM360.Dashboard\ATM360.Dashboard.csproj' 'win-x64' (Join-Path $pkg 'dashboard') } }
 Run 'publish the SignalR hub probe (portable)' { Pub 'tools\ATM360.HubProbe\ATM360.HubProbe.csproj' $null (Join-Path $pkg 'tests\hubprobe') }
+Run 'publish ATM360-Setup.exe (win-x64, self-contained single file, asks for administrator)' {
+    $setupTmp = Join-Path $OutputRoot 'setup-tmp'
+    & dotnet publish (Join-Path $repo 'tools\ATM360.Setup\ATM360.Setup.csproj') -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:SatelliteResourceLanguages=en "-p:Version=$($Version -replace '-.*$')" -o $setupTmp --nologo -v q
+    if ($LASTEXITCODE -ne 0) { throw 'dotnet publish ATM360.Setup failed.' }
+    Copy-Item (Join-Path $setupTmp 'ATM360-Setup.exe') (Join-Path $pkg 'ATM360-Setup.exe'); Remove-Item $setupTmp -Recurse -Force
+}
 Run 'build the database package (deploy\database\Build-DatabasePackage.ps1)' {
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "atm360-dbpkg-$([guid]::NewGuid().ToString('N'))"
     & (Join-Path $repo 'deploy\database\Build-DatabasePackage.ps1') -Version $Version -OutputRoot $tmp | Out-Null

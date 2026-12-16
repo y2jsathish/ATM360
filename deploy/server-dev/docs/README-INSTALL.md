@@ -4,6 +4,9 @@ Target: one Windows Server (2019 or later) with SQL Server 2022 (the database sc
 
 **Status of the scripts.** The database scripts, the API, the end-to-end test and the certificate generator were executed (Linux container with SQL Server 2022; see `READINESS-REPORT.md`). `Install-ATM360Server.ps1`, `Verify-ATM360Server.ps1` and `Rollback-ATM360Server.ps1` have been parsed and dry-run on Linux only. **Their Windows-only steps (services, certificate store, ACLs, firewall) have never run on Windows Server.** Do a `-DryRun`, then a throw-away VM, before the lab machine.
 
+## 0 Quick path: ATM360-Setup.exe
+Unzip the package, right-click `ATM360-Setup.exe` in the package root and run it (it asks for administrator rights). It checks prerequisites (Windows PowerShell 5.1, PowerShell 7, `sqlcmd`, ASP.NET Core 10 runtime) and tells you what is missing before changing anything. It then asks for the server name, SQL Server and ports, creates the DEV certificates in `C:\ATM360\certs`, shows the install plan (dry run), asks for confirmation, runs `Install-ATM360Server.ps1`, then `Verify-ATM360Server.ps1`. It only drives the scripts in sections 2 to 5 below; it has no installer logic of its own. Options: `--dry-run` (plan only), `--yes` (accept defaults), `--host <name>`, `--sql <server>`. Its log is `C:\ATM360\logs\setup-<time>.log`. **It was built on Linux and has not been run on Windows**, so a failed first run is possible; the manual steps below are the fallback.
+
 ## 1 Before you start
 * Unzip `ATM360-Server-DEV.zip` to a folder such as `C:\ATM360-pkg`. Check `SHA256SUMS.txt`.
 * PowerShell 5.1 for the installer; PowerShell 7 (`pwsh`) for the certificate generator and the end-to-end test.

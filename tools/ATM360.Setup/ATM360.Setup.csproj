@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ATM360-Setup</AssemblyName>
+    <RootNamespace>Atm360.Setup</RootNamespace>
+    <Description>One-click wizard for the ATM360 DEV server package: checks prerequisites, asks a few questions, creates DEV certificates, runs Install-ATM360Server.ps1 (dry run, then for real) and Verify-ATM360Server.ps1. It only drives the package scripts; it contains no installer logic of its own.</Description>
+    <IsPackable>false</IsPackable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+</Project>
