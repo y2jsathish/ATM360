@@ -85,9 +85,14 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fleet_Event_Case' AND 
     CREATE NONCLUSTERED INDEX IX_fleet_Event_Case ON fleet.WorkflowEvent (CaseId, EventId);
 GO
 
-GRANT SELECT ON fleet.WorkflowCase, fleet.WorkflowStep, fleet.WorkflowEvent TO atm360_api, atm360_worker, atm360_auditor;
-GRANT INSERT, UPDATE ON fleet.WorkflowCase, fleet.WorkflowStep TO atm360_api;
+GRANT SELECT ON fleet.WorkflowCase TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.WorkflowStep TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.WorkflowEvent TO atm360_api, atm360_worker, atm360_auditor;
+GRANT INSERT, UPDATE ON fleet.WorkflowCase TO atm360_api;
+GRANT INSERT, UPDATE ON fleet.WorkflowStep TO atm360_api;
 GRANT INSERT ON fleet.WorkflowEvent TO atm360_api;
-DENY DELETE ON fleet.WorkflowCase, fleet.WorkflowStep, fleet.WorkflowEvent TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.WorkflowCase TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.WorkflowStep TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.WorkflowEvent TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 DENY UPDATE ON fleet.WorkflowEvent TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 GO

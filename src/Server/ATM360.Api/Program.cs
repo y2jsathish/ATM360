@@ -27,6 +27,8 @@ using Microsoft.OpenApi;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+// Lets the same binary run as a Windows service (the DEV server package). Outside the service control manager (IIS, console, tests) this does nothing.
+builder.Host.UseWindowsService(o => o.ServiceName = "ATM360 API");
 var apiOptions = builder.Configuration.GetSection(ApiOptions.SectionName).Get<ApiOptions>() ?? new ApiOptions();
 builder.Services.Configure<ApiOptions>(builder.Configuration.GetSection(ApiOptions.SectionName));
 ValidateOptions(apiOptions, builder.Environment);
@@ -249,6 +251,7 @@ if (apiOptions.Features.Api)
     read.MapAlertEndpoints();
     read.MapHostReadEndpoints();
     read.MapAnalyticsReadEndpoints();
+    read.MapCashAcceptorReadEndpoints();
     if (remoteOps)
     {
         read.MapOperationsEndpoints();

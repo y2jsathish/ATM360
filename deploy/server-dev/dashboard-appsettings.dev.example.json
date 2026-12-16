@@ -1,0 +1,5 @@
+{
+  "_README": "DEV only. Rename to appsettings.json next to ATM360.Dashboard.exe. Token mode reads the bearer token from the ATM360_TOKEN environment variable (a DEV token minted for the DEV signing key). Use Msal with a real identity provider for anything else.",
+  "Dashboard": { "ApiBaseUrl": "https://atm360-dev.example.local:5002/", "RefreshSeconds": 30, "PageSize": 50, "RequestTimeoutSeconds": 15 },
+  "Auth": { "Mode": "Token" }
+}

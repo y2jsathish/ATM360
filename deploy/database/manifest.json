@@ -12,7 +12,7 @@
     { "file": "07_Security.sql", "mode": "FirstInstall" },
     { "file": "08_Seed_Reference_Data.sql", "mode": "FirstInstall", "seed": true },
     { "file": "09_Agent_Jobs.sql", "mode": "FirstInstall" },
-    { "file": "11_Alerting.sql", "mode": "Rerunnable" },
+    { "file": "11_Alerting.sql", "mode": "FirstInstall" },
     { "file": "12_HealthScoring.sql", "mode": "Rerunnable" },
     { "file": "13_HostOperations.sql", "mode": "Rerunnable" },
     { "file": "14_Analytics.sql", "mode": "Rerunnable" },
@@ -31,6 +31,8 @@
     { "file": "27_Compliance_Vendors.sql", "mode": "Rerunnable" },
     { "file": "28_FleetHealth_Capacity.sql", "mode": "Rerunnable" },
     { "file": "29_FleetReporting.sql", "mode": "Rerunnable" },
+    { "file": "30_CashAcceptor_DeviceClass.sql", "mode": "Rerunnable" },
+    { "file": "31_CashAcceptorUnits.sql", "mode": "Rerunnable" },
     { "file": "99_Validate.sql", "mode": "Validate" }
   ],
   "devOnly": [

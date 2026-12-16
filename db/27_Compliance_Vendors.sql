@@ -141,9 +141,24 @@ CREATE TABLE fleet.SupportContract
 );
 GO
 
-GRANT SELECT ON fleet.ComplianceException, fleet.ComplianceSnapshot, fleet.ComplianceSnapshotControl, fleet.VendorProfile, fleet.ModelLifecycle, fleet.SupportContract TO atm360_api, atm360_worker, atm360_auditor;
-GRANT INSERT, UPDATE ON fleet.ComplianceException, fleet.VendorProfile, fleet.ModelLifecycle, fleet.SupportContract TO atm360_api;
-GRANT INSERT ON fleet.ComplianceSnapshot, fleet.ComplianceSnapshotControl TO atm360_api, atm360_worker;
-DENY DELETE ON fleet.ComplianceException, fleet.ComplianceSnapshot, fleet.ComplianceSnapshotControl, fleet.VendorProfile, fleet.ModelLifecycle, fleet.SupportContract TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
-DENY UPDATE ON fleet.ComplianceSnapshot, fleet.ComplianceSnapshotControl TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+GRANT SELECT ON fleet.ComplianceException TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.ComplianceSnapshot TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.ComplianceSnapshotControl TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.VendorProfile TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.ModelLifecycle TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.SupportContract TO atm360_api, atm360_worker, atm360_auditor;
+GRANT INSERT, UPDATE ON fleet.ComplianceException TO atm360_api;
+GRANT INSERT, UPDATE ON fleet.VendorProfile TO atm360_api;
+GRANT INSERT, UPDATE ON fleet.ModelLifecycle TO atm360_api;
+GRANT INSERT, UPDATE ON fleet.SupportContract TO atm360_api;
+GRANT INSERT ON fleet.ComplianceSnapshot TO atm360_api, atm360_worker;
+GRANT INSERT ON fleet.ComplianceSnapshotControl TO atm360_api, atm360_worker;
+DENY DELETE ON fleet.ComplianceException TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.ComplianceSnapshot TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.ComplianceSnapshotControl TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.VendorProfile TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.ModelLifecycle TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.SupportContract TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY UPDATE ON fleet.ComplianceSnapshot TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY UPDATE ON fleet.ComplianceSnapshotControl TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 GO

@@ -3,6 +3,10 @@
 -- device, or an event or cash report that names it, is refused by the foreign keys to ref.DeviceClass. Additive, idempotent, safe to re-run.
 -- Run once per database before registering ATMs that use a CashAcceptor device. 01_Schemas_and_Reference.sql already contains the row for new installs.
 SET NOCOUNT ON;
+GO
+:on error exit
+USE [$(DatabaseName)];
+GO
 IF NOT EXISTS (SELECT 1 FROM ref.DeviceClass WHERE Value = 8)
 BEGIN
     INSERT ref.DeviceClass (Value, Name) VALUES (8, 'CashAcceptor');

@@ -1,0 +1,15 @@
+{
+  "_README": "Example parameters for Install-ATM360Server.ps1 -ParametersFile. Placeholders only; copy, edit, do not commit site values. No secrets.",
+  "SqlServer": "localhost",
+  "Database": "ATM360",
+  "SqlTrustServerCertificate": "False",
+  "HostName": "atm360-dev.example.local",
+  "ServerCertSubject": "atm360-dev.example.local",
+  "AgentPort": 5001,
+  "UserPort": 5002,
+  "LogRoot": "C:\\ATM360\\logs",
+  "AgentRevocationMode": "NoCheck",
+  "AuthMode": "DevToken",
+  "Authority": "",
+  "OpenApi": false
+}

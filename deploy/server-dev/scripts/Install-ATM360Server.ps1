@@ -1,0 +1,160 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Installs the ATM360 DEV server on ONE Windows Server: SQL database (optional), the agent site (mutual TLS ingest) and the user site (API, SignalR hub, alert
+    engine, status projection) as two Windows services running as separate virtual accounts. Idempotent; -DryRun changes nothing.
+
+.DESCRIPTION
+    What it does, in order (each step is journalled to <InstallRoot>\logs\install.jsonl):
+      1 preflight: Windows, administrator, ASP.NET Core 10 runtime, ports free, parameters valid, package files present
+      2 certificates: imports server.pfx into LocalMachine\My, optionally trusts the DEV CA (-TrustDevCa), checks expiry
+      3 database (-DeployDatabase): database\Deploy-Database.ps1 (Create, or Upgrade with a verified backup), logins for NT SERVICE\ATM360-AgentSite / -UserSite,
+        sql\Enable-StatusProjection.sql, optional DN200V registration (-RegisterDn200v), sql\Verify-Database.sql
+      4 sites: immutable release folder per site, rendered configuration (no secrets), junction 'current', Windows service, private-key read access for the service
+      5 start and wait for /health/ready on the user site
+      6 writes <InstallRoot>\install-state.json (what Rollback-ATM360Server.ps1 reads)
+    It never turns on certificate-validation bypasses, never creates SQL logins with passwords, never stores a secret in a file, and sends no command to any ATM.
+
+    NOT EXECUTED on Windows by the environment that wrote it (a Linux cloud container): the Windows-only steps (services, certificate store, ACLs, firewall) are
+    unverified. -DryRun (which runs anywhere) prints every step. Run -DryRun first, then on a throw-away VM.
+
+.PARAMETER ParametersFile     JSON like configuration\server-dev.parameters.example.json (copy it; no secrets).
+.PARAMETER CertDirectory      Folder with server.pfx (and dev-ca.crt). Generate with certificates-template\New-Atm360DevCertificates.ps1. The PFX password is read from the
+                              environment variable named by -ServerPfxPasswordEnv, never from a parameter.
+.PARAMETER DevSigningKeyFile  AuthMode DevToken only: a file holding a random key of at least 32 bytes. It is copied into the user service's private environment, not into config.
+.EXAMPLE
+    $env:ATM360_SERVER_PFX_PASSWORD = '<from passwords.txt>'
+    .\Install-ATM360Server.ps1 -ParametersFile ..\configuration\server-dev.parameters.json -CertDirectory C:\ATM360\certs -TrustDevCa `
+        -DevSigningKeyFile C:\ATM360\certs\signing.key -DeployDatabase -DataPath D:\SQLData\ -LogPath L:\SQLLogs\ -RegisterDn200v -CsvDirectory \\sqlhost\atm360csv\ -DryRun
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$ParametersFile,
+    [string]$PackagePath = (Split-Path $PSScriptRoot -Parent),
+    [string]$InstallRoot = 'C:\ATM360',
+    [string]$CertDirectory,
+    [string]$ServerPfxPasswordEnv = 'ATM360_SERVER_PFX_PASSWORD',
+    [switch]$TrustDevCa,
+    [string]$DevSigningKeyFile,
+    [switch]$DeployDatabase,
+    [string]$DataPath, [string]$LogPath, [string]$BackupFile,
+    [switch]$RegisterDn200v, [string]$CsvDirectory,
+    [switch]$OpenFirewall,
+    [int]$KeepReleases = 3,
+    [switch]$DryRun
+)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '_DevServerCommon.ps1')
+$journal = Join-Path $InstallRoot 'logs/install.jsonl'
+$par = Read-Json $ParametersFile
+$version = (Get-Content -LiteralPath (Join-Path $PackagePath 'VERSION') -Raw).Trim()
+$authMode = [string]$par.AuthMode
+$svc = @{ Agent = 'ATM360-AgentSite'; User = 'ATM360-UserSite' }
+$port = @{ Agent = [int]$par.AgentPort; User = [int]$par.UserPort }
+$logRoot = [string]$par.LogRoot
+$fails = 0
+function Do-Step([string]$Text, [scriptblock]$Body) { Step $Text -DryRun:$DryRun; if (-not $DryRun) { & $Body; Write-Journal $journal 'ok' $Text } }
+
+# ---- 1 preflight
+Step "ATM360 DEV server $version -> $InstallRoot (agent :$($port.Agent), user :$($port.User), auth $authMode)" -DryRun:$DryRun
+if (-not $script:IsWin) { if ($DryRun) { Write-Warning 'Not Windows: only the plan can be printed.' } else { throw 'This installer needs Windows Server.' } }
+elseif (-not $DryRun) {
+    $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $admin) { throw 'Run from an elevated (administrator) PowerShell.' }
+    $rt = & dotnet --list-runtimes 2>$null | Where-Object { $_ -match '^Microsoft\.AspNetCore\.App 10\.' }
+    if (-not $rt) { throw 'The ASP.NET Core 10 runtime is not installed (install the .NET 10 Hosting Bundle / ASP.NET Core Runtime 10).' }
+    foreach ($s in 'Agent', 'User') { if (Get-NetTCPConnection -LocalPort $port[$s] -State Listen -ErrorAction SilentlyContinue | Where-Object { -not (Get-Service $svc[$s] -ErrorAction SilentlyContinue) }) { throw "Port $($port[$s]) is already in use by something else." } }
+}
+foreach ($f in 'VERSION', 'api/ATM360.Api.dll', 'configuration/appsettings.AgentSite.dev.template.json', 'configuration/appsettings.UserSite.dev.template.json', 'database/Deploy-Database.ps1', 'database/sql/Backup-Database.sql') {
+    if (-not (Test-Path (Join-Path $PackagePath $f))) { throw "The package is incomplete: $f is missing from $PackagePath." } }
+if ($authMode -notin 'DevToken', 'Oidc') { throw "AuthMode must be DevToken or Oidc, not '$authMode'." }
+if ($authMode -eq 'DevToken') {
+    if (-not $DevSigningKeyFile -or -not (Test-Path $DevSigningKeyFile)) { throw 'AuthMode DevToken needs -DevSigningKeyFile (a file with a random key of at least 32 bytes).' }
+    if ((Get-Item $DevSigningKeyFile).Length -lt 32) { throw 'The signing key is shorter than 32 bytes.' }
+}
+elseif (-not $par.Authority -or ([string]$par.Authority) -notmatch '^https://') { throw 'AuthMode Oidc needs Authority (an https identity provider) in the parameters file.' }
+$rendered = @{}
+foreach ($s in 'Agent', 'User') {
+    $extra = @{}; if ($s -eq 'User') { $extra['OpenApi'] = ($par.OpenApi -eq $true) }
+    $rendered[$s] = Expand-Template (Join-Path $PackagePath "configuration/appsettings.${s}Site.dev.template.json") $par $extra
+    $fails += Write-Results (Test-DevSiteConfiguration -Site $s -Json $rendered[$s] -AuthMode $authMode)
+}
+if ($fails -gt 0) { throw "The rendered configuration breaks $fails rule(s). Nothing was changed." }
+
+# ---- 2 certificates
+if ($CertDirectory) {
+    $pfx = Join-Path $CertDirectory 'server.pfx'
+    Do-Step "import $pfx into Cert:\LocalMachine\My (password from `$env:$ServerPfxPasswordEnv)" {
+        $pw = [Environment]::GetEnvironmentVariable($ServerPfxPasswordEnv); if (-not $pw) { throw "Set `$env:$ServerPfxPasswordEnv to the server.pfx password first." }
+        Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\LocalMachine\My -Password (ConvertTo-SecureString $pw -AsPlainText -Force) -Exportable:$false | Out-Null }
+    if ($TrustDevCa) { Do-Step "trust the DEV CA: import $(Join-Path $CertDirectory 'dev-ca.crt') into Cert:\LocalMachine\Root (so agent certificates from it validate)" { Import-Certificate -FilePath (Join-Path $CertDirectory 'dev-ca.crt') -CertStoreLocation Cert:\LocalMachine\Root | Out-Null } }
+}
+if (-not $DryRun) {
+    $cert = Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.Subject -eq "CN=$($par.ServerCertSubject)" -and $_.NotAfter -gt (Get-Date).AddDays(7) -and $_.HasPrivateKey } | Sort-Object NotAfter -Descending | Select-Object -First 1
+    if (-not $cert) { throw "No valid certificate with subject CN=$($par.ServerCertSubject), a private key and more than 7 days left in LocalMachine\My. Pass -CertDirectory." }
+}
+
+# ---- 3 database
+$state = [ordered]@{ version = $version; installedUtc = [DateTime]::UtcNow.ToString('o'); installRoot = $InstallRoot; database = $par.Database; sqlServer = $par.SqlServer; sites = [ordered]@{}; dbBackup = $null }
+if ($DeployDatabase) {
+    $exists = $false
+    if (-not $DryRun) { $exists = [bool](& sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT DB_ID('$($par.Database)')" 2>$null | Where-Object { $_ -match '^\d+$' }) }
+    $mode = if ($exists) { 'Upgrade' } else { 'Create' }
+    $db = @{ Mode = $mode; Environment = 'Lab'; Server = [string]$par.SqlServer; DatabaseName = [string]$par.Database; AgentSiteLogin = "NT SERVICE\$($svc.Agent)"; UserSiteLogin = "NT SERVICE\$($svc.User)"; WorkerLogin = "NT SERVICE\$($svc.User)"; LoginKind = 'WINDOWS' }
+    if ($par.SqlTrustServerCertificate -eq 'True') { $db.TrustServerCertificate = $true }
+    if ($mode -eq 'Create' -or $DryRun) { if (-not $DataPath -or -not $LogPath) { throw 'A new database needs -DataPath and -LogPath (folders on the SQL Server, with a trailing backslash).' }; $db.DataPath = $DataPath; $db.LogPath = $LogPath }
+    if ($mode -eq 'Upgrade') { if (-not $BackupFile) { throw 'Upgrading an existing database needs -BackupFile (a path on the SQL Server): it is the rollback point.' }; $db.BackupFile = $BackupFile; $state.dbBackup = $BackupFile }
+    if ($DryRun) { $db.DryRun = $true }
+    Step "database ($mode): Deploy-Database.ps1 $(($db.GetEnumerator() | Sort-Object Name | ForEach-Object { "-$($_.Name) $($_.Value)" }) -join ' ')" -DryRun:$DryRun
+    & (Join-Path $PackagePath 'database/Deploy-Database.ps1') @db
+    $sqlArgs = @('-S', [string]$par.SqlServer, '-E', '-b', '-I')
+    $dbVar = @('-v', "DatabaseName=$($par.Database)")
+    if ($par.SqlTrustServerCertificate -eq 'True') { $sqlArgs += '-C' }
+    Do-Step 'make the status projection engine the single status writer (Enable-StatusProjection.sql)' { & sqlcmd @sqlArgs @dbVar -i (Join-Path $PackagePath 'sql/Enable-StatusProjection.sql'); if ($LASTEXITCODE) { throw 'Enable-StatusProjection.sql failed.' } }
+    if ($RegisterDn200v) {
+        if (-not $CsvDirectory) { throw '-RegisterDn200v needs -CsvDirectory: a folder the SQL Server can read (BULK INSERT). The two CSV files are copied there.' }
+        Do-Step "register DN200V-LAB01 and its five devices (CSV copied to $CsvDirectory)" {
+            Copy-Item (Join-Path $PackagePath 'configuration/atms.dn200v.csv') (Join-Path $CsvDirectory 'atms.csv') -Force; Copy-Item (Join-Path $PackagePath 'configuration/devices.dn200v.csv') (Join-Path $CsvDirectory 'devices.csv') -Force
+            & sqlcmd @sqlArgs -v "DatabaseName=$($par.Database)" "CsvDirectory=$CsvDirectory" 'DryRun=0' "BulkOptions=, CODEPAGE = '65001'" -i (Join-Path $PackagePath 'database/deploy-sql/Register-Atms.sql'); if ($LASTEXITCODE) { throw 'Register-Atms.sql failed.' } }
+    }
+    Do-Step 'verify the database (Verify-Database.sql)' { & sqlcmd @sqlArgs @dbVar -i (Join-Path $PackagePath 'sql/Verify-Database.sql'); if ($LASTEXITCODE) { throw 'Database verification failed. See the output above.' } }
+}
+else { Step 'database: skipped (-DeployDatabase not given). Run database\Deploy-Database.ps1 yourself, then sql\Enable-StatusProjection.sql.' -DryRun:$DryRun }
+
+# ---- 4 and 5 sites
+foreach ($s in 'Agent', 'User') {
+    $root = Join-Path $InstallRoot ($s.ToLower()); $rel = Join-Path $root "releases/$version"; $cur = Join-Path $root 'current'; $cfgDir = Join-Path $InstallRoot "config/$($s.ToLower())"; $name = $svc[$s]
+    Do-Step "[$s] release $rel (copy of api\), configuration $cfgDir\appsettings.Production.json" {
+        New-Item -ItemType Directory -Force -Path $rel, $cfgDir, (Join-Path $logRoot $s.ToLower()) | Out-Null
+        if (Get-Service $name -ErrorAction SilentlyContinue) { Stop-Service $name -Force }
+        Copy-Item (Join-Path $PackagePath 'api\*') $rel -Recurse -Force
+        Set-Content -LiteralPath (Join-Path $cfgDir 'appsettings.Production.json') -Value $rendered[$s] -Encoding utf8
+        Copy-Item (Join-Path $cfgDir 'appsettings.Production.json') (Join-Path $rel 'appsettings.Production.json') -Force }
+    Do-Step "[$s] point $cur at the release (directory junction), service $name as NT SERVICE\$name" {
+        $previous = $null; if (Test-Path $cur) { $previous = (Get-Item $cur).Target; cmd /c rmdir `"$cur`" | Out-Null }
+        cmd /c mklink /J `"$cur`" `"$rel`" | Out-Null
+        $state.sites[$s] = [ordered]@{ service = $name; release = $rel; previousRelease = $previous; port = $port[$s] }
+        $exe = Join-Path $cur 'ATM360.Api.exe'
+        if (-not (Get-Service $name -ErrorAction SilentlyContinue)) { New-Service -Name $name -BinaryPathName "`"$exe`"" -DisplayName "ATM360 $s site" -Description "ATM360 DEV $s site" -StartupType Automatic | Out-Null }
+        & sc.exe config $name binPath= "`"$exe`"" obj= "NT SERVICE\$name" start= delayed-auto | Out-Null
+        & sc.exe failure $name reset= 86400 actions= restart/5000/restart/30000/restart/60000 | Out-Null
+        & icacls (Join-Path $logRoot $s.ToLower()) /grant "NT SERVICE\${name}:(OI)(CI)M" | Out-Null
+        $svcEnv = @('ASPNETCORE_ENVIRONMENT=' + $(if ($s -eq 'User' -and $authMode -eq 'DevToken') { 'Development' } else { 'Production' }), "ASPNETCORE_CONTENTROOT=$cur")
+        if ($s -eq 'User' -and $authMode -eq 'DevToken') { $svcEnv += 'Api__Auth__DevelopmentSigningKey=' + (Get-Content -LiteralPath $DevSigningKeyFile -Raw).Trim(); $svcEnv += 'Api__Auth__RequireHttpsMetadata=false' }
+        Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$name" -Name Environment -Value $svcEnv -Type MultiString
+        # the service identity must be able to read the server certificate's private key
+        $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
+        $keyFile = Join-Path $env:ProgramData ('Microsoft\Crypto\RSA\MachineKeys\' + $rsa.Key.UniqueName)
+        if (Test-Path $keyFile) { & icacls $keyFile /grant "NT SERVICE\${name}:R" | Out-Null } else { Write-Warning "Could not find the private key file for the server certificate; grant 'NT SERVICE\$name' read access to it by hand." }
+        if ($OpenFirewall) { New-NetFirewallRule -DisplayName "ATM360 $s site" -Direction Inbound -Protocol TCP -LocalPort $port[$s] -Action Allow -ErrorAction SilentlyContinue | Out-Null }
+        Get-ChildItem (Join-Path $root 'releases') -Directory | Sort-Object CreationTime -Descending | Select-Object -Skip $KeepReleases | Remove-Item -Recurse -Force
+        Start-Service $name }
+}
+if (-not $DryRun) {
+    $ok = $false; foreach ($i in 1..30) { try { $h = Invoke-WebRequest -Uri "https://$($par.HostName):$($port.User)/health/ready" -UseBasicParsing -TimeoutSec 5; if ($h.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 2 } }
+    if (-not $ok) { throw "The user site did not become ready at https://$($par.HostName):$($port.User)/health/ready. See $logRoot\user and the Windows event log." }
+    New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
+    ($state | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath (Join-Path $InstallRoot 'install-state.json') -Encoding utf8
+    Write-Host "[ATM360 dev server] Installed $version. Next: scripts\Verify-ATM360Server.ps1 -ParametersFile $ParametersFile" -ForegroundColor Green
+}
+else { Write-Host '[ATM360 dev server] Dry run finished: nothing was changed.' }

@@ -146,17 +146,17 @@ GO
 
 -- A serial number is unique per vendor among assets still in the books (a disposed or cancelled record may be re-registered if a machine returns).
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_fleet_Asset_VendorSerial' AND object_id = OBJECT_ID('fleet.Asset'))
-    CREATE UNIQUE NONCLUSTERED INDEX UQ_fleet_Asset_VendorSerial ON fleet.Asset (VendorType, SerialNumber) WHERE State NOT IN (9, 11);
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_fleet_Asset_VendorSerial ON fleet.Asset (VendorType, SerialNumber) WHERE State <> 9 AND State <> 11;
 -- One asset per monitored terminal.
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_fleet_Asset_Atm' AND object_id = OBJECT_ID('fleet.Asset'))
-    CREATE UNIQUE NONCLUSTERED INDEX UQ_fleet_Asset_Atm ON fleet.Asset (AtmId) WHERE AtmId IS NOT NULL AND State NOT IN (9, 11);
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_fleet_Asset_Atm ON fleet.Asset (AtmId) WHERE AtmId IS NOT NULL AND State <> 9 AND State <> 11;
 -- Scoped lists: bank, then region, then vendor, then state; keyset paged on AssetId.
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fleet_Asset_Scope' AND object_id = OBJECT_ID('fleet.Asset'))
     CREATE NONCLUSTERED INDEX IX_fleet_Asset_Scope ON fleet.Asset (BankId, RegionId, VendorType, State) INCLUDE (AssetTag, Model, SerialNumber, TerminalId, SiteId);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_fleet_Asset_Terminal' AND object_id = OBJECT_ID('fleet.Asset'))
-    CREATE UNIQUE NONCLUSTERED INDEX UQ_fleet_Asset_Terminal ON fleet.Asset (TerminalId) WHERE TerminalId IS NOT NULL AND State NOT IN (9, 11);
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_fleet_Asset_Terminal ON fleet.Asset (TerminalId) WHERE TerminalId IS NOT NULL AND State <> 9 AND State <> 11;
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fleet_Asset_Warranty' AND object_id = OBJECT_ID('fleet.Asset'))
-    CREATE NONCLUSTERED INDEX IX_fleet_Asset_Warranty ON fleet.Asset (WarrantyEndUtc) INCLUDE (BankId, RegionId, VendorType) WHERE WarrantyEndUtc IS NOT NULL AND State NOT IN (8, 9, 11);
+    CREATE NONCLUSTERED INDEX IX_fleet_Asset_Warranty ON fleet.Asset (WarrantyEndUtc) INCLUDE (BankId, RegionId, VendorType) WHERE WarrantyEndUtc IS NOT NULL AND State <> 8 AND State <> 9 AND State <> 11;
 GO
 
 /*------------------------------------------------------- AssetStateHistory */
@@ -258,7 +258,10 @@ GO
 
 /* Permissions. Least privilege. History is append only; nothing in fleet can be deleted. */
 GRANT SELECT ON SCHEMA::fleet TO atm360_api, atm360_worker, atm360_auditor;
-GRANT SELECT, INSERT, UPDATE ON fleet.Bank, fleet.Region, fleet.Site, fleet.Asset TO atm360_api;
+GRANT SELECT, INSERT, UPDATE ON fleet.Bank TO atm360_api;
+GRANT SELECT, INSERT, UPDATE ON fleet.Region TO atm360_api;
+GRANT SELECT, INSERT, UPDATE ON fleet.Site TO atm360_api;
+GRANT SELECT, INSERT, UPDATE ON fleet.Asset TO atm360_api;
 GRANT SELECT, UPDATE ON fleet.Asset TO atm360_worker;                       -- reconciliation job links assets to monitored terminals
 GRANT INSERT ON fleet.AssetChange TO atm360_api, atm360_worker;
 GRANT INSERT ON fleet.AssetStateHistory TO atm360_api;

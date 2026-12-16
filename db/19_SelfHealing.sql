@@ -6,6 +6,9 @@
 */
 SET NOCOUNT ON;
 GO
+:on error exit
+USE [$(DatabaseName)];
+GO
 IF NOT EXISTS (SELECT 1 FROM alr.AlertRules WHERE AlertType = 'SelfHealingEscalated')
     INSERT alr.AlertRules (Name, EventType, Condition, AlertType, Title, BaseSeverity, Scope, ClearEventType, ResolveHoldSeconds, Description)
     VALUES (N'Self-healing escalated', 'ConditionRaised', 'SelfHealingEscalated', 'SelfHealingEscalated',

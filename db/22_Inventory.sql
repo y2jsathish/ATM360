@@ -110,10 +110,16 @@ GROUP BY a.BankId, a.RegionId, a.VendorType, h.ComponentClass, h.Manufacturer, h
 GO
 
 /* Permissions. The sync job (worker) writes; the API reads. History is append only; nothing is deleted. */
-GRANT SELECT ON fleet.HardwareComponent, fleet.SoftwareItem, fleet.InventoryChange TO atm360_api, atm360_worker, atm360_auditor;
-GRANT SELECT ON fleet.vw_ReportedComponents, fleet.vw_ReportedHostVersions TO atm360_worker;
-GRANT INSERT, UPDATE ON fleet.HardwareComponent, fleet.SoftwareItem TO atm360_worker;
+GRANT SELECT ON fleet.HardwareComponent TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.SoftwareItem TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.InventoryChange TO atm360_api, atm360_worker, atm360_auditor;
+GRANT SELECT ON fleet.vw_ReportedComponents TO atm360_worker;
+GRANT SELECT ON fleet.vw_ReportedHostVersions TO atm360_worker;
+GRANT INSERT, UPDATE ON fleet.HardwareComponent TO atm360_worker;
+GRANT INSERT, UPDATE ON fleet.SoftwareItem TO atm360_worker;
 GRANT INSERT ON fleet.InventoryChange TO atm360_worker;
-DENY DELETE ON fleet.HardwareComponent, fleet.SoftwareItem, fleet.InventoryChange TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.HardwareComponent TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.SoftwareItem TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
+DENY DELETE ON fleet.InventoryChange TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 DENY UPDATE ON fleet.InventoryChange TO atm360_ingest, atm360_worker, atm360_api, atm360_auditor, atm360_dba_ops;
 GO
