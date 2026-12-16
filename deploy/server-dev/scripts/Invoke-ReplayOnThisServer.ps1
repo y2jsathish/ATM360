@@ -76,9 +76,9 @@ try {
     Set-Content -LiteralPath $tokenFile -Value $token -Encoding ascii -NoNewline
 
     Write-Host '[2/5] reading the certificate passwords (kept in this process only)'
-    $env:ATM360_CLIENT_PFX_PASSWORD = Read-PfxPassword "client-$TerminalId.pfx"
+    $clientSecret = Read-PfxPassword "client-$TerminalId.pfx"; [Environment]::SetEnvironmentVariable('ATM360_CLIENT_PFX_PASSWORD', $clientSecret, 'Process')
     $roguePfxArg = @()
-    if (Test-Path -LiteralPath $roguePfx) { $env:ATM360_ROGUE_PFX_PASSWORD = Read-PfxPassword "rogue-$TerminalId.pfx"; $roguePfxArg = @('-RoguePfx', $roguePfx, '-RoguePfxPasswordEnv', 'ATM360_ROGUE_PFX_PASSWORD') }
+    if (Test-Path -LiteralPath $roguePfx) { $rogueSecret = Read-PfxPassword "rogue-$TerminalId.pfx"; [Environment]::SetEnvironmentVariable('ATM360_ROGUE_PFX_PASSWORD', $rogueSecret, 'Process'); $roguePfxArg = @('-RoguePfx', $roguePfx, '-RoguePfxPasswordEnv', 'ATM360_ROGUE_PFX_PASSWORD') }
 
     Write-Host '[3/5] short status timers on the user site (restored at the end)'
     $short = @('StatusProjection__Interval=00:00:02', 'StatusProjection__SilentAfter=00:00:10', 'StatusProjection__DisconnectedAfter=00:00:20')
