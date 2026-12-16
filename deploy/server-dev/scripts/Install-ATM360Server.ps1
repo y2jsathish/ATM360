@@ -113,8 +113,14 @@ if ($DeployDatabase) {
         $built = [bool](& sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT OBJECT_ID(N'[$($par.Database)].ref.DeviceClass')" 2>$null | Where-Object { $_ -match '^\d+$' })
         if (-not $built) { throw "A database named '$($par.Database)' exists on $($par.SqlServer) but is not an ATM360 database (an earlier install stopped part-way). Drop it and run this again:`n  sqlcmd -S `"$($par.SqlServer)`" -E -C -Q `"ALTER DATABASE [$($par.Database)] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$($par.Database)]`"" }
     }
-    $skipBackupEmpty = $false
+    # Already at the latest schema (script 31 applied): nothing to upgrade, so a re-run after a later failure does not need a backup.
+    $current = $false
     if ($exists -and -not $DryRun -and -not $BackupFile) {
+        $current = [bool](& sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT OBJECT_ID(N'[$($par.Database)].core.CashAcceptorUnit')" 2>$null | Where-Object { $_ -match '^\d+$' })
+        if ($current) { Write-Host "[ATM360 dev server] The database '$($par.Database)' is already at the current schema; the database deployment is skipped (the service logins from the earlier run are kept)." -ForegroundColor Yellow }
+    }
+    $skipBackupEmpty = $false
+    if ($exists -and -not $DryRun -and -not $BackupFile -and -not $current) {
         $atms = & sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM [$($par.Database)].core.ATM" 2>$null | Where-Object { $_ -match '^\d+$' } | Select-Object -First 1
         if ($atms -eq '0') { $skipBackupEmpty = $true; Write-Host "[ATM360 dev server] The existing database '$($par.Database)' holds no ATMs (an earlier install stopped part-way), so it is brought up to date without a backup." -ForegroundColor Yellow }
     }
@@ -122,7 +128,8 @@ if ($DeployDatabase) {
     $db = @{ Mode = $mode; Environment = 'Lab'; Server = [string]$par.SqlServer; DatabaseName = [string]$par.Database; AgentSiteLogin = "NT SERVICE\$($svc.Agent)"; UserSiteLogin = "NT SERVICE\$($svc.User)"; WorkerLogin = "NT SERVICE\$($svc.User)"; LoginKind = 'WINDOWS' }
     if ($par.SqlTrustServerCertificate -eq 'True') { $db.TrustServerCertificate = $true }
     if ($mode -eq 'Create' -or $DryRun) { if (-not $DataPath -or -not $LogPath) { throw 'A new database needs -DataPath and -LogPath (folders on the SQL Server, with a trailing backslash).' }; $db.DataPath = $DataPath; $db.LogPath = $LogPath }
-    if ($mode -eq 'Upgrade' -and $skipBackupEmpty) { $db.SkipBackup = $true }
+    if ($mode -eq 'Upgrade' -and $current) { }
+    elseif ($mode -eq 'Upgrade' -and $skipBackupEmpty) { $db.SkipBackup = $true }
     elseif ($mode -eq 'Upgrade') { if (-not $BackupFile) { throw 'Upgrading an existing database needs -BackupFile (a path on the SQL Server): it is the rollback point.' }; $db.BackupFile = $BackupFile; $state.dbBackup = $BackupFile }
     if (-not $FullSizeDatabaseFiles) { $db.DevSmallFiles = $true }
     if (-not $DryRun) {
@@ -132,7 +139,7 @@ if ($DeployDatabase) {
     }
     if ($DryRun) { $db.DryRun = $true }
     Step "database ($mode): Deploy-Database.ps1 $(($db.GetEnumerator() | Sort-Object Name | ForEach-Object { "-$($_.Name) $($_.Value)" }) -join ' ')" -DryRun:$DryRun
-    & (Join-Path $PackagePath 'database/Deploy-Database.ps1') @db
+    if (-not $current) { & (Join-Path $PackagePath 'database/Deploy-Database.ps1') @db }
     $sqlArgs = @('-S', [string]$par.SqlServer, '-E', '-b', '-I')
     $dbVar = @('-v', "DatabaseName=$($par.Database)")
     if ($par.SqlTrustServerCertificate -eq 'True') { $sqlArgs += '-C' }
