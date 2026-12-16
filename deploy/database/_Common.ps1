@@ -21,6 +21,14 @@ function Resolve-SqlRoots([string]$ScriptRoot, [string]$SqlRoot, [string]$Deploy
     [pscustomobject]@{ Db = (Resolve-Path -LiteralPath $SqlRoot).Path; Deploy = (Resolve-Path -LiteralPath $DeploySqlRoot).Path }
 }
 
+# Windows PowerShell 5.1 (and PowerShell 7 in its default Windows mode) wraps an argument that contains a space in quotes but does not double a trailing backslash,
+# so  DataPath=C:\Program Files\...\DATA\  is read as an escaped quote and sqlcmd gets a mangled command line. Doubling the trailing backslashes of such an argument
+# gives the program the original text. Arguments without whitespace are not quoted and are left alone.
+function Protect-NativeArgument([string]$Argument) {
+    if (($PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows) -and $Argument -match '\s' -and $Argument -match '\\+$') { return $Argument + ([regex]::Match($Argument, '\\+$').Value) }
+    return $Argument
+}
+
 # Runs one script with sqlcmd, or only prints the command when -DryRun is set. -b makes a SQL error a non-zero exit code; -I sets QUOTED_IDENTIFIER ON,
 # which the filtered and computed-column indexes need. Authentication is Windows integrated (-E) unless -SqlUser is given (the password is then read
 # from the environment variable named by -SqlPasswordEnv, never from the command line of this script).
@@ -45,7 +53,8 @@ function Invoke-SqlFile {
     if ($DryRun) { Write-Host "[dry run] $display"; Write-Journal $Journal 'dry-run' $File; return }
     Write-Host "[ATM360] $(Split-Path $File -Leaf)"
     $env:SQLCMDPASSWORD = if ($SqlUser) { [Environment]::GetEnvironmentVariable($SqlPasswordEnv) } else { $null }
-    try { & $SqlCmd @sqlArgs; $code = $LASTEXITCODE } finally { Remove-Item Env:\SQLCMDPASSWORD -ErrorAction SilentlyContinue }
+    $callArgs = @($sqlArgs | ForEach-Object { Protect-NativeArgument $_ })
+    try { & $SqlCmd @callArgs; $code = $LASTEXITCODE } finally { Remove-Item Env:\SQLCMDPASSWORD -ErrorAction SilentlyContinue }
     if ($code -ne 0) { Write-Journal $Journal 'failed' $File; throw "sqlcmd failed for $(Split-Path $File -Leaf) with exit code $code." }
     Write-Journal $Journal 'ok' $File
 }

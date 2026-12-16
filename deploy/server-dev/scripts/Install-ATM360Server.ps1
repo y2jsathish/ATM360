@@ -96,6 +96,13 @@ if (-not $DryRun) {
     if (-not $cert) { throw "No valid certificate with subject CN=$($par.ServerCertSubject), a private key and more than 7 days left in LocalMachine\My. Pass -CertDirectory." }
 }
 
+# ---- 2b service accounts must exist before the database logins: SQL Server can only resolve NT SERVICE\<name> for a service that is registered.
+foreach ($s in 'Agent', 'User') {
+    $name = $svc[$s]
+    Do-Step "[$s] register service $name (not started) so SQL Server can create the login NT SERVICE\$name" {
+        if (-not (Get-Service $name -ErrorAction SilentlyContinue)) { New-Service -Name $name -BinaryPathName "`"$(Join-Path $InstallRoot ($s.ToLower() + '\current\ATM360.Api.exe'))`"" -DisplayName "ATM360 $s site" -Description "ATM360 DEV $s site" -StartupType Disabled | Out-Null } }
+}
+
 # ---- 3 database
 $state = [ordered]@{ version = $version; installedUtc = [DateTime]::UtcNow.ToString('o'); installRoot = $InstallRoot; database = $par.Database; sqlServer = $par.SqlServer; sites = [ordered]@{}; dbBackup = $null }
 if ($DeployDatabase) {
