@@ -196,13 +196,18 @@ foreach ($s in 'Agent', 'User') {
         else { throw "Could not find the private key file of the server certificate (key name '$keyName'), so NT SERVICE\$name could not be given read access. Without it the site cannot start." }
         if ($OpenFirewall) { New-NetFirewallRule -DisplayName "ATM360 $s site" -Direction Inbound -Protocol TCP -LocalPort $port[$s] -Action Allow -ErrorAction SilentlyContinue | Out-Null }
         Get-ChildItem (Join-Path $root 'releases') -Directory | Sort-Object CreationTime -Descending | Select-Object -Skip $KeepReleases | Remove-Item -Recurse -Force
-        try { Start-Service $name -ErrorAction Stop }
+        $started = $false
+        try { Start-Service $name -ErrorAction Stop; $started = $true }
         catch {
-            Write-Host "[ATM360 dev server] $name did not start: $($_.Exception.Message)" -ForegroundColor Red
+            # The first start of a freshly copied 40 MB program can take longer than the 30 s Windows waits (virus scanner, JIT). Give it up to 2 more minutes.
+            Write-Host "[ATM360 dev server] $name did not report back within 30 s; waiting up to 2 more minutes..." -ForegroundColor Yellow
+            foreach ($i in 1..24) { Start-Sleep -Seconds 5; if ((Get-Service $name).Status -eq 'Running') { $started = $true; break } } }
+        if (-not $started) {
+            Write-Host "[ATM360 dev server] $name did not reach the Running state." -ForegroundColor Red
             Write-Host '--- recent Application log entries for the service ---'
             try { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 40 -ErrorAction Stop | Where-Object { $_.ProviderName -match 'ATM360|\.NET Runtime|Application Error|Service Control' -or $_.Message -match 'ATM360' } | Select-Object -First 6 | ForEach-Object { $m = (($_.Message -split "`n") | Select-Object -First 12) -join ' '; Write-Host ("[{0}] {1}: {2}" -f $_.TimeCreated, $_.ProviderName, $m) } } catch { Write-Host "(could not read the event log: $($_.Exception.Message))" }
             Get-ChildItem (Join-Path $logRoot $s.ToLower()) -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | ForEach-Object { Write-Host "--- tail of $($_.FullName) ---"; Get-Content $_.FullName -Tail 25 }
-            throw } }
+            throw 'Service start failed (details above).' } }
 }
 if (-not $DryRun) {
     $ok = $false; foreach ($i in 1..30) { try { $h = Invoke-WebRequest -Uri "https://$($par.HostName):$($port.User)/health/ready" -UseBasicParsing -TimeoutSec 5; if ($h.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 2 } }
