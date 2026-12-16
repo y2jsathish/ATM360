@@ -30,7 +30,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$ParametersFile,
-    [string]$PackagePath = (Split-Path $PSScriptRoot -Parent),
+    [string]$PackagePath,
     [string]$InstallRoot = 'C:\ATM360',
     [string]$CertDirectory,
     [string]$ServerPfxPasswordEnv = 'ATM360_SERVER_PFX_PASSWORD',
@@ -44,6 +44,8 @@ param(
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
+# $PSScriptRoot is empty inside a param() default in Windows PowerShell 5.1, so the default is set here.
+if (-not $PackagePath) { $PackagePath = Split-Path $PSScriptRoot -Parent }
 . (Join-Path $PSScriptRoot '_DevServerCommon.ps1')
 $journal = Join-Path $InstallRoot 'logs/install.jsonl'
 $par = Read-Json $ParametersFile

@@ -18,7 +18,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$ParametersFile,
-    [string]$PackagePath = (Split-Path $PSScriptRoot -Parent),
+    [string]$PackagePath,
     [string]$InstallRoot = 'C:\ATM360',
     [string]$AgentConfig, [string]$UserConfig,
     [string]$SqlServer, [string]$SqlUser, [switch]$SqlTrustServerCertificate,
@@ -28,6 +28,8 @@ param(
     [string]$ReportPath
 )
 $ErrorActionPreference = 'Stop'
+# $PSScriptRoot is empty inside a param() default in Windows PowerShell 5.1, so the default is set here.
+if (-not $PackagePath) { $PackagePath = Split-Path $PSScriptRoot -Parent }
 . (Join-Path $PSScriptRoot '_DevServerCommon.ps1')
 $par = Read-Json $ParametersFile
 $r = New-Object System.Collections.Generic.List[object]
