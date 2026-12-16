@@ -318,15 +318,25 @@ public sealed class DeviceStateCache(DeviceHealthCalculator health, Func<DeviceC
         return kinds;
     }
 
-    /// <summary>The cash-unit changes between two entries. Empty unless both sides carry a cash status whose units were read.</summary>
+    /// <summary>
+    /// The cash-unit changes between two entries. Empty unless both sides carry a cash status whose units were read. A dispenser or recycler compares its CDM
+    /// units; a cash acceptor (CIM) compares its logical units by logical number. CDM and CIM units are never compared with each other.
+    /// </summary>
     public static IReadOnlyList<CashUnitChange> CashUnitChanges(DeviceStateEntry? a, DeviceStateEntry b)
     {
+        if (a?.Status is CashAcceptorStatus { CashUnitsReported: true } ca && b.Status is CashAcceptorStatus { CashUnitsReported: true } cb)
+        {
+            return CashUnitComparer.Compare(
+                CashUnitObservations.FromCim(a.Descriptor, ca.Vendor, ca.Units, ca.ObservedUtc),
+                CashUnitObservations.FromCim(b.Descriptor, cb.Vendor, cb.Units, cb.ObservedUtc));
+        }
+
         if (a?.Status is not CashDispenserStatus { UnitsReported: true } pa || b.Status is not CashDispenserStatus { UnitsReported: true } pb)
         {
             return [];
         }
 
-        // the units of a dispenser or recycler come from the CDM cash-unit read; a CIM unit list is not read yet (see PHASE-15E docs)
+        // the units of a dispenser or recycler come from the CDM cash-unit read
         const string cls = "CDM";
         return CashUnitComparer.Compare(
             CashUnitObservations.FromCdm(a.Descriptor, pa.Vendor, pa.Units, pa.ObservedUtc, cls),

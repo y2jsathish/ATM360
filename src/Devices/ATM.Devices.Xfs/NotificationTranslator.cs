@@ -19,6 +19,18 @@ public static class NotificationTranslator
             _ => (DeviceNotificationKind.SystemEvent, (string?)null),
         };
 
+        // Class-event payloads (CIM today): keep the decoded fields, or the raw facts of an event nobody could decode. System events keep their existing shape.
+        string? eventName = null;
+        IReadOnlyDictionary<string, string>? fields = null;
+        var decoded = false;
+        if (e is not XfsSystemEvent && e.Payload is Atm360.Xfs.Events.Decoding.CanonicalPayload payload)
+        {
+            decoded = payload.Name != "Unknown";
+            eventName = decoded ? payload.Name : null;
+            fields = payload.Fields;
+            detail ??= Summarise(decoded ? payload.Name : $"Undecoded.{e.ServiceClass}.{e.EventId}", payload.Fields);
+        }
+
         return new DeviceNotification
         {
             DeviceId = device.DeviceId,
@@ -29,8 +41,28 @@ public static class NotificationTranslator
             ObservedUtc = e.ReceivedUtc,
             Sequence = e.Sequence,
             Detail = detail,
+            EventName = eventName,
+            Fields = fields,
+            PayloadDecoded = decoded,
             DeviceTimestampLocal = e.DeviceTimestampLocal,
         };
+    }
+
+    /// <summary>A short, bounded text for the event journal. Raw byte prefixes stay in <see cref="DeviceNotification.Fields"/> and are not sent on.</summary>
+    internal static string Summarise(string name, IReadOnlyDictionary<string, string> fields)
+    {
+        var text = new System.Text.StringBuilder(name);
+        foreach (var (key, value) in fields.OrderBy(f => f.Key, StringComparer.Ordinal))
+        {
+            if (key.Contains("Hex", StringComparison.OrdinalIgnoreCase) || key is "eventId" or "hasBuffer")
+            {
+                continue;
+            }
+
+            text.Append(' ').Append(key).Append('=').Append(value);
+        }
+
+        return text.Length <= 180 ? text.ToString() : text.ToString(0, 180);
     }
 
     private static DeviceNotificationKind MapSystem(uint id) => id switch

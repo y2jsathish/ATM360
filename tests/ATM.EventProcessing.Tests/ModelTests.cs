@@ -216,6 +216,47 @@ public class MonitoringSourceTests
         Assert.Equal("AED", e.Attribute("currency"));
     }
 
+    private static DeviceStateEntry CimEntry(int count, int note265, string physical = "69737") => Entry() with
+    {
+        Descriptor = new DeviceDescriptor { DeviceId = "CIM1", AtmId = "ATM1", DeviceClass = DeviceClass.CashAcceptor, LogicalName = "DN_CimRm4V" },
+        Status = new CashAcceptorStatus
+        {
+            DeviceClass = DeviceClass.CashAcceptor, State = DeviceState.Online, Vendor = VendorType.DieboldNixdorf, ObservedUtc = Harness.T0, CashUnitsReported = true,
+            Units =
+            [
+                new CashAcceptorUnit
+                {
+                    LogicalNumber = 5, PhysicalUnitId = physical, UnitType = CassetteType.Deposit, NoteCount = count, Status = CashState.Ok, DataQuality = CashDataQuality.Reported,
+                    Counters = [new DenominationCounter(265, null, null, note265, DenominationCounter.NoteNumberList)],
+                },
+            ],
+        },
+    };
+
+    [Fact]
+    public void A_cim_unit_change_is_keyed_by_logical_number_and_carries_the_note_id_without_inventing_a_denomination()
+    {
+        var (src, _) = Make();
+
+        var events = src.Map(new DeviceStateChange(CimEntry(57, 27), CimEntry(56, 26), DeviceChangeKinds.CashUnits, [], [], Harness.T0)).ToList();
+
+        var unit = Assert.Single(events, e => e.Attribute("kind") == "CountDecreased");
+        Assert.Equal(("L5", "5", "69737", "CIM", "-1"), (unit.Attribute("cash_unit_id"), unit.Attribute("logical_number"), unit.Attribute("physical_unit_id"), unit.Attribute("service_class"), unit.Attribute("observed_delta")));
+        var note = Assert.Single(events, e => e.Attribute("kind") == "NoteTypeCountChanged");
+        Assert.Equal(("265", "-1"), (note.Attribute("note_id"), note.Attribute("observed_delta")));
+        Assert.Null(note.Attribute("denomination"));
+        Assert.All(events, e => Assert.Equal("Undetermined", e.Attribute("cause")));
+    }
+
+    [Fact]
+    public void A_cim_physical_id_change_on_the_same_logical_unit_is_a_reconfiguration()
+    {
+        var changes = DeviceStateCache.CashUnitChanges(CimEntry(57, 27), CimEntry(57, 27, physical: "69799"));
+
+        var c = Assert.Single(changes);
+        Assert.Equal((CashUnitChangeKind.Reconfigured, "L5"), (c.Kind, c.CashUnitId));
+    }
+
     [Fact]
     public void No_cash_event_is_produced_when_the_counts_did_not_change_or_were_not_read()
     {

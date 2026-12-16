@@ -69,6 +69,23 @@ public sealed record CashUnitObservation
     /// <summary>Where the data came from, for example "XFS WFSGetInfo CDM cash unit info".</summary>
     public required string Source { get; init; }
 
+    /// <summary>Counts by note type or by face value, where the service provider reports them. Empty when it does not: nothing is derived.</summary>
+    public IReadOnlyList<DenominationCounter> Counters { get; init; } = [];
+
+    /// <summary>The status code exactly as the service provider reported it (CIM usStatus), null when the source has none. Kept for audit.</summary>
+    public int? RawStatusCode { get; init; }
+
+    /// <summary>The unit type code exactly as reported (CIM fwType), null when the source has none.</summary>
+    public int? RawTypeCode { get; init; }
+
+    public string? UnitName { get; init; }
+
+    /// <summary>The physical units behind a logical unit, where the service provider reports them. Their ids repeat across logical units on the DN200V: never a key.</summary>
+    public IReadOnlyList<PhysicalUnitObservation> PhysicalUnits { get; init; } = [];
+
+    /// <summary>Decoding notes for this unit (a range check that failed, a pointer that was not readable). Empty when there is nothing to say.</summary>
+    public IReadOnlyList<string> Diagnostics { get; init; } = [];
+
     /// <summary>The key two observations of the same unit share. Includes the device so two devices can both have a "unit 1".</summary>
     public string Key => $"{DeviceId}/{CashUnitId}";
 
@@ -117,6 +134,70 @@ public static class CashUnitObservations
 
         return list;
     }
+
+    /// <summary>
+    /// Builds observations from the CIM cash-unit read. The unit is identified by its LOGICAL number ("L" + usNumber): the physical id repeats across logical
+    /// units on the DN200V and is carried separately. Duplicate logical numbers are kept apart by position and flagged, never merged or dropped. A unit that
+    /// failed decoding is Unsupported and carries no counts.
+    /// </summary>
+    public static IReadOnlyList<CashUnitObservation> FromCim(DeviceDescriptor descriptor, VendorType vendor, IReadOnlyList<CashAcceptorUnit> units, DateTimeOffset capturedUtc)
+    {
+        ArgumentNullException.ThrowIfNull(descriptor);
+        ArgumentNullException.ThrowIfNull(units);
+        var list = new List<CashUnitObservation>(units.Count);
+        var seen = new Dictionary<int, int>();
+        foreach (var u in units)
+        {
+            seen[u.LogicalNumber] = seen.GetValueOrDefault(u.LogicalNumber) + 1;
+            var ordinal = seen[u.LogicalNumber];
+            var id = ordinal == 1 ? $"L{u.LogicalNumber}" : $"L{u.LogicalNumber}#{ordinal}";
+            list.Add(new CashUnitObservation
+            {
+                AtmId = descriptor.AtmId ?? descriptor.DeviceId,
+                DeviceId = descriptor.DeviceId,
+                Vendor = vendor,
+                ServiceClass = "CIM",
+                LogicalServiceName = descriptor.LogicalName,
+                CashUnitId = id,
+                LogicalNumber = u.LogicalNumber,
+                PhysicalUnitId = u.PhysicalUnitId,
+                UnitType = u.UnitType,
+                Currency = u.Currency,
+                Denomination = u.Denomination,
+                NoteCount = u.NoteCount,
+                Capacity = null,
+                Threshold = u.Minimum,
+                RejectCount = null,
+                RetractCount = null,
+                Status = u.Status,
+                CapturedUtc = capturedUtc,
+                DataQuality = u.DataQuality,
+                Source = "XFS WFSGetInfo CIM cash unit info (1303)",
+                Counters = u.Counters,
+                RawStatusCode = u.RawStatus,
+                RawTypeCode = u.RawType,
+                UnitName = u.Name,
+                PhysicalUnits = [.. u.PhysicalUnits.Select(p => new PhysicalUnitObservation(p.PhysicalUnitId, p.PositionName, p.RawStatus, p.NoteCount))],
+                Diagnostics = u.Diagnostics,
+            });
+        }
+
+        return list;
+    }
+}
+
+public sealed record PhysicalUnitObservation(string? PhysicalUnitId, string? PositionName, int RawStatus, int? NoteCount);
+
+/// <summary>
+/// A count at note-type or face-value level. <see cref="NoteId"/> is the service provider's note identifier (CIM usNoteID); <see cref="Denomination"/> and
+/// <see cref="Currency"/> are null until something authoritative supplies them (the unit's own ulValues, or WFS_INF_CIM_BANKNOTE_TYPES): a note id is never
+/// turned into a face value by guesswork. <see cref="Basis"/> says where the count came from.
+/// </summary>
+public sealed record DenominationCounter(int? NoteId, string? Currency, long? Denomination, long Count, string Basis)
+{
+    public const string UnitValue = "UnitValue";
+    public const string NoteNumberList = "NoteNumberList";
+    public const string NoteNumberListWithBanknoteTypes = "NoteNumberList+BanknoteTypes";
 }
 
 public enum CashUnitChangeKind
@@ -134,6 +215,10 @@ public enum CashUnitChangeKind
     Empty,
     Full,
     Unavailable,
+    /// <summary>The count of one note type changed inside a unit (CIM note number list).</summary>
+    NoteTypeCountChanged,
+    /// <summary>The set of physical units behind one logical unit changed (inserted, removed, replaced or a physical status changed).</summary>
+    PhysicalUnitsChanged,
 }
 
 /// <summary>
@@ -147,7 +232,8 @@ public sealed record CashUnitChange(
     CashUnitObservation? Previous,
     CashUnitObservation? Current,
     int? ObservedDelta,
-    string InferredCause);
+    string InferredCause,
+    DenominationCounter? Counter = null);
 
 public static class CashUnitComparer
 {
@@ -213,10 +299,38 @@ public static class CashUnitComparer
             {
                 changes.Add(new CashUnitChange(y > x ? CashUnitChangeKind.CountIncreased : CashUnitChangeKind.CountDecreased, b.DeviceId, b.CashUnitId, a, b, y - x, Undetermined));
             }
+
+            if (Usable(a) && Usable(b))
+            {
+                changes.AddRange(NoteTypeChanges(a, b));
+                if (PhysicalSignature(a) != PhysicalSignature(b))
+                {
+                    changes.Add(new CashUnitChange(CashUnitChangeKind.PhysicalUnitsChanged, b.DeviceId, b.CashUnitId, a, b, null, Undetermined));
+                }
+            }
         }
 
         return changes;
     }
+
+    /// <summary>
+    /// Per note type changes of a note number list. A note id present on one side only is "now known" or "no longer listed", not a count of zero: it is
+    /// reported with a delta only when both sides list it.
+    /// </summary>
+    private static IEnumerable<CashUnitChange> NoteTypeChanges(CashUnitObservation a, CashUnitObservation b)
+    {
+        var before = a.Counters.Where(c => c.NoteId is not null).GroupBy(c => c.NoteId!.Value).ToDictionary(g => g.Key, g => g.First());
+        foreach (var c in b.Counters.Where(c => c.NoteId is not null))
+        {
+            if (before.TryGetValue(c.NoteId!.Value, out var prev) && prev.Count != c.Count && prev.Count <= int.MaxValue && c.Count <= int.MaxValue)
+            {
+                yield return new CashUnitChange(CashUnitChangeKind.NoteTypeCountChanged, b.DeviceId, b.CashUnitId, a, b, (int)(c.Count - prev.Count), Undetermined, c);
+            }
+        }
+    }
+
+    private static string PhysicalSignature(CashUnitObservation o) =>
+        string.Join(";", o.PhysicalUnits.Select(p => $"{p.PhysicalUnitId}/{p.PositionName}/{p.RawStatus}"));
 
     private static bool Usable(CashUnitObservation o) => o.DataQuality is CashDataQuality.Reported or CashDataQuality.Verified or CashDataQuality.Partial;
 }

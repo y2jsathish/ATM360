@@ -1,27 +1,31 @@
-# Phase 15E test results
+# Phase 15E test results (0.5.0)
 
-Filled in from actual runs. Synthetic data throughout; nothing here proves DN compatibility.
+Filled in from actual runs on Linux (.NET 10). Hardware validation: none. DN200V evidence used: the recorded Stage A 1.2.1 native graph (52 exact-size blocks at their 32-bit addresses) and the operator's Stage B confirmation of logical units 5, 8, 9, 10.
 
 | Id | Test | Location | Result |
 |---|---|---|---|
-| CIM-CASH-001 | read CIM cash-unit information | not implemented (blocked) | not tested |
-| CIM-CASH-002/003 | parse multiple / nested units | not implemented (blocked) | not tested |
-| CIM-CASH-004 | missing fields stay null | `CashUnitModelTests` | see run below |
-| CIM-CASH-005/006 | null pointers, invalid native structures | not implemented for CIM units (blocked); the existing CDM and CIM-status null-buffer tests run | not tested for cash units |
-| CIM-CASH-007/008 | count increase / decrease | `CashUnitModelTests`, `MonitoringSourceTests` | see run below |
-| CIM-CASH-009 | replacement | `CashUnitModelTests` | see run below |
-| CIM-CASH-010 | counter reset (drop to zero; no invented cause) | `CashUnitModelTests` | see run below |
-| CIM-CASH-011 | CIM event decoding | not implemented (blocked); event-triggered refresh tested in `ServiceTests` | decoding not tested |
-| CIM-CASH-012 | unknown events preserved | existing decoder tests (`Unknown` payload) | existing, unchanged |
-| CIM-CASH-013 | duplicate snapshots | `CashUnitModelTests` (identical snapshots give no change) | see run below |
-| CIM-CASH-014 | journal replay | existing journal tests; `CashUnitChanged` uses the same path | not separately tested |
-| CIM-CASH-015 | server ingestion | not implemented (no new server endpoint); ref data row and range widened | not tested (SQL tests need a database) |
+| CIM-CASH-001 | read CIM cash-unit information (1303), status first | `CimDeviceTests` | pass |
+| CIM-CASH-002/003 | parse multiple units, nested physical units, note list | `CimCashUnitReaderTests` (ten real DN units) | pass |
+| CIM-CASH-004 | missing or unsupported fields stay null | `CimCashUnitReaderTests` (units 1, 2, 3, 4, 6, 7), `CashUnitModelTests` | pass |
+| CIM-CASH-005/006 | null, unreadable, truncated, oversized structures | `CimCashUnitReaderTests` (probe, limits, range check) | pass |
+| CIM-CASH-007/008 | count increase and decrease | `CimDeviceTests` (CIM), `CashUnitModelTests`, `ModelTests` (event) | pass |
+| CIM-CASH-009 | replacement and reconfiguration | `CimDeviceTests`, `ModelTests` | pass |
+| CIM-CASH-010 | counter reset: no invented cause | `CashUnitModelTests` | pass |
+| CIM-CASH-011 | CIM event decoding | `CimEventTests` | pass |
+| CIM-CASH-012 | unknown events preserved with raw id and facts | `CimEventTests` | pass |
+| CIM-CASH-013 | duplicate snapshots give no change | `CimDeviceTests` | pass |
+| CIM-CASH-014 | journal replay | existing journal tests (same path) | existing |
+| CIM-CASH-015 | server ingestion | not changed in 0.5.0 | not applicable |
 | CIM-CASH-016 | dashboard mapping | not implemented | not tested |
-| CIM-CASH-017 | CDM regression | existing Devices, Agent and Monitoring suites | see run below |
-| CIM-CASH-018 | multi-vendor | `CashUnitModelTests` (vendor carried, no vendor branch); adapter tests for every vendor | see run below |
-| CIM-CASH-019 | no WFSExecute | the fake XFS session throws on any execute call; every device read test passes | passes by construction |
-| CIM-CASH-020 | health accuracy | existing health tests, unchanged | see run below |
+| CIM-CASH-017 | CDM and five-device regression | existing Devices, Agent, Monitoring, EventProcessing suites; recycler CIM half asked for status only | pass |
+| CIM-CASH-018 | multi-vendor | `CashUnitModelTests`, adapter tests; no vendor branch in the CIM reader | pass |
+| CIM-CASH-019 | no Execute | `CimReadOnlyTests` source scan, fake session throws on execute | pass |
+| CIM-CASH-020 | health accuracy | existing health tests, unchanged | pass |
+| CIM-DN-001 | confirmed units 5, 8, 9, 10 match the DN diagnostics field by field | `CimCashUnitReaderTests` | pass |
+| CIM-DN-002 | logical versus physical ids (69736 repeats across 2, 5, 6, 7) | `CimCashUnitReaderTests` | pass |
+| CIM-DN-003 | unit 5 note list sums to the confirmed 57 | `CimCashUnitReaderTests` | pass |
+| CIM-DN-004 | never all ten verified; only matching operator confirmations verify | `CimCashUnitReaderTests` | pass |
+| CIM-DN-005 | unexplained 3240-byte 1318 payload kept raw | `CimEventTests` | pass |
 
 ## Run results
-Local (Linux, .NET 10, pwsh 7), whole solution: no failures. Devices 183, Agent 183, Monitoring 128 (stable over 8 consecutive runs after the first version of the new refresh test was found to depend on a wrong assumption and was rewritten), EventProcessing 92, XFS.Core 84, XFS.Platform 34. Offline installer tests, package tests: passed. Skipped tests are the existing database-dependent ones.
-Windows installer job: see the pull request checks; its result is recorded in the release notes when it finishes.
+Whole solution, local: no failures. Devices 229, EventProcessing 94, Agent 185, Monitoring 128, XFS.Core 84, XFS.Platform 34, XfsExplorer 155 unit and 17 integration. Skipped tests are the existing database-dependent ones. The Windows MSI job (build, install, upgrade to 0.5.0, downgrade refusal, uninstall) runs in CI; its result is on the pull request.

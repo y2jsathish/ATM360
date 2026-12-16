@@ -36,6 +36,9 @@ public sealed class VendorAdapterOptions
 
     public XfsLayoutOptions Layout { get; } = new();
 
+    /// <summary>The native memory reader for CIM structures. Null uses the process default (bounded by VirtualQuery on Windows; reads nothing elsewhere). Tests set a fake.</summary>
+    public Atm360.Xfs.Cim.INativeMemory? NativeMemory { get; set; }
+
     /// <summary>Per-call XFS timeout for status reads. Null uses the XFS manager default.</summary>
     public TimeSpan? CallTimeout { get; set; }
 

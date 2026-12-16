@@ -43,7 +43,7 @@ public abstract class VendorAdapterBase : IVendorAdapter
         _callTimeout = o.CallTimeout;
         _tokens = [.. profile.DetectionTokens.Select(t => new Regex($@"\b{Regex.Escape(t)}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50)))];
         IVendorExtrasStrategy extras = profile.ExtraSignalRules.Count == 0 ? NullVendorExtrasStrategy.Instance : new AliasMapExtrasStrategy(profile.ExtraSignalRules);
-        _context = new TranslationContext(vendor, extras, o.Policy, o.Layout, time ?? TimeProvider.System);
+        _context = new TranslationContext(vendor, extras, o.Policy, o.Layout, time ?? TimeProvider.System, null, o.NativeMemory);
     }
 
     public VendorType Vendor { get; }

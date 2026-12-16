@@ -21,7 +21,8 @@ public class CimBehaviourTests
 
         var status = await d.ReadStatusAsync();
 
-        Assert.Equal([1301u], s.Requested);
+        // status first, then the read-only CIM cash-unit list (1303) and banknote types (1306): these fake sessions answer neither, so the units are "not reported"
+        Assert.Equal([1301u, 1303u], s.Requested);
         Assert.DoesNotContain(301u, s.Requested);
         Assert.DoesNotContain(303u, s.Requested);
         Assert.Equal(DeviceClass.CashAcceptor, status.DeviceClass);
