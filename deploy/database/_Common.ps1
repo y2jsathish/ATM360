@@ -39,11 +39,11 @@ function Invoke-SqlFile {
     $sqlArgs = @('-S', $Server, '-b', '-I')
     if ($TrustServerCertificate) { $sqlArgs += '-C' }
     if ($SqlUser) { $sqlArgs += @('-U', $SqlUser) } else { $sqlArgs += '-E' }
-    # A value that ends in a backslash (a folder such as C:\Program Files\...\DATA\) cannot be passed safely on the Windows command line: the closing quote is read as an
-    # escaped quote. sqlcmd also reads environment variables as scripting variables, so those values travel that way (set below, removed afterwards).
+    # A value that contains a space or ends in a backslash (C:\Program Files\...\DATA\, NT SERVICE\ATM360-AgentSite) cannot be passed safely to sqlcmd -v on the Windows command
+    # line: sqlcmd merges the quoted arguments into one. (Verified failures on Windows.) sqlcmd also reads environment variables as scripting variables, so those values travel that way (set below, removed afterwards).
     $envVars = @{}
     $cmdVars = @{}
-    foreach ($kv in $Variables.GetEnumerator()) { if ([string]$kv.Value -match '\\$') { $envVars[$kv.Name] = [string]$kv.Value } else { $cmdVars[$kv.Name] = $kv.Value } }
+    foreach ($kv in $Variables.GetEnumerator()) { if ([string]$kv.Value -match '\s|\\$') { $envVars[$kv.Name] = [string]$kv.Value } else { $cmdVars[$kv.Name] = $kv.Value } }
     if ($cmdVars.Count -gt 0) { $sqlArgs += '-v'; $sqlArgs += ($cmdVars.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) }
     $sqlArgs += @('-i', $File)
     $envNote = if ($envVars.Count -gt 0) { '(environment: ' + (($envVars.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join '; ') + ') ' } else { '' }

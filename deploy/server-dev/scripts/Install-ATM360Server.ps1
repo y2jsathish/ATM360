@@ -113,11 +113,17 @@ if ($DeployDatabase) {
         $built = [bool](& sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT OBJECT_ID(N'[$($par.Database)].ref.DeviceClass')" 2>$null | Where-Object { $_ -match '^\d+$' })
         if (-not $built) { throw "A database named '$($par.Database)' exists on $($par.SqlServer) but is not an ATM360 database (an earlier install stopped part-way). Drop it and run this again:`n  sqlcmd -S `"$($par.SqlServer)`" -E -C -Q `"ALTER DATABASE [$($par.Database)] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$($par.Database)]`"" }
     }
+    $skipBackupEmpty = $false
+    if ($exists -and -not $DryRun -and -not $BackupFile) {
+        $atms = & sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM [$($par.Database)].core.ATM" 2>$null | Where-Object { $_ -match '^\d+$' } | Select-Object -First 1
+        if ($atms -eq '0') { $skipBackupEmpty = $true; Write-Host "[ATM360 dev server] The existing database '$($par.Database)' holds no ATMs (an earlier install stopped part-way), so it is brought up to date without a backup." -ForegroundColor Yellow }
+    }
     $mode = if ($exists) { 'Upgrade' } else { 'Create' }
     $db = @{ Mode = $mode; Environment = 'Lab'; Server = [string]$par.SqlServer; DatabaseName = [string]$par.Database; AgentSiteLogin = "NT SERVICE\$($svc.Agent)"; UserSiteLogin = "NT SERVICE\$($svc.User)"; WorkerLogin = "NT SERVICE\$($svc.User)"; LoginKind = 'WINDOWS' }
     if ($par.SqlTrustServerCertificate -eq 'True') { $db.TrustServerCertificate = $true }
     if ($mode -eq 'Create' -or $DryRun) { if (-not $DataPath -or -not $LogPath) { throw 'A new database needs -DataPath and -LogPath (folders on the SQL Server, with a trailing backslash).' }; $db.DataPath = $DataPath; $db.LogPath = $LogPath }
-    if ($mode -eq 'Upgrade') { if (-not $BackupFile) { throw 'Upgrading an existing database needs -BackupFile (a path on the SQL Server): it is the rollback point.' }; $db.BackupFile = $BackupFile; $state.dbBackup = $BackupFile }
+    if ($mode -eq 'Upgrade' -and $skipBackupEmpty) { $db.SkipBackup = $true }
+    elseif ($mode -eq 'Upgrade') { if (-not $BackupFile) { throw 'Upgrading an existing database needs -BackupFile (a path on the SQL Server): it is the rollback point.' }; $db.BackupFile = $BackupFile; $state.dbBackup = $BackupFile }
     if (-not $FullSizeDatabaseFiles) { $db.DevSmallFiles = $true }
     if (-not $DryRun) {
         # SQL Server Express has no SQL Agent, so the maintenance jobs of 09_Agent_Jobs.sql could never run there.
@@ -135,7 +141,10 @@ if ($DeployDatabase) {
         if (-not $CsvDirectory) { throw '-RegisterDn200v needs -CsvDirectory: a folder the SQL Server can read (BULK INSERT). The two CSV files are copied there.' }
         Do-Step "register DN200V-LAB01 and its five devices (CSV copied to $CsvDirectory)" {
             Copy-Item (Join-Path $PackagePath 'configuration/atms.dn200v.csv') (Join-Path $CsvDirectory 'atms.csv') -Force; Copy-Item (Join-Path $PackagePath 'configuration/devices.dn200v.csv') (Join-Path $CsvDirectory 'devices.csv') -Force
-            & sqlcmd @sqlArgs -v "DatabaseName=$($par.Database)" "CsvDirectory=$CsvDirectory" 'DryRun=0' "BulkOptions=, CODEPAGE = '65001'" -i (Join-Path $PackagePath 'database/deploy-sql/Register-Atms.sql'); if ($LASTEXITCODE) { throw 'Register-Atms.sql failed.' } }
+            # sqlcmd -v mangles values with spaces on Windows; BulkOptions and CsvDirectory travel as environment variables (scripting variables) instead.
+            $env:CsvDirectory = $CsvDirectory; $env:BulkOptions = ", CODEPAGE = '65001'"
+            try { & sqlcmd @sqlArgs -v "DatabaseName=$($par.Database)" 'DryRun=0' -i (Join-Path $PackagePath 'database/deploy-sql/Register-Atms.sql'); if ($LASTEXITCODE) { throw 'Register-Atms.sql failed.' } }
+            finally { Remove-Item Env:\CsvDirectory, Env:\BulkOptions -ErrorAction SilentlyContinue } }
     }
     Do-Step 'verify the database (Verify-Database.sql)' { & sqlcmd @sqlArgs @dbVar -i (Join-Path $PackagePath 'sql/Verify-Database.sql'); if ($LASTEXITCODE) { throw 'Database verification failed. See the output above.' } }
 }
