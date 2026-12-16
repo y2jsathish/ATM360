@@ -165,7 +165,9 @@ foreach ($s in 'Agent', 'User') {
         if (Get-Service $name -ErrorAction SilentlyContinue) { Stop-Service $name -Force }
         Copy-Item (Join-Path $PackagePath 'api\*') $rel -Recurse -Force
         Set-Content -LiteralPath (Join-Path $cfgDir 'appsettings.Production.json') -Value $rendered[$s] -Encoding utf8
-        Copy-Item (Join-Path $cfgDir 'appsettings.Production.json') (Join-Path $rel 'appsettings.Production.json') -Force }
+        Copy-Item (Join-Path $cfgDir 'appsettings.Production.json') (Join-Path $rel 'appsettings.Production.json') -Force
+        # The User site runs as Environment=Development when it signs in with DEV tokens, and ASP.NET Core then reads appsettings.Development.json, not Production.json. Ship the same settings under both names.
+        Copy-Item (Join-Path $cfgDir 'appsettings.Production.json') (Join-Path $rel 'appsettings.Development.json') -Force }
     Do-Step "[$s] point $cur at the release (directory junction), service $name as NT SERVICE\$name" {
         $previous = $null; if (Test-Path $cur) { $previous = (Get-Item $cur).Target; cmd /c rmdir `"$cur`" | Out-Null }
         cmd /c mklink /J `"$cur`" `"$rel`" | Out-Null
@@ -196,16 +198,31 @@ foreach ($s in 'Agent', 'User') {
         else { throw "Could not find the private key file of the server certificate (key name '$keyName'), so NT SERVICE\$name could not be given read access. Without it the site cannot start." }
         if ($OpenFirewall) { New-NetFirewallRule -DisplayName "ATM360 $s site" -Direction Inbound -Protocol TCP -LocalPort $port[$s] -Action Allow -ErrorAction SilentlyContinue | Out-Null }
         Get-ChildItem (Join-Path $root 'releases') -Directory | Sort-Object CreationTime -Descending | Select-Object -Skip $KeepReleases | Remove-Item -Recurse -Force
-        try { Start-Service $name -ErrorAction Stop }
-        catch {
-            Write-Host "[ATM360 dev server] $name did not start: $($_.Exception.Message)" -ForegroundColor Red
+        # The first start of a freshly copied program can miss Windows' 30 s limit (virus scanner, cold caches), and Windows then kills it.
+        # The second start is fast, so try up to three times before failing.
+        $started = $false
+        foreach ($attempt in 1..3) {
+            try { Start-Service $name -ErrorAction Stop; $started = $true; break }
+            catch {
+                Write-Host "[ATM360 dev server] $name start attempt $attempt of 3 did not succeed ($($_.Exception.Message))." -ForegroundColor Yellow
+                Start-Sleep -Seconds 5
+                if ((Get-Service $name).Status -eq 'Running') { $started = $true; break } } }
+        if (-not $started) {
+            Write-Host "[ATM360 dev server] $name did not reach the Running state." -ForegroundColor Red
             Write-Host '--- recent Application log entries for the service ---'
             try { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 40 -ErrorAction Stop | Where-Object { $_.ProviderName -match 'ATM360|\.NET Runtime|Application Error|Service Control' -or $_.Message -match 'ATM360' } | Select-Object -First 6 | ForEach-Object { $m = (($_.Message -split "`n") | Select-Object -First 12) -join ' '; Write-Host ("[{0}] {1}: {2}" -f $_.TimeCreated, $_.ProviderName, $m) } } catch { Write-Host "(could not read the event log: $($_.Exception.Message))" }
             Get-ChildItem (Join-Path $logRoot $s.ToLower()) -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | ForEach-Object { Write-Host "--- tail of $($_.FullName) ---"; Get-Content $_.FullName -Tail 25 }
-            throw } }
+            throw 'Service start failed (details above).' } }
 }
 if (-not $DryRun) {
-    $ok = $false; foreach ($i in 1..30) { try { $h = Invoke-WebRequest -Uri "https://$($par.HostName):$($port.User)/health/ready" -UseBasicParsing -TimeoutSec 5; if ($h.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 2 } }
+    $healthUrl = "https://$($par.HostName):$($port.User)/health/ready"
+    $ok = $false
+    # A first start can be slow or leave the database check unhealthy; if the site is not ready after about a minute, restart it once and look again.
+    foreach ($round in 1..2) {
+        foreach ($i in 1..30) { try { $h = Invoke-WebRequest -Uri $healthUrl -UseBasicParsing -TimeoutSec 5; if ($h.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 2 } }
+        if ($ok) { break }
+        if ($round -eq 1) { Write-Host "[ATM360 dev server] The user site was not ready after a minute; restarting it once." -ForegroundColor Yellow; Restart-Service $svc.User -Force -ErrorAction SilentlyContinue }
+    }
     if (-not $ok) { throw "The user site did not become ready at https://$($par.HostName):$($port.User)/health/ready. See $logRoot\user and the Windows event log." }
     New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
     ($state | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath (Join-Path $InstallRoot 'install-state.json') -Encoding utf8
