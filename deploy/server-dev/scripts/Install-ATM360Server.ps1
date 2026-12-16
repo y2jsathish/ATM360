@@ -173,11 +173,21 @@ foreach ($s in 'Agent', 'User') {
         Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$name" -Name Environment -Value $svcEnv -Type MultiString
         # the service identity must be able to read the server certificate's private key
         $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
-        $keyFile = Join-Path $env:ProgramData ('Microsoft\Crypto\RSA\MachineKeys\' + $rsa.Key.UniqueName)
-        if (Test-Path $keyFile) { & icacls $keyFile /grant "NT SERVICE\${name}:R" | Out-Null } else { Write-Warning "Could not find the private key file for the server certificate; grant 'NT SERVICE\$name' read access to it by hand." }
+        $keyName = if ($rsa -is [Security.Cryptography.RSACng]) { $rsa.Key.UniqueName } elseif ($rsa -is [Security.Cryptography.RSACryptoServiceProvider]) { $rsa.CspKeyContainerInfo.UniqueKeyContainerName } else { $null }
+        # CNG keys live in Crypto\Keys, older CSP keys in Crypto\RSA\MachineKeys
+        $keyFile = $null
+        if ($keyName) { foreach ($dir in 'Microsoft\Crypto\Keys', 'Microsoft\Crypto\RSA\MachineKeys') { $f = Join-Path (Join-Path $env:ProgramData $dir) $keyName; if (Test-Path -LiteralPath $f) { $keyFile = $f; break } } }
+        if ($keyFile) { & icacls $keyFile /grant "NT SERVICE\${name}:R" | Out-Null; if ($LASTEXITCODE) { throw "icacls could not grant NT SERVICE\$name read access to the certificate key $keyFile." } }
+        else { throw "Could not find the private key file of the server certificate (key name '$keyName'), so NT SERVICE\$name could not be given read access. Without it the site cannot start." }
         if ($OpenFirewall) { New-NetFirewallRule -DisplayName "ATM360 $s site" -Direction Inbound -Protocol TCP -LocalPort $port[$s] -Action Allow -ErrorAction SilentlyContinue | Out-Null }
         Get-ChildItem (Join-Path $root 'releases') -Directory | Sort-Object CreationTime -Descending | Select-Object -Skip $KeepReleases | Remove-Item -Recurse -Force
-        Start-Service $name }
+        try { Start-Service $name -ErrorAction Stop }
+        catch {
+            Write-Host "[ATM360 dev server] $name did not start: $($_.Exception.Message)" -ForegroundColor Red
+            Write-Host '--- recent Application log entries for the service ---'
+            try { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 40 -ErrorAction Stop | Where-Object { $_.ProviderName -match 'ATM360|\.NET Runtime|Application Error|Service Control' -or $_.Message -match 'ATM360' } | Select-Object -First 6 | ForEach-Object { Write-Host ("[{0}] {1}: {2}" -f $_.TimeCreated, $_.ProviderName, ($_.Message -split "`n" | Select-Object -First 8) -join ' ') } } catch { Write-Host "(could not read the event log: $($_.Exception.Message))" }
+            Get-ChildItem (Join-Path $logRoot $s.ToLower()) -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | ForEach-Object { Write-Host "--- tail of $($_.FullName) ---"; Get-Content $_.FullName -Tail 25 }
+            throw } }
 }
 if (-not $DryRun) {
     $ok = $false; foreach ($i in 1..30) { try { $h = Invoke-WebRequest -Uri "https://$($par.HostName):$($port.User)/health/ready" -UseBasicParsing -TimeoutSec 5; if ($h.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 2 } }
