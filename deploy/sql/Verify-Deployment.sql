@@ -54,7 +54,7 @@ INSERT @r VALUES ('Security', N'The guest user cannot connect', IIF(@n = 0, 'PAS
 -- jobs (msdb)
 BEGIN TRY
     SELECT @n = COUNT(*) FROM msdb.dbo.sysjobs WHERE name LIKE N'ATM360 -%' AND enabled = 1;
-    INSERT @r VALUES ('Jobs', N'The four maintenance jobs exist and are enabled (db/09)', IIF(@n >= 4, 'PASS', 'FAIL'), CONCAT(@n, N' of 4. Without them partitions run out and retention never runs.'));
+    INSERT @r VALUES ('Jobs', N'The four maintenance jobs exist and are enabled (db/09)', IIF(@n >= 4, 'PASS', IIF(CAST(SERVERPROPERTY('EngineEdition') AS int) = 4, 'WARN', 'FAIL')), CONCAT(@n, N' of 4. Without them partitions run out and retention never runs.', IIF(CAST(SERVERPROPERTY('EngineEdition') AS int) = 4 AND @n < 4, N' SQL Server Express has no SQL Agent: run the maintenance procedures by hand or from Task Scheduler.', N'')));
     SELECT @n = COUNT(*) FROM msdb.dbo.sysjobs j JOIN msdb.dbo.sysjobhistory h ON h.job_id = j.job_id AND h.step_id = 0 AND h.run_status = 0 AND h.run_date >= CONVERT(INT, FORMAT(DATEADD(DAY, -7, GETDATE()), 'yyyyMMdd')) WHERE j.name LIKE N'ATM360 -%';
     INSERT @r VALUES ('Jobs', N'No maintenance job failed in the last 7 days', IIF(@n = 0, 'PASS', 'FAIL'), CONCAT(@n, N' failed run(s)'));
 END TRY
