@@ -60,6 +60,12 @@ internal static class Program
             return Fail($"scripts\\Install-ATM360Server.ps1 not found under {package}. Unzip ATM360-Server-DEV.zip completely and run ATM360-Setup.exe from the unzipped folder.");
 
         var installRoot = Ask("Install folder", @"C:\ATM360");
+        // "C:ATM360" (a missing backslash) is a drive-relative path: it works for this program but SQL Server cannot find the CSV files there.
+        while (!Path.IsPathFullyQualified(installRoot) || installRoot.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            Console.WriteLine(@"  Please give a full local path with a backslash after the drive, for example C:\ATM360.");
+            installRoot = Ask("Install folder", @"C:\ATM360");
+        }
         Directory.CreateDirectory(Path.Combine(installRoot, "logs"));
         log = new StreamWriter(Path.Combine(installRoot, "logs", $"setup-{DateTime.Now:yyyyMMdd-HHmmss}.log")) { AutoFlush = true };
         Log($"package={package} installRoot={installRoot}");
