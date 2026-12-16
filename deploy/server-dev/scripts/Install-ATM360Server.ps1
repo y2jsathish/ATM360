@@ -113,8 +113,14 @@ if ($DeployDatabase) {
         $built = [bool](& sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT OBJECT_ID(N'[$($par.Database)].ref.DeviceClass')" 2>$null | Where-Object { $_ -match '^\d+$' })
         if (-not $built) { throw "A database named '$($par.Database)' exists on $($par.SqlServer) but is not an ATM360 database (an earlier install stopped part-way). Drop it and run this again:`n  sqlcmd -S `"$($par.SqlServer)`" -E -C -Q `"ALTER DATABASE [$($par.Database)] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$($par.Database)]`"" }
     }
-    $skipBackupEmpty = $false
+    # Already at the latest schema (script 31 applied): nothing to upgrade, so a re-run after a later failure does not need a backup.
+    $current = $false
     if ($exists -and -not $DryRun -and -not $BackupFile) {
+        $current = [bool](& sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT OBJECT_ID(N'[$($par.Database)].core.CashAcceptorUnit')" 2>$null | Where-Object { $_ -match '^\d+$' })
+        if ($current) { Write-Host "[ATM360 dev server] The database '$($par.Database)' is already at the current schema; the database deployment is skipped (the service logins from the earlier run are kept)." -ForegroundColor Yellow }
+    }
+    $skipBackupEmpty = $false
+    if ($exists -and -not $DryRun -and -not $BackupFile -and -not $current) {
         $atms = & sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM [$($par.Database)].core.ATM" 2>$null | Where-Object { $_ -match '^\d+$' } | Select-Object -First 1
         if ($atms -eq '0') { $skipBackupEmpty = $true; Write-Host "[ATM360 dev server] The existing database '$($par.Database)' holds no ATMs (an earlier install stopped part-way), so it is brought up to date without a backup." -ForegroundColor Yellow }
     }
@@ -122,7 +128,8 @@ if ($DeployDatabase) {
     $db = @{ Mode = $mode; Environment = 'Lab'; Server = [string]$par.SqlServer; DatabaseName = [string]$par.Database; AgentSiteLogin = "NT SERVICE\$($svc.Agent)"; UserSiteLogin = "NT SERVICE\$($svc.User)"; WorkerLogin = "NT SERVICE\$($svc.User)"; LoginKind = 'WINDOWS' }
     if ($par.SqlTrustServerCertificate -eq 'True') { $db.TrustServerCertificate = $true }
     if ($mode -eq 'Create' -or $DryRun) { if (-not $DataPath -or -not $LogPath) { throw 'A new database needs -DataPath and -LogPath (folders on the SQL Server, with a trailing backslash).' }; $db.DataPath = $DataPath; $db.LogPath = $LogPath }
-    if ($mode -eq 'Upgrade' -and $skipBackupEmpty) { $db.SkipBackup = $true }
+    if ($mode -eq 'Upgrade' -and $current) { }
+    elseif ($mode -eq 'Upgrade' -and $skipBackupEmpty) { $db.SkipBackup = $true }
     elseif ($mode -eq 'Upgrade') { if (-not $BackupFile) { throw 'Upgrading an existing database needs -BackupFile (a path on the SQL Server): it is the rollback point.' }; $db.BackupFile = $BackupFile; $state.dbBackup = $BackupFile }
     if (-not $FullSizeDatabaseFiles) { $db.DevSmallFiles = $true }
     if (-not $DryRun) {
@@ -132,7 +139,7 @@ if ($DeployDatabase) {
     }
     if ($DryRun) { $db.DryRun = $true }
     Step "database ($mode): Deploy-Database.ps1 $(($db.GetEnumerator() | Sort-Object Name | ForEach-Object { "-$($_.Name) $($_.Value)" }) -join ' ')" -DryRun:$DryRun
-    & (Join-Path $PackagePath 'database/Deploy-Database.ps1') @db
+    if (-not $current) { & (Join-Path $PackagePath 'database/Deploy-Database.ps1') @db }
     $sqlArgs = @('-S', [string]$par.SqlServer, '-E', '-b', '-I')
     $dbVar = @('-v', "DatabaseName=$($par.Database)")
     if ($par.SqlTrustServerCertificate -eq 'True') { $sqlArgs += '-C' }
@@ -142,7 +149,7 @@ if ($DeployDatabase) {
         Do-Step "register DN200V-LAB01 and its five devices (CSV copied to $CsvDirectory)" {
             Copy-Item (Join-Path $PackagePath 'configuration/atms.dn200v.csv') (Join-Path $CsvDirectory 'atms.csv') -Force; Copy-Item (Join-Path $PackagePath 'configuration/devices.dn200v.csv') (Join-Path $CsvDirectory 'devices.csv') -Force
             # sqlcmd -v mangles values with spaces on Windows; BulkOptions and CsvDirectory travel as environment variables (scripting variables) instead.
-            $env:CsvDirectory = $CsvDirectory; $env:BulkOptions = ", CODEPAGE = '65001'"
+            $env:CsvDirectory = $CsvDirectory; $env:BulkOptions = ", CODEPAGE = ''65001''"   # doubled quotes: it is spliced into a quoted SQL string
             try { & sqlcmd @sqlArgs -v "DatabaseName=$($par.Database)" 'DryRun=0' -i (Join-Path $PackagePath 'database/deploy-sql/Register-Atms.sql'); if ($LASTEXITCODE) { throw 'Register-Atms.sql failed.' } }
             finally { Remove-Item Env:\CsvDirectory, Env:\BulkOptions -ErrorAction SilentlyContinue } }
     }
@@ -173,11 +180,21 @@ foreach ($s in 'Agent', 'User') {
         Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$name" -Name Environment -Value $svcEnv -Type MultiString
         # the service identity must be able to read the server certificate's private key
         $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
-        $keyFile = Join-Path $env:ProgramData ('Microsoft\Crypto\RSA\MachineKeys\' + $rsa.Key.UniqueName)
-        if (Test-Path $keyFile) { & icacls $keyFile /grant "NT SERVICE\${name}:R" | Out-Null } else { Write-Warning "Could not find the private key file for the server certificate; grant 'NT SERVICE\$name' read access to it by hand." }
+        $keyName = if ($rsa -is [Security.Cryptography.RSACng]) { $rsa.Key.UniqueName } elseif ($rsa -is [Security.Cryptography.RSACryptoServiceProvider]) { $rsa.CspKeyContainerInfo.UniqueKeyContainerName } else { $null }
+        # CNG keys live in Crypto\Keys, older CSP keys in Crypto\RSA\MachineKeys
+        $keyFile = $null
+        if ($keyName) { foreach ($dir in 'Microsoft\Crypto\Keys', 'Microsoft\Crypto\RSA\MachineKeys') { $f = Join-Path (Join-Path $env:ProgramData $dir) $keyName; if (Test-Path -LiteralPath $f) { $keyFile = $f; break } } }
+        if ($keyFile) { & icacls $keyFile /grant "NT SERVICE\${name}:R" | Out-Null; if ($LASTEXITCODE) { throw "icacls could not grant NT SERVICE\$name read access to the certificate key $keyFile." } }
+        else { throw "Could not find the private key file of the server certificate (key name '$keyName'), so NT SERVICE\$name could not be given read access. Without it the site cannot start." }
         if ($OpenFirewall) { New-NetFirewallRule -DisplayName "ATM360 $s site" -Direction Inbound -Protocol TCP -LocalPort $port[$s] -Action Allow -ErrorAction SilentlyContinue | Out-Null }
         Get-ChildItem (Join-Path $root 'releases') -Directory | Sort-Object CreationTime -Descending | Select-Object -Skip $KeepReleases | Remove-Item -Recurse -Force
-        Start-Service $name }
+        try { Start-Service $name -ErrorAction Stop }
+        catch {
+            Write-Host "[ATM360 dev server] $name did not start: $($_.Exception.Message)" -ForegroundColor Red
+            Write-Host '--- recent Application log entries for the service ---'
+            try { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 40 -ErrorAction Stop | Where-Object { $_.ProviderName -match 'ATM360|\.NET Runtime|Application Error|Service Control' -or $_.Message -match 'ATM360' } | Select-Object -First 6 | ForEach-Object { Write-Host ("[{0}] {1}: {2}" -f $_.TimeCreated, $_.ProviderName, ($_.Message -split "`n" | Select-Object -First 8) -join ' ') } } catch { Write-Host "(could not read the event log: $($_.Exception.Message))" }
+            Get-ChildItem (Join-Path $logRoot $s.ToLower()) -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | ForEach-Object { Write-Host "--- tail of $($_.FullName) ---"; Get-Content $_.FullName -Tail 25 }
+            throw } }
 }
 if (-not $DryRun) {
     $ok = $false; foreach ($i in 1..30) { try { $h = Invoke-WebRequest -Uri "https://$($par.HostName):$($port.User)/health/ready" -UseBasicParsing -TimeoutSec 5; if ($h.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep -Seconds 2 } }

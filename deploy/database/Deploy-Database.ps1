@@ -97,7 +97,8 @@ catch {
     throw
 }
 
-if ($Mode -eq 'Create' -and $AgentSiteLogin -and $UserSiteLogin -and $WorkerLogin) {
+# Create-DatabaseUsers.sql is idempotent, so it also runs on an Upgrade when logins are given (resuming a half-finished install).
+if ($AgentSiteLogin -and $UserSiteLogin -and $WorkerLogin) {
     Run $roots.Deploy 'Create-DatabaseUsers.sql' @{ LoginKind = $LoginKind; AgentSiteLogin = $AgentSiteLogin; UserSiteLogin = $UserSiteLogin; WorkerLogin = $WorkerLogin }
 }
 elseif ($Mode -eq 'Create' -and $Environment -ne 'Dev') {

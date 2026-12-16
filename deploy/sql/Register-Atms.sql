@@ -15,8 +15,8 @@
                 LogicalName must equal the agent's Monitoring:Devices:DeviceId for that device (cash units are reported under it)
 
  Variables (sqlcmd -v): DatabaseName, CsvDirectory (ending in a path separator), DryRun (1 = check and roll back, 0 = commit),
-   BulkOptions: , CODEPAGE = '65001'   on Windows (reads UTF-8, so Arabic and accented names survive); empty on Linux, which does not accept CODEPAGE.
-   On Windows pass it as -v "BulkOptions=, CODEPAGE = '65001'"
+   BulkOptions: , CODEPAGE = ''65001''   on Windows (reads UTF-8, so Arabic and accented names survive); empty on Linux, which does not accept CODEPAGE.
+   Single quotes are doubled because the value is spliced into a quoted string. On Windows pass it as an environment variable (spaces break sqlcmd -v).
 
  All or nothing: if anything is wrong nothing is written and every problem is listed.
  Existing ATMs and devices are left as they are (this registers, it does not update).
