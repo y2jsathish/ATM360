@@ -144,6 +144,7 @@ if ($DeployDatabase) {
     $dbVar = @('-v', "DatabaseName=$($par.Database)")
     if ($par.SqlTrustServerCertificate -eq 'True') { $sqlArgs += '-C' }
     Do-Step 'make the status projection engine the single status writer (Enable-StatusProjection.sql)' { & sqlcmd @sqlArgs @dbVar -i (Join-Path $PackagePath 'sql/Enable-StatusProjection.sql'); if ($LASTEXITCODE) { throw 'Enable-StatusProjection.sql failed.' } }
+    Do-Step 'let the single user-site identity run the alert engine (Allow-SingleIdentityWorker.sql; DEV only, see KNOWN-LIMITATIONS)' { & sqlcmd @sqlArgs @dbVar -i (Join-Path $PackagePath 'sql/Allow-SingleIdentityWorker.sql'); if ($LASTEXITCODE) { throw 'Allow-SingleIdentityWorker.sql failed.' } }
     if ($RegisterDn200v) {
         if (-not $CsvDirectory) { throw '-RegisterDn200v needs -CsvDirectory: a folder the SQL Server can read (BULK INSERT). The two CSV files are copied there.' }
         Do-Step "register DN200V-LAB01 and its five devices (CSV copied to $CsvDirectory)" {
