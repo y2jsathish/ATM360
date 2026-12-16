@@ -172,7 +172,7 @@ foreach ($s in 'Agent', 'User') {
         $state.sites[$s] = [ordered]@{ service = $name; release = $rel; previousRelease = $previous; port = $port[$s] }
         $exe = Join-Path $cur 'ATM360.Api.exe'
         if (-not (Get-Service $name -ErrorAction SilentlyContinue)) { New-Service -Name $name -BinaryPathName "`"$exe`"" -DisplayName "ATM360 $s site" -Description "ATM360 DEV $s site" -StartupType Automatic | Out-Null }
-        & sc.exe config $name binPath= "`"$exe`"" obj= "NT SERVICE\$name" start= delayed-auto | Out-Null
+        $scOut = & sc.exe config $name binPath= "`"$exe`"" obj= "NT SERVICE\$name" start= delayed-auto; if ($LASTEXITCODE) { throw "sc.exe config $name failed ($LASTEXITCODE): $scOut" }
         & sc.exe failure $name reset= 86400 actions= restart/5000/restart/30000/restart/60000 | Out-Null
         & icacls (Join-Path $logRoot $s.ToLower()) /grant "NT SERVICE\${name}:(OI)(CI)M" | Out-Null
         $svcEnv = @('ASPNETCORE_ENVIRONMENT=' + $(if ($s -eq 'User' -and $authMode -eq 'DevToken') { 'Development' } else { 'Production' }), "ASPNETCORE_CONTENTROOT=$cur")
@@ -192,7 +192,7 @@ foreach ($s in 'Agent', 'User') {
         catch {
             Write-Host "[ATM360 dev server] $name did not start: $($_.Exception.Message)" -ForegroundColor Red
             Write-Host '--- recent Application log entries for the service ---'
-            try { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 40 -ErrorAction Stop | Where-Object { $_.ProviderName -match 'ATM360|\.NET Runtime|Application Error|Service Control' -or $_.Message -match 'ATM360' } | Select-Object -First 6 | ForEach-Object { Write-Host ("[{0}] {1}: {2}" -f $_.TimeCreated, $_.ProviderName, ($_.Message -split "`n" | Select-Object -First 8) -join ' ') } } catch { Write-Host "(could not read the event log: $($_.Exception.Message))" }
+            try { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 40 -ErrorAction Stop | Where-Object { $_.ProviderName -match 'ATM360|\.NET Runtime|Application Error|Service Control' -or $_.Message -match 'ATM360' } | Select-Object -First 6 | ForEach-Object { $m = (($_.Message -split "`n") | Select-Object -First 12) -join ' '; Write-Host ("[{0}] {1}: {2}" -f $_.TimeCreated, $_.ProviderName, $m) } } catch { Write-Host "(could not read the event log: $($_.Exception.Message))" }
             Get-ChildItem (Join-Path $logRoot $s.ToLower()) -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | ForEach-Object { Write-Host "--- tail of $($_.FullName) ---"; Get-Content $_.FullName -Tail 25 }
             throw } }
 }
