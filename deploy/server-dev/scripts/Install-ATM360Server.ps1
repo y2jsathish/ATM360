@@ -142,7 +142,7 @@ if ($DeployDatabase) {
         Do-Step "register DN200V-LAB01 and its five devices (CSV copied to $CsvDirectory)" {
             Copy-Item (Join-Path $PackagePath 'configuration/atms.dn200v.csv') (Join-Path $CsvDirectory 'atms.csv') -Force; Copy-Item (Join-Path $PackagePath 'configuration/devices.dn200v.csv') (Join-Path $CsvDirectory 'devices.csv') -Force
             # sqlcmd -v mangles values with spaces on Windows; BulkOptions and CsvDirectory travel as environment variables (scripting variables) instead.
-            $env:CsvDirectory = $CsvDirectory; $env:BulkOptions = ", CODEPAGE = '65001'"
+            $env:CsvDirectory = $CsvDirectory; $env:BulkOptions = ", CODEPAGE = ''65001''"   # doubled quotes: it is spliced into a quoted SQL string
             try { & sqlcmd @sqlArgs -v "DatabaseName=$($par.Database)" 'DryRun=0' -i (Join-Path $PackagePath 'database/deploy-sql/Register-Atms.sql'); if ($LASTEXITCODE) { throw 'Register-Atms.sql failed.' } }
             finally { Remove-Item Env:\CsvDirectory, Env:\BulkOptions -ErrorAction SilentlyContinue } }
     }
