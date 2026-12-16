@@ -180,7 +180,7 @@ foreach ($s in 'Agent', 'User') {
         foreach ($d in @(Get-Command dotnet.exe -All -ErrorAction SilentlyContinue)) {
             $rt = & $d.Source --list-runtimes 2>$null
             if (($rt -match '^Microsoft\.AspNetCore\.App 10\.') -and ($rt -match '^Microsoft\.NETCore\.App 10\.')) { $dotnetRoot = Split-Path $d.Source -Parent; break } }
-        if (-not $dotnetRoot) { throw 'No dotnet.exe with both Microsoft.NETCore.App 10 and Microsoft.AspNetCore.App 10 was found. Install the ASP.NET Core Runtime 10 (winget install Microsoft.DotNet.AspNetCore.10), then run this setup again.' }
+        if (-not $dotnetRoot) { throw 'No dotnet.exe with both Microsoft.NETCore.App 10 and Microsoft.AspNetCore.App 10 was found. Install both: winget install Microsoft.DotNet.Runtime.10 and winget install Microsoft.DotNet.AspNetCore.10, then run this setup again.' }
         if ($dotnetRoot -like "$env:USERPROFILE*") { Write-Warning "The .NET 10 runtime is under your user profile ($dotnetRoot); the service account may not be able to read it. Prefer a machine-wide install in C:\Program Files\dotnet." }
         $envName = if ($s -eq 'User' -and $authMode -eq 'DevToken') { 'Development' } else { 'Production' }
         $svcEnv = @("DOTNET_ROOT=$dotnetRoot", "ASPNETCORE_ENVIRONMENT=$envName", "ASPNETCORE_CONTENTROOT=$cur")   # (a comma binds tighter than +, so no string concatenation here)

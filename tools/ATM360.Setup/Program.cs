@@ -77,7 +77,7 @@ internal static class Program
         Check("Windows PowerShell 5.1 (powershell.exe)", ps5 != null, "Part of Windows.", problems);
         Check("PowerShell 7 (pwsh.exe), for the certificate script", ps7 != null, "Install it: winget install Microsoft.PowerShell", problems);
         Check("sqlcmd", sqlcmd != null, "Install the SQL Server command line utilities (winget install Microsoft.SqlCmd).", problems);
-        Check("ASP.NET Core 10 runtime", hasAspNet10, "Install the ASP.NET Core Runtime 10 (Hosting Bundle is not needed): winget install Microsoft.DotNet.AspNetCore.10", problems);
+        Check("ASP.NET Core 10 runtime", hasAspNet10, "Install both runtimes (Hosting Bundle is not needed): winget install Microsoft.DotNet.Runtime.10   and   winget install Microsoft.DotNet.AspNetCore.10", problems);
         if (problems.Count > 0)
         {
             Console.WriteLine("\nInstall the missing items above, then run this setup again. Nothing was changed.");
