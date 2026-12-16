@@ -16,7 +16,27 @@ internal static class Program
 
     private static int Main(string[] args)
     {
-        var package = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+        int rc;
+        try { rc = RunSetup(args); }
+        catch (Exception e)
+        {
+            Console.WriteLine("\nERROR: setup stopped unexpectedly: " + e.Message);
+            Log("EXCEPTION " + e);
+            rc = 1;
+        }
+        // Keep the window open so the result can be read when the exe was started by double-click.
+        if (!assumeYes && !Console.IsInputRedirected)
+        {
+            Console.WriteLine($"\nSetup ended with code {rc}. Press Enter to close this window.");
+            Console.ReadLine();
+        }
+        return rc;
+    }
+
+    private static int RunSetup(string[] args)
+    {
+        var package = Path.GetFullPath(AppContext.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar);
+        if (package.EndsWith(':')) package += Path.DirectorySeparatorChar;   // a drive root such as D:\ must keep its backslash
         string? hostArg = null, sqlArg = null;
         var dryRunOnly = false;
         for (var i = 0; i < args.Length; i++)
@@ -52,6 +72,7 @@ internal static class Program
         var runtimes = Capture(Find("dotnet.exe") ?? "dotnet", "--list-runtimes").output;
         var hasAspNet10 = runtimes.Split('\n').Any(l => l.StartsWith("Microsoft.AspNetCore.App 10.", StringComparison.Ordinal));
         var problems = new List<string>();
+        Log($"powershell={ps5} pwsh={ps7} sqlcmd={sqlcmd} aspnet10={hasAspNet10}");
         Check("Windows PowerShell 5.1 (powershell.exe)", ps5 != null, "Part of Windows.", problems);
         Check("PowerShell 7 (pwsh.exe), for the certificate script", ps7 != null, "Install it: winget install Microsoft.PowerShell", problems);
         Check("sqlcmd", sqlcmd != null, "Install the SQL Server command line utilities (winget install Microsoft.SqlCmd).", problems);
