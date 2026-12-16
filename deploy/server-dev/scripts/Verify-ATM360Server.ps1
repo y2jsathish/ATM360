@@ -60,7 +60,7 @@ if ($script:IsWin) {
     $cert = Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.Subject -eq "CN=$($par.ServerCertSubject)" -and $_.HasPrivateKey } | Sort-Object NotAfter -Descending | Select-Object -First 1
     Add 'CERT-001' ([bool]$cert -and $cert.NotAfter -gt (Get-Date).AddDays(14)) $(if ($cert) { "Server certificate $($cert.Thumbprint) expires $($cert.NotAfter.ToString('yyyy-MM-dd')) (needs more than 14 days)." } else { "No server certificate CN=$($par.ServerCertSubject) with a private key in LocalMachine\My." })
     if ($cert) { Add 'CERT-002' ($cert.Verify() -or [bool](Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Subject -like '*ATM360 DEV CA*' })) 'The server certificate chains to a trusted root (or the DEV CA is trusted).' -Warn }
-    foreach ($proto in 'TLS 1.0', 'TLS 1.1') { $k = "HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols\$proto\Server"; $en = (Get-ItemProperty $k -ErrorAction SilentlyContinue).Enabled; Add "TLS-$proto" ($null -ne $en -and $en -eq 0) "$proto is disabled." -Warn }
+    foreach ($proto in 'TLS 1.0', 'TLS 1.1') { $k = "HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols\$proto\Server"; $ip = Get-ItemProperty $k -ErrorAction SilentlyContinue; $en = if ($ip -and $ip.PSObject.Properties['Enabled']) { $ip.Enabled } else { $null }; Add "TLS-$proto" ($null -ne $en -and $en -eq 0) "$proto is disabled." -Warn }
 } else { Skip 'WIN' 'not Windows, so services, certificate store and Schannel were not checked' }
 
 # ---- database
