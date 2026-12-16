@@ -196,12 +196,15 @@ foreach ($s in 'Agent', 'User') {
         else { throw "Could not find the private key file of the server certificate (key name '$keyName'), so NT SERVICE\$name could not be given read access. Without it the site cannot start." }
         if ($OpenFirewall) { New-NetFirewallRule -DisplayName "ATM360 $s site" -Direction Inbound -Protocol TCP -LocalPort $port[$s] -Action Allow -ErrorAction SilentlyContinue | Out-Null }
         Get-ChildItem (Join-Path $root 'releases') -Directory | Sort-Object CreationTime -Descending | Select-Object -Skip $KeepReleases | Remove-Item -Recurse -Force
+        # The first start of a freshly copied program can miss Windows' 30 s limit (virus scanner, cold caches), and Windows then kills it.
+        # The second start is fast, so try up to three times before failing.
         $started = $false
-        try { Start-Service $name -ErrorAction Stop; $started = $true }
-        catch {
-            # The first start of a freshly copied 40 MB program can take longer than the 30 s Windows waits (virus scanner, JIT). Give it up to 2 more minutes.
-            Write-Host "[ATM360 dev server] $name did not report back within 30 s; waiting up to 2 more minutes..." -ForegroundColor Yellow
-            foreach ($i in 1..24) { Start-Sleep -Seconds 5; if ((Get-Service $name).Status -eq 'Running') { $started = $true; break } } }
+        foreach ($attempt in 1..3) {
+            try { Start-Service $name -ErrorAction Stop; $started = $true; break }
+            catch {
+                Write-Host "[ATM360 dev server] $name start attempt $attempt of 3 did not succeed ($($_.Exception.Message))." -ForegroundColor Yellow
+                Start-Sleep -Seconds 5
+                if ((Get-Service $name).Status -eq 'Running') { $started = $true; break } } }
         if (-not $started) {
             Write-Host "[ATM360 dev server] $name did not reach the Running state." -ForegroundColor Red
             Write-Host '--- recent Application log entries for the service ---'
