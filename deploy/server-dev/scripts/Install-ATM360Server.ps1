@@ -40,6 +40,7 @@ param(
     [string]$DataPath, [string]$LogPath, [string]$BackupFile,
     [switch]$RegisterDn200v, [string]$CsvDirectory,
     [switch]$OpenFirewall,
+    [switch]$FullSizeDatabaseFiles,   # default: small DEV files (64 MB start, 64 MB growth). The production sizes (about 46 GB) do not fit SQL Server Express (10 GB limit).
     [int]$KeepReleases = 3,
     [switch]$DryRun
 )
@@ -113,6 +114,12 @@ if ($DeployDatabase) {
     if ($par.SqlTrustServerCertificate -eq 'True') { $db.TrustServerCertificate = $true }
     if ($mode -eq 'Create' -or $DryRun) { if (-not $DataPath -or -not $LogPath) { throw 'A new database needs -DataPath and -LogPath (folders on the SQL Server, with a trailing backslash).' }; $db.DataPath = $DataPath; $db.LogPath = $LogPath }
     if ($mode -eq 'Upgrade') { if (-not $BackupFile) { throw 'Upgrading an existing database needs -BackupFile (a path on the SQL Server): it is the rollback point.' }; $db.BackupFile = $BackupFile; $state.dbBackup = $BackupFile }
+    if (-not $FullSizeDatabaseFiles) { $db.DevSmallFiles = $true }
+    if (-not $DryRun) {
+        # SQL Server Express has no SQL Agent, so the maintenance jobs of 09_Agent_Jobs.sql could never run there.
+        $edition = & sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT CAST(SERVERPROPERTY('EngineEdition') AS int)" 2>$null | Where-Object { $_ -match '^\d+$' } | Select-Object -First 1
+        if ($edition -eq '4') { $db.SkipAgentJobs = $true; Write-Host '[ATM360 dev server] SQL Server Express detected: SQL Agent jobs (09_Agent_Jobs.sql) are skipped; partition maintenance and retention must be run by hand or by the Windows Task Scheduler.' -ForegroundColor Yellow }
+    }
     if ($DryRun) { $db.DryRun = $true }
     Step "database ($mode): Deploy-Database.ps1 $(($db.GetEnumerator() | Sort-Object Name | ForEach-Object { "-$($_.Name) $($_.Value)" }) -join ' ')" -DryRun:$DryRun
     & (Join-Path $PackagePath 'database/Deploy-Database.ps1') @db

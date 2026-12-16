@@ -63,8 +63,10 @@ function Write-Journal([string]$Journal, [string]$Outcome, [string]$File) {
     Add-Content -LiteralPath $Journal -Value $line
 }
 
-function Assert-EnvironmentRules([string]$Environment, [switch]$IncludeDevSeed, [switch]$SkipBackup, [string]$Mode, [switch]$DevOnlyOptions, [switch]$TrustServerCertificate) {
-    if ($DevOnlyOptions -and $Environment -ne 'Dev') { throw "-DevSmallFiles, -SkipAgentJobs and -SkipVerify are for Dev only, not $Environment." }
+function Assert-EnvironmentRules([string]$Environment, [switch]$IncludeDevSeed, [switch]$SkipBackup, [string]$Mode, [switch]$DevOnlyOptions, [switch]$TrustServerCertificate, [switch]$SmallFiles, [switch]$NoAgentJobs) {
+    if ($DevOnlyOptions -and $Environment -ne 'Dev') { throw "-SkipVerify is for Dev only, not $Environment." }
+    if ($SmallFiles -and $Environment -notin @('Dev', 'Lab')) { throw "-DevSmallFiles is allowed in Dev and Lab only, not $Environment. Production databases are pre-sized (SQL Server Express cannot host them: its limit is 10 GB per database)." }
+    if ($NoAgentJobs -and $Environment -notin @('Dev', 'Lab')) { throw "-SkipAgentJobs is allowed in Dev and Lab only, not $Environment. Without the jobs, partition maintenance and retention do not run." }
     if ($TrustServerCertificate -and $Environment -notin @('Dev', 'Lab')) { throw "-TrustServerCertificate is allowed in Dev and Lab only, not $Environment. Install a trusted certificate on the SQL Server instead." }
     if ($IncludeDevSeed -and $Environment -ne 'Dev') { throw "The sample data (10_Sample_Data_DEV_ONLY.sql) is fictional and is allowed in Dev only, not in $Environment." }
     if ($SkipBackup -and $Environment -in @('Uat', 'Production')) { throw "-SkipBackup is not allowed in $Environment. An upgrade without a backup has no rollback." }
