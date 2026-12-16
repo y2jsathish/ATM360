@@ -22,3 +22,7 @@ Short timers are needed so connectivity changes inside a minute. In the user-sit
 3. Stop the agent service: Silent then Disconnected on the dashboard. Start it: Connected and buffered events arrive in order with no duplicates.
 4. Open the receipt printer cover or remove paper (no cash handling): PaperOut/PaperLow condition and alert, then recovery.
 5. Do **not** run financial transactions or remote commands.
+
+## Running the replay on the installed server
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-ReplayOnThisServer.ps1` from an elevated window (needs PowerShell 7 for the replay itself).
+It adds short status timers to the user site, runs `tests\Invoke-DN200VEndToEnd.ps1`, and restores the normal timers. Machine-side steps for the real ATM: `docs\DN200V-AGENT-SETUP.md`.

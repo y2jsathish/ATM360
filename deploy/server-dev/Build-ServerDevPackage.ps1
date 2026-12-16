@@ -55,6 +55,7 @@ Run 'stage scripts, configuration, SQL, certificates template, tests, docs' {
     foreach ($d in 'scripts', 'configuration', 'sql', 'certificates-template') { Copy-Item (Join-Path $PSScriptRoot $d) (Join-Path $pkg $d) -Recurse }
     New-Item -ItemType Directory -Force -Path (Join-Path $pkg 'tests\fixtures'), (Join-Path $pkg 'workers'), (Join-Path $pkg 'docs') | Out-Null
     Copy-Item (Join-Path $repo 'tests\e2e\Invoke-DN200VEndToEnd.ps1') (Join-Path $pkg 'tests')
+    Copy-Item (Join-Path $repo 'deploy\dev\New-DevToken.ps1') (Join-Path $pkg 'scripts')   # used by Invoke-ReplayOnThisServer.ps1
     Copy-Item (Join-Path $repo 'tests\ATM.Api.Tests\Fixtures\*.json') (Join-Path $pkg 'tests\fixtures')
     Copy-Item (Join-Path $PSScriptRoot 'docs\*') (Join-Path $pkg 'docs') -Recurse
     Move-Item (Join-Path $pkg 'docs\WORKERS-README.md') (Join-Path $pkg 'workers\README.md')
