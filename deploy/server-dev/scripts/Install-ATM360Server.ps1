@@ -109,6 +109,10 @@ $state = [ordered]@{ version = $version; installedUtc = [DateTime]::UtcNow.ToStr
 if ($DeployDatabase) {
     $exists = $false
     if (-not $DryRun) { $exists = [bool](& sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT DB_ID('$($par.Database)')" 2>$null | Where-Object { $_ -match '^\d+$' }) }
+    if ($exists -and -not $DryRun) {
+        $built = [bool](& sqlcmd -S $par.SqlServer -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT OBJECT_ID(N'[$($par.Database)].ref.DeviceClass')" 2>$null | Where-Object { $_ -match '^\d+$' })
+        if (-not $built) { throw "A database named '$($par.Database)' exists on $($par.SqlServer) but is not an ATM360 database (an earlier install stopped part-way). Drop it and run this again:`n  sqlcmd -S `"$($par.SqlServer)`" -E -C -Q `"ALTER DATABASE [$($par.Database)] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$($par.Database)]`"" }
+    }
     $mode = if ($exists) { 'Upgrade' } else { 'Create' }
     $db = @{ Mode = $mode; Environment = 'Lab'; Server = [string]$par.SqlServer; DatabaseName = [string]$par.Database; AgentSiteLogin = "NT SERVICE\$($svc.Agent)"; UserSiteLogin = "NT SERVICE\$($svc.User)"; WorkerLogin = "NT SERVICE\$($svc.User)"; LoginKind = 'WINDOWS' }
     if ($par.SqlTrustServerCertificate -eq 'True') { $db.TrustServerCertificate = $true }
