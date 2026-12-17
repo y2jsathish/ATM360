@@ -52,6 +52,7 @@ Run 'publish ATM360-AtmCheck.exe for the ATM (win-x64, self-contained single fil
     & dotnet publish (Join-Path $repo 'tools\ATM360.AtmCheck\ATM360.AtmCheck.csproj') -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:SatelliteResourceLanguages=en "-p:Version=$($Version -replace '-.*$')" -o $atmTmp --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish ATM360.AtmCheck failed.' }
     New-Item -ItemType Directory -Force -Path (Join-Path $pkg 'atm-tools') | Out-Null
+    Copy-Item (Join-Path $repo 'deploy\atm\Update-Atm360AgentFiles.ps1') (Join-Path $pkg 'atm-tools')
     Copy-Item (Join-Path $atmTmp 'ATM360-AtmCheck.exe') (Join-Path $pkg 'atm-tools\ATM360-AtmCheck.exe'); Remove-Item $atmTmp -Recurse -Force
 }
 Run 'build the database package (deploy\database\Build-DatabasePackage.ps1)' {

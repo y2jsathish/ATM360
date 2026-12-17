@@ -19,6 +19,12 @@ public sealed class TransportOptions
 
     public string CertificateStoreName { get; set; } = "My";
 
+    /// <summary>
+    /// Whether the agent checks the server certificate chain for revocation: Online (default, production), Offline (cached lists only) or NoCheck.
+    /// NoCheck exists for a lab whose private CA publishes no revocation list; chain, name and expiry validation stay on. Do not use it in production.
+    /// </summary>
+    public string RevocationCheck { get; set; } = "Online";
+
     /// <summary>Events per request. Shrinks automatically if the server rejects a batch, and grows back.</summary>
     public int BatchSize { get; set; } = 200;
 
@@ -79,6 +85,11 @@ public sealed class TransportOptions
         if (!Enum.TryParse<System.Security.Cryptography.X509Certificates.StoreName>(CertificateStoreName, true, out _))
         {
             errors.Add("Transport:CertificateStoreName is not a valid store name.");
+        }
+
+        if (!Enum.TryParse<System.Security.Cryptography.X509Certificates.X509RevocationMode>(RevocationCheck, true, out _))
+        {
+            errors.Add("Transport:RevocationCheck must be Online, Offline or NoCheck.");
         }
 
         if (BatchSize is < 1 or > 1000)

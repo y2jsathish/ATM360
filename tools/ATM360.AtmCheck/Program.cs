@@ -133,20 +133,20 @@ internal static class Program
         }
         catch (Exception e) { Bad("tcp port", $"Cannot connect to {host}:{port} ({Inner(e)}). Check the server firewall rule \"ATM360 Agent site\" and any network firewall."); return; }
         // 5 mutual TLS handshake + clock
-        TlsProbe(host, port, client);
+        TlsProbe(host, port, client, Enum.TryParse<X509RevocationMode>(cfg?.Revocation, true, out var rm) ? rm : X509RevocationMode.Online);
     }
 
-    private static void TlsProbe(string host, int port, X509Certificate2? client)
+    private static void TlsProbe(string host, int port, X509Certificate2? client, X509RevocationMode revocation)
     {
         try
         {
             using var tcp = new TcpClient(); tcp.ConnectAsync(host, port).Wait(5000);
             using var ssl = new SslStream(tcp.GetStream(), false);
-            var opts = new SslClientAuthenticationOptions { TargetHost = host, ClientCertificates = client is null ? null : new X509CertificateCollection { client }, CertificateRevocationCheckMode = X509RevocationMode.NoCheck };
+            var opts = new SslClientAuthenticationOptions { TargetHost = host, ClientCertificates = client is null ? null : new X509CertificateCollection { client }, CertificateRevocationCheckMode = revocation };
             // default validation = Windows chain + name check; nothing is disabled
             ssl.AuthenticateAsClientAsync(opts).Wait(8000);
             var sc = ssl.RemoteCertificate is null ? "?" : new X509Certificate2(ssl.RemoteCertificate).Subject;
-            Ok("server certificate", $"trusted and matches {host} ({sc}); TLS {ssl.SslProtocol}");
+            Ok("server certificate", $"trusted and matches {host} ({sc}); TLS {ssl.SslProtocol}; revocation check: {revocation} (same as the agent)");
             if (client is null) { Warn("mutual TLS", "skipped: no usable client certificate"); return; }
             var req = Encoding.ASCII.GetBytes($"GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
             ssl.Write(req); ssl.Flush();
@@ -167,6 +167,9 @@ internal static class Program
         catch (Exception e)
         {
             var m = Inner(e);
+            if (m.Contains("Revocation", StringComparison.OrdinalIgnoreCase))
+                Bad("revocation check", m + ". The DEV CA publishes no revocation list, so the agent cannot confirm the server certificate. LAB fix: update the agent with Update-Atm360AgentFiles.ps1 -SetRevocationNoCheck (Transport.RevocationCheck = NoCheck). Production keeps Online and needs a CRL/OCSP.");
+            else
             Bad("TLS handshake", m + (m.Contains("certificate", StringComparison.OrdinalIgnoreCase) || m.Contains("authentication", StringComparison.OrdinalIgnoreCase)
                 ? ". If the server certificate is untrusted: import dev-ca.crt into LocalMachine\\Root and use the server name, not an IP. If the server refused this ATM: check CN, CA and the registered terminal id."
                 : ""));
@@ -219,7 +222,7 @@ internal static class Program
     }
 
     // ---------------------------------------------------------------- helpers
-    private sealed record Cfg(bool Enabled, string? Url, string? Terminal, string? Thumbprint, string? Host, int? Port);
+    private sealed record Cfg(bool Enabled, string? Url, string? Terminal, string? Thumbprint, string? Host, int? Port, string Revocation);
     private static Cfg? ReadConfig()
     {
         try
@@ -227,7 +230,7 @@ internal static class Program
             if (!File.Exists(ConfigPath)) return null;
             var t = JsonNode.Parse(File.ReadAllText(ConfigPath))?["Transport"]; if (t is null) return null;
             var url = (string?)t["ServerUrl"]; Uri.TryCreate(url, UriKind.Absolute, out var u);
-            return new Cfg((bool?)t["Enabled"] ?? false, url, (string?)t["TerminalId"], (string?)t["CertificateThumbprint"], u?.Host, u?.Port);
+            return new Cfg((bool?)t["Enabled"] ?? false, url, (string?)t["TerminalId"], (string?)t["CertificateThumbprint"], u?.Host, u?.Port, (string?)t["RevocationCheck"] ?? "Online");
         }
         catch (Exception e) { Log("config read: " + e.Message); return null; }
     }

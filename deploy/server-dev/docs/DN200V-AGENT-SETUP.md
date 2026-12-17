@@ -74,6 +74,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\Claude\ATM360\ATM360-
 and in SQL: `SELECT * FROM core.Heartbeat;` should show `LastSeenUtc` within the last minute, and the dashboard shows DN200V-LAB01 InService with five devices.
 Then run the manual steps in `E2E-TEST-CHECKLIST.md` ("Real ATM"): stop the agent service, watch Silent then Disconnected, start it, watch recovery. **Do not run any cash or financial transaction for this test**; ATM360 sends no transaction or remote commands and the server never talks to XFS hardware.
 
+## 5b. Lab only: the revocation check
+The agent checks the server certificate for revocation (`Transport.RevocationCheck`, default `Online`). The DEV CA publishes no revocation list, so with the default the agent logs
+`Sending failed (... RevocationStatusUnknown)` and delivers nothing. This was seen on the first real DN200V run. Agent builds before 0.3.1 have no such setting.
+For this lab: update the agent files with `atm-tools\Update-Atm360AgentFiles.ps1 -SourcePath <folder with the 0.3.1 agent files> -SetRevocationNoCheck`
+(backup first, automatic restore if the new agent does not start, settings and queued events untouched). `NoCheck` still validates the chain, the host name and the expiry.
+**Production must keep `Online` and the CA must publish a CRL or OCSP.** `ATM360-AtmCheck.exe` now probes with the same revocation mode the agent is configured for.
+
 ## 6. What to expect and known limits
 * Agent 0.3.0 does **not** publish CIM cash-unit snapshots. Cash data (units 5/8/9/10) is proven by the replay only; the real ATM will show device status and heartbeats, not cash levels.
 * With the status timers at their normal values the ATM turns Silent/Disconnected after minutes, not seconds.

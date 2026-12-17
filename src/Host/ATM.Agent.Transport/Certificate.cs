@@ -48,6 +48,10 @@ public static class ClientCertificate
         return cert;
     }
 
+    /// <summary>Online unless the configuration says otherwise; an unknown value is rejected by <see cref="TransportOptions.Validate"/> and falls back to the strict mode here.</summary>
+    public static X509RevocationMode ParseRevocationMode(string? value) =>
+        Enum.TryParse<X509RevocationMode>(value, true, out var m) ? m : X509RevocationMode.Online;
+
     /// <summary>The HTTP client the agent uses in production: TLS 1.2 or 1.3, the machine's trust store for the server (never disabled), our client certificate.</summary>
     public static HttpClient CreateHttpClient(TransportOptions o, X509Certificate2 certificate)
     {
@@ -57,7 +61,7 @@ public static class ClientCertificate
             {
                 ClientCertificates = [certificate],
                 EnabledSslProtocols = System.Security.Authentication.SslProtocols.Tls12 | System.Security.Authentication.SslProtocols.Tls13,
-                CertificateRevocationCheckMode = X509RevocationMode.Online,
+                CertificateRevocationCheckMode = ParseRevocationMode(o.RevocationCheck),
             },
             PooledConnectionLifetime = TimeSpan.FromMinutes(10),   // pick up a renewed certificate and DNS changes
             ConnectTimeout = TimeSpan.FromSeconds(15),
