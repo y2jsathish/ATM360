@@ -47,6 +47,7 @@ public sealed class PushLibrary(string folder, long maxBytes)
         try
         {
             long written = 0;
+            var tooLarge = false;
             await using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
                 var buf = new byte[81920];
@@ -54,11 +55,13 @@ public sealed class PushLibrary(string folder, long maxBytes)
                 while ((n = await content.ReadAsync(buf, ct)) > 0)
                 {
                     written += n;
-                    if (written > maxBytes) { return Abandon(tmp, LibraryOutcome.TooLarge); }
+                    if (written > maxBytes) { tooLarge = true; break; }
                     await fs.WriteAsync(buf.AsMemory(0, n), ct);
                 }
             }
 
+            // The file handle is closed here, so Windows lets the temporary file be deleted.
+            if (tooLarge) { return Abandon(tmp, LibraryOutcome.TooLarge); }
             if (written == 0) { return Abandon(tmp, LibraryOutcome.Empty); }
             var sha = await Hex.Sha256FileAsync(tmp, ct);
             File.Move(tmp, final, overwrite: false);
