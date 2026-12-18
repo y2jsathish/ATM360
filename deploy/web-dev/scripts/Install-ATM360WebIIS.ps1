@@ -70,7 +70,10 @@ if ($AuthMode -eq 'DevToken' -and -not $DevTokenFile -and -not $DryRun) { throw 
 if ($AuthMode -eq 'Entra' -and -not ($EntraAuthority -and $EntraClientId -and $EntraApiScope)) { throw 'Entra mode needs -EntraAuthority, -EntraClientId and -EntraApiScope.' }
 if (-not $DryRun) {
     if (-not (Test-Path "$env:ProgramFiles\IIS\Asp.Net Core Module\V2\aspnetcorev2.dll")) { throw 'ASP.NET Core Hosting Bundle (ASP.NET Core Module V2) is not installed.' }
-    if (-not (Get-WindowsOptionalFeature -Online -FeatureName IIS-WebSockets -ErrorAction SilentlyContinue | Where-Object State -eq 'Enabled')) { throw 'Enable the IIS WebSocket Protocol feature (Blazor and SignalR need it).' }
+    $ws = $false
+    if (Get-Command Get-WindowsFeature -ErrorAction SilentlyContinue) { $ws = [bool](Get-WindowsFeature Web-WebSockets -ErrorAction SilentlyContinue | Where-Object Installed) }
+    if (-not $ws) { $ws = [bool](Get-WindowsOptionalFeature -Online -FeatureName IIS-WebSockets -ErrorAction SilentlyContinue | Where-Object State -eq 'Enabled') }
+    if (-not $ws) { throw 'Enable the IIS WebSocket Protocol feature (Blazor and SignalR need it). Windows Server: Install-WindowsFeature Web-WebSockets. Windows 10/11: Enable-WindowsOptionalFeature -Online -FeatureName IIS-WebSockets -All.' }
     $cert = Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.Subject -like "*$CertSubject*" -and $_.NotAfter -gt (Get-Date) } | Sort-Object NotAfter -Descending | Select-Object -First 1
     if (-not $cert) { throw "No valid certificate like '*$CertSubject*' in LocalMachine\My." }
     $taken = Get-WebBinding | Where-Object { $_.bindingInformation -match ":${Port}:" -and $_.ItemXPath -notmatch "name='$name'" }
