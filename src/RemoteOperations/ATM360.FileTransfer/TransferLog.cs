@@ -26,6 +26,9 @@ public interface ITransferLog
     Task FinishAsync(Guid transferId, TransferState state, string? sha256, string? error, DateTimeOffset now, CancellationToken ct);
 
     Task<IReadOnlyList<TransferRecord>> ListAsync(string? terminalId, int take, CancellationToken ct);
+
+    /// <summary>Marks transfers still Running or Pending that have not moved since <paramref name="idleSince"/> as Failed ("abandoned"). Returns how many. Completed and canceled rows are never touched.</summary>
+    Task<int> SweepAbandonedAsync(DateTimeOffset idleSince, DateTimeOffset now, CancellationToken ct);
 }
 
 public sealed class InMemoryTransferLog : ITransferLog
@@ -71,6 +74,21 @@ public sealed class InMemoryTransferLog : ITransferLog
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<int> SweepAbandonedAsync(DateTimeOffset idleSince, DateTimeOffset now, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            var n = 0;
+            foreach (var r in _rows.Values.Where(r => r.State is TransferState.Running or TransferState.Pending && r.UpdatedUtc < idleSince).ToList())
+            {
+                _rows[r.TransferId] = r with { State = TransferState.Failed, Error = "Abandoned: no progress.", UpdatedUtc = now, CompletedUtc = now };
+                n++;
+            }
+
+            return Task.FromResult(n);
+        }
     }
 
     public Task<IReadOnlyList<TransferRecord>> ListAsync(string? terminalId, int take, CancellationToken ct)

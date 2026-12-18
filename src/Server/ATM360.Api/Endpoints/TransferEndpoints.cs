@@ -18,6 +18,9 @@ public sealed class FileTransferServerOptions
 
     public int MaxChunkKilobytes { get; set; } = 4096;
 
+    /// <summary>A transfer with no progress for this long is marked Failed by the sweeper. Keep it longer than the command timeout (30 minutes).</summary>
+    public int AbandonedAfterMinutes { get; set; } = 90;
+
     /// <summary>Absolute folder of files that <c>file.push</c> may send. Filled by administrators on the server; there is no upload through the portal. Empty turns push off.</summary>
     public string OutboundPath { get; set; } = string.Empty;
 }
@@ -41,6 +44,7 @@ public static class TransferEndpoints
         if (o.OutboundPath.Length > 0 && !Path.IsPathRooted(o.OutboundPath)) { throw new InvalidOperationException("FileTransfer:OutboundPath must be an absolute directory when set."); }
         services.AddSingleton(o);
         services.AddSingleton<ITransferLog>(string.IsNullOrWhiteSpace(connectionString) ? new InMemoryTransferLog() : new SqlTransferLog(connectionString));
+        services.AddHostedService<TransferSweeper>();
         services.AddSingleton(new TransferHost(Path.Combine(o.StorePath, "received"), o.MaxFileMegabytes * 1024L * 1024));
         return true;
     }
@@ -180,5 +184,29 @@ public static class TransferEndpoints
         var terminal = h.User.FindFirstValue(IngestEndpoints.TerminalClaim) ?? string.Empty;
         var c = terminal.Length == 0 ? null : await store.GetAsync(id, ct);
         return c is { State: CommandState.Executing } && string.Equals(c.Type, type, StringComparison.Ordinal) && string.Equals(c.TerminalId, terminal, StringComparison.Ordinal) ? (c, null) : (null, ReadEndpoints.NotFound());
+    }
+}
+
+/// <summary>Closes transfers the agent abandoned so the history does not show them as running forever. Never touches completed or canceled rows.</summary>
+public sealed class TransferSweeper(ITransferLog log, FileTransferServerOptions options, TimeProvider time, ILogger<TransferSweeper> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                var now = time.GetUtcNow();
+                var n = await log.SweepAbandonedAsync(now.AddMinutes(-Math.Max(35, options.AbandonedAfterMinutes)), now, stoppingToken);
+                if (n > 0) { logger.LogInformation("{Count} abandoned file transfers were marked failed.", n); }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning("The transfer sweep failed: {Type}.", ex.GetType().Name);
+            }
+
+            try { await Task.Delay(TimeSpan.FromMinutes(5), time, stoppingToken); }
+            catch (OperationCanceledException) { break; }
+        }
     }
 }

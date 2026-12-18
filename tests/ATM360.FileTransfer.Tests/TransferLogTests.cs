@@ -67,3 +67,31 @@ public class TransferLogTests
         Assert.Single(await log.ListAsync("ATM2", 10, default));
     }
 }
+
+public class TransferSweepTests
+{
+    private static readonly DateTimeOffset T0 = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    private static TransferRecord R(Guid id, DateTimeOffset at) => new(id, id, 1, "ATM1", TransferDirection.AtmToServer, "Logs", "a.log", 1000, 512, 0, "abc", TransferState.Pending, 0, at, at, null, null);
+
+    [Fact]
+    public async Task Only_idle_running_transfers_are_failed_and_finished_ones_are_left_alone()
+    {
+        var log = new InMemoryTransferLog();
+        var idle = Guid.NewGuid();
+        var fresh = Guid.NewGuid();
+        var done = Guid.NewGuid();
+        await log.BeginAsync(R(idle, T0), default);
+        await log.BeginAsync(R(fresh, T0.AddHours(2)), default);
+        await log.BeginAsync(R(done, T0), default);
+        await log.FinishAsync(done, TransferState.Completed, "abc", null, T0, default);
+        var n = await log.SweepAbandonedAsync(T0.AddHours(1), T0.AddHours(3), default);
+        Assert.Equal(1, n);
+        var rows = (await log.ListAsync(null, 10, default)).ToDictionary(r => r.TransferId);
+        Assert.Equal(TransferState.Failed, rows[idle].State);
+        Assert.Contains("Abandoned", rows[idle].Error);
+        Assert.Equal(TransferState.Running, rows[fresh].State);
+        Assert.Equal(TransferState.Completed, rows[done].State);
+        Assert.Equal(0, await log.SweepAbandonedAsync(T0.AddHours(1), T0.AddHours(3), default));   // a second sweep finds nothing
+    }
+}

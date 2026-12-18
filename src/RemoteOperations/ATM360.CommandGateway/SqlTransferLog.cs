@@ -62,6 +62,14 @@ public sealed class SqlTransferLog(string connectionString) : ITransferLog
         p.Add(new SqlParameter("@now", now.UtcDateTime));
     }, ct);
 
+    public Task<int> SweepAbandonedAsync(DateTimeOffset idleSince, DateTimeOffset now, CancellationToken ct) => RunAsync(
+        "UPDATE ops.FileTransfer SET State = 5, Error = N'Abandoned: no progress.', UpdatedUtc = @now, CompletedUtc = @now, Version = Version + 1 WHERE State IN (1, 2) AND UpdatedUtc < @idle",
+        p =>
+        {
+            p.Add(new SqlParameter("@now", now.UtcDateTime));
+            p.Add(new SqlParameter("@idle", idleSince.UtcDateTime));
+        }, ct);
+
     public async Task<IReadOnlyList<TransferRecord>> ListAsync(string? terminalId, int take, CancellationToken ct)
     {
         await using var c = new SqlConnection(connectionString);

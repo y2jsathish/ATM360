@@ -1,0 +1,48 @@
+@page "/remote-ops/transfers"
+@attribute [Authorize(Policy = PortalPolicies.Supervisor)]
+@inherits PageBase
+
+<PageTitle>File transfers · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-1">File transfers</MudText>
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
+    History of file copies between ATMs and the server. Files are named by folder id and file name only; server paths are never shown. This page is read-only: copies are requested and approved on the Remote Operations pages. A transfer that makes no progress for a long time is marked Failed as abandoned.
+</MudAlert>
+<MudStack Row="true" Class="mb-2">
+    <MudTextField T="string" Label="Terminal ID" @bind-Value="_terminal" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ApplyAsync">Apply</MudButton>
+</MudStack>
+<ApiBanner Failure="Failure" Message="@(Failure == ApiFailure.NotFound ? "File transfer is not enabled on the ATM360 server." : FailureMessage)" Last="LastGoodUtc" />
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+@if (Failure == ApiFailure.None || _rows.Count > 0)
+{
+    <MudTable Items="_rows" Dense="true" Hover="true" Breakpoint="Breakpoint.None" T="TransferDto" Class="@(Failure != ApiFailure.None ? "stale" : null)">
+        <HeaderContent><MudTh>ATM</MudTh><MudTh>Direction</MudTh><MudTh>File</MudTh><MudTh>Progress</MudTh><MudTh>State</MudTh><MudTh>Attempts</MudTh><MudTh>Started</MudTh><MudTh>Detail</MudTh></HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.TerminalId</MudTd>
+            <MudTd>@(context.Direction == "AtmToServer" ? "ATM to server" : "Server to ATM")</MudTd>
+            <MudTd>@context.RootId / @context.RelativeName</MudTd>
+            <MudTd>@Percent(context)</MudTd>
+            <MudTd><StatusChip Value="@context.State" /></MudTd>
+            <MudTd>@context.Attempts</MudTd>
+            <MudTd>@context.StartedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd>
+            <MudTd>@(context.Error ?? (context.Sha256 is { Length: > 12 } h ? "SHA-256 " + h[..12] + "…" : "-"))</MudTd>
+        </RowTemplate>
+        <NoRecordsContent>No file transfers yet.</NoRecordsContent>
+    </MudTable>
+}
+
+@code {
+    private List<TransferDto> _rows = [];
+    private string? _terminal;
+
+    private static string Percent(TransferDto t) => t.SizeBytes == 0 ? (t.State == "Completed" ? "100%" : "0%") : $"{Math.Min(100, t.ConfirmedOffset * 100 / t.SizeBytes)}% of {t.SizeBytes / 1024.0:0.0} KB";
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var r = await Api.GetTransfersAsync(_terminal, ct);
+        if (r.Ok) { _rows = [.. r.Value!]; }
+        return r.Ok ? null : r;
+    }
+
+    private Task ApplyAsync() => ReloadAsync();
+}
