@@ -39,7 +39,7 @@ public sealed class CashLevelSource(IDeviceStateReader devices, IOptions<Transpo
             _lastOffered = now;
         }
 
-        return new CashLevelReport(now, units);
+        return new CashLevelReport(now, units, options.Value.SendCashSource ? "Live" : null);
     }
 
     public void Delivered(CashLevelReport report)

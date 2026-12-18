@@ -1,5 +1,5 @@
 {
-  "_README": "NOT applied by the server install. Merge into the DN200V agent's appsettings only when you decide to switch transport on (Agent 0.3.0 ships with Transport disabled). The certificate's CN must equal TerminalId, and the certificate must be in LocalMachine\\My on the ATM. Agent 0.3.0 does NOT publish CIM cash units.",
+  "_README": "NOT applied by the server install. Merge into the DN200V agent's appsettings only when you decide to switch transport on (Agent 0.3.0 ships with Transport disabled). The certificate's CN must equal TerminalId, and the certificate must be in LocalMachine\\My on the ATM. Agent 0.3.0 does NOT publish CIM cash units. A newer agent can, but only when you switch it on: PublishCashAcceptorUnits (needs the ATM360.Api update and db/33..34 applied on the server first) and SendCashSource (needs db/34_CashProvenance.sql). Both default to false.",
   "Transport": {
     "Enabled": true,
     "ServerUrl": "https://<server-name>:5001/",
@@ -8,6 +8,8 @@
     "CertificateStoreLocation": "LocalMachine",
     "CertificateStoreName": "My",
     "HeartbeatInterval": "00:00:30",
-    "BatchSize": 200
+    "BatchSize": 200,
+    "PublishCashAcceptorUnits": false,
+    "SendCashSource": false
   }
 }

@@ -1,3 +1,9 @@
+# Test report: agent CIM publishing addendum, read this first
+
+`tests/ATM.Agent.Tests`: **204 passed, 0 failed** (8 new: mapping, drop rules, flags off by default, interval, sender behaviour, HTTP path and body). `tests/ATM.Api.Tests` 275 passed, 133 skipped (SQL). **Not run:** the XFS simulator, the real DN200V, the agent installer. Linux container only.
+
+---
+
 # Test report: 0.4.0-dev addendum (G-08 cash provenance), read this first
 
 Linux container, .NET SDK 10.0.116. Not Windows, not the lab, not SQL Server.

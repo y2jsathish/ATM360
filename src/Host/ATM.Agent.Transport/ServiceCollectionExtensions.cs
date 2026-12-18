@@ -46,8 +46,23 @@ public static class TransportServiceCollectionExtensions
         services.AddSingleton<IHostedService>(sp => new CashLevelSender(
             sp.GetRequiredService<ClientHolder>().Get, sp.GetService<ICashLevelSource>() ?? NoCashLevels.Instance, sp.GetRequiredService<IOptions<TransportOptions>>(),
             sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<CashLevelSender>>()));
+        // CIM cash units (G-08 follow-up): sent only when Transport:PublishCashAcceptorUnits is on and the host supplies them.
+        services.AddSingleton<IHostedService>(sp => new CashAcceptorSender(
+            sp.GetRequiredService<ClientHolder>().Get, sp.GetService<ICashAcceptorSource>() ?? NoCashAcceptor.Instance, sp.GetRequiredService<IOptions<TransportOptions>>(),
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<CashAcceptorSender>>()));
         services.AddHealthChecks().AddCheck<TransportHealthCheck>("transport", tags: ["agent"]);
         return true;
+    }
+
+    private sealed class NoCashAcceptor : ICashAcceptorSource
+    {
+        public static readonly NoCashAcceptor Instance = new();
+
+        public CashAcceptorReport? NextReport(DateTimeOffset now) => null;
+
+        public void Delivered(CashAcceptorReport report)
+        {
+        }
     }
 
     private sealed class NoCashLevels : ICashLevelSource
