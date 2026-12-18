@@ -1,0 +1,37 @@
+@page "/admin"
+@attribute [Authorize(Policy = PortalPolicies.Administrator)]
+@inject PortalOptions Options
+@inject ServerSessionCache Sessions
+
+<PageTitle>Administration · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-2">Administration</MudText>
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">Roles, users and ATM scope are managed in the identity provider and enforced by the ATM360 API on every call. This portal does not define or store roles and has no user or ATM write functions; there is no ATM360 admin API for them yet (gap G-10).</MudAlert>
+<AuthorizeView>
+    <MudText Typo="Typo.h6">Signed-in identity</MudText>
+    <MudSimpleTable Dense="true" Class="mb-3"><tbody>
+        <tr><td>Name</td><td>@context.User.Identity?.Name</td></tr>
+        <tr><td>Roles</td><td>@string.Join(", ", context.User.FindAll(PortalRoles.RoleClaim).Select(c => c.Value))</td></tr>
+        <tr><td>Scope claims</td><td>@string.Join("; ", context.User.Claims.Where(c => c.Type.StartsWith("atm360_") && c.Type != AuthSetup.SessionClaim).Select(c => $"{c.Type}={c.Value}"))</td></tr>
+        <tr><td>Authentication mode</td><td>@Options.Auth.Mode @(context.User.HasClaim("atm360_dev", "true") ? "(DEV token, isolated development only)" : "")</td></tr>
+    </tbody></MudSimpleTable>
+</AuthorizeView>
+<MudText Typo="Typo.h6">Role mapping</MudText>
+<MudTable Items="Roles" Dense="true" Breakpoint="Breakpoint.None" T="string"><HeaderContent><MudTh>ATM360 API role (the only role set)</MudTh><MudTh>Business name</MudTh><MudTh>Rank</MudTh><MudTh>Portal may</MudTh></HeaderContent>
+    <RowTemplate><MudTd>@context</MudTd><MudTd>@PortalRoles.BusinessName(context)</MudTd><MudTd>@PortalRoles.Rank(context)</MudTd><MudTd>@Capability(context)</MudTd></RowTemplate></MudTable>
+<MudText Typo="Typo.h6" Class="mt-3">Portal configuration (no secrets)</MudText>
+<MudSimpleTable Dense="true"><tbody>
+    <tr><td>API base URL</td><td>@Options.Api.BaseUrl</td></tr>
+    <tr><td>Private CA trust file</td><td>@(string.IsNullOrWhiteSpace(Options.Api.TrustedCaFile) ? "none (OS trust store)" : "configured")</td></tr>
+    <tr><td>Refresh default / minimum / stale after</td><td>@Options.Refresh.DefaultSeconds s / @Options.Refresh.MinSeconds s / @Options.Refresh.StaleAfterSeconds s</td></tr>
+    <tr><td>Active signed-in sessions (this node)</td><td>@Sessions.Count</td></tr>
+</tbody></MudSimpleTable>
+
+@code {
+    private static readonly string[] Roles = [PortalRoles.Administrator, PortalRoles.Supervisor, PortalRoles.Operator, PortalRoles.Viewer, PortalRoles.Auditor];
+    private static string Capability(string r) => r switch
+    {
+        PortalRoles.Administrator or PortalRoles.Supervisor => "Everything an Operator may, plus suppress, unsuppress and reopen alerts; system presence",
+        PortalRoles.Operator => "View everything in scope; acknowledge and resolve alerts",
+        _ => "View everything in scope",
+    };
+}

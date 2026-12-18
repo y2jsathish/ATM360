@@ -1,0 +1,59 @@
+# ATM360 Web portal: DEV installation
+
+Package: `ATM360-Web-DEV.zip`, version in `VERSION`. Target: the same Windows Server that runs the ATM360 DEV server (DESKTOP-8FPJU0L), or any Windows Server that can reach the UserSite.
+
+**Status of these instructions:** the scripts were written and parsed but have **not been executed on Windows**. Treat the first run as a test on a throw-away VM, and always run `-DryRun` first.
+
+## What gets installed
+
+| Item | Value |
+|---|---|
+| Service | `ATM360-Web`, runs as `NT SERVICE\ATM360-Web`, delayed automatic start |
+| Endpoint | `https://<host>:5003` (Kestrel, TLS only). 5003 is a proposal: the installer refuses 5001 and 5002 and refuses a port that is already listening |
+| Files | `C:\ATM360\web\releases\<version>-<utc>\`, junction `C:\ATM360\web\current`, logs `C:\ATM360\logs\web`, state `C:\ATM360\web\install-state.json` |
+| Needs | ASP.NET Core 10 runtime; a server certificate for the host name already in `LocalMachine\My` (the DEV server certificate is fine); the UserSite reachable at the `ApiBaseUrl` |
+| Does not touch | `ATM360-AgentSite`, `ATM360-UserSite`, ports 5001/5002, the ATM360 database or SQL Server, existing certificates (it only reads the store and grants the service read access to **one** private key), any ATM |
+
+The portal has no database connection. If the API cannot reach SQL Server the portal shows the API's "not ready" state.
+
+## 1. Prepare
+
+1. Copy and edit `configuration\web-dev.parameters.example.json` to `web-dev.parameters.json`. Fill host name, `ApiBaseUrl` (the UserSite, for example `https://desktop-8fpju0l:5002/`), `ApiTrustedCaFile` (the DEV CA certificate, `dev-ca.crt`, so the portal trusts the UserSite certificate without disabling validation; leave empty if the OS already trusts it), `ServerCertSubject`.
+2. **DevToken mode (lab only):** mint a DEV bearer token for the DEV signing key as you do for the WPF dashboard (`ATM360_TOKEN`), with `roles` and scope claims (`atm360_scope_all` = `true` for the whole fleet), and save it to a file only administrators can read, for example `C:\ATM360\certs\dev-token.txt`. DEV tokens expire; to refresh, run the installer again with a new file.
+3. **Entra mode:** register the app (see `docs\web\01-ARCHITECTURE-ASSESSMENT.md`, section 4), set `AuthMode` to `Entra`, fill `EntraAuthority`, `EntraClientId`, `EntraApiScope`, and set the client secret as the **machine** environment variable `ATM360_WEB_ENTRA_SECRET`. `AuthMode` is explicit: a failing Entra sign-in never falls back to DEV.
+4. Make sure the firewall allows the web port from the operator network (`-OpenFirewall` adds one inbound rule named "ATM360 Web").
+
+## 2. Dry run, then install (elevated PowerShell)
+
+```powershell
+cd <unzipped>\scripts
+.\Install-ATM360Web.ps1 -ParametersFile ..\configuration\web-dev.parameters.json -DevTokenFile C:\ATM360\certs\dev-token.txt -DryRun
+.\Install-ATM360Web.ps1 -ParametersFile ..\configuration\web-dev.parameters.json -DevTokenFile C:\ATM360\certs\dev-token.txt -OpenFirewall
+```
+
+## 3. Verify
+
+```powershell
+.\Verify-ATM360Web.ps1 -ParametersFile ..\configuration\web-dev.parameters.json -ApiToken $env:ATM360_TOKEN
+```
+
+It checks the service, the HTTPS certificate against the host name, the anonymous redirect, security headers, that plain HTTP does not serve data, the API's `/health/ready`, optionally a real `GET /api/v1/fleet/summary` with your token, certificate expiry, and that rendered configuration holds no secret. It changes nothing and exits non-zero on any FAIL.
+
+Then sign in with a browser at `https://<host>:5003/` and confirm: Overview numbers match the WPF dashboard; the live indicator says **Live**; DN200V-LAB01 shows five devices; Cash shows **Not available** for CIM.
+
+## 4. Roll back
+
+```powershell
+.\Rollback-ATM360Web.ps1 -DryRun
+.\Rollback-ATM360Web.ps1          # previous release
+.\Rollback-ATM360Web.ps1 -Remove  # uninstall the web service (releases and logs are kept)
+```
+
+Rolling back or removing the portal does not affect the ATM360 server, database or the WPF dashboard.
+
+## Troubleshooting
+
+* Service starts then stops: `C:\ATM360\logs\web`, Windows Event Log. A startup error naming `Portal:` means the configuration guard refused to start (for example DevToken outside Development).
+* "No API access token": the DEV token expired or `ATM360_TOKEN` is missing from the service environment. Re-run the installer with a fresh token file.
+* Browser shows certificate warning: the certificate does not match the host name used in the URL.
+* Live indicator "Live (polling)": the signed-in user's scope is narrower than the whole fleet (expected for region-scoped users); "Offline": the hub is unreachable, data stays on screen marked stale.

@@ -1,0 +1,20 @@
+@if (Failure != ApiFailure.None)
+{
+    <MudAlert Severity="@(Failure == ApiFailure.Unavailable ? Severity.Warning : Severity.Error)" Dense="true" Class="mb-2">
+        @Message
+        @if (Failure == ApiFailure.Unauthorized)
+        {
+            <MudLink Href="/auth/login" Class="ml-2">Sign in</MudLink>
+        }
+        @if (Last is { } t)
+        {
+            <span class="ml-2">Last good data: @t.ToLocalTime().ToString("HH:mm:ss")</span>
+        }
+    </MudAlert>
+}
+
+@code {
+    [Parameter] public ApiFailure Failure { get; set; }
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public DateTimeOffset? Last { get; set; }
+}

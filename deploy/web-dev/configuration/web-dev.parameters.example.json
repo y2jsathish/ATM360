@@ -1,0 +1,13 @@
+{
+  "_README": "Example parameters for Install-ATM360Web.ps1. Placeholders only; copy, edit, do not commit site values. No secrets: the DEV token comes from -DevTokenFile, the Entra client secret from an environment variable.",
+  "HostName": "desktop-8fpju0l",
+  "WebPort": 5003,
+  "ServerCertSubject": "desktop-8fpju0l",
+  "ApiBaseUrl": "https://desktop-8fpju0l:5002/",
+  "ApiTrustedCaFile": "C:\\ATM360\\certs\\dev-ca.crt",
+  "AuthMode": "DevToken",
+  "EntraAuthority": "",
+  "EntraClientId": "",
+  "EntraApiScope": "",
+  "LogRoot": "C:\\ATM360\\logs\\web"
+}

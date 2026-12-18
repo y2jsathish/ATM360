@@ -1,0 +1,48 @@
+@page "/reports"
+@inherits PageBase
+@inject IJSRuntime Js
+
+<PageTitle>Reports · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-2">Reports</MudText>
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">Reports are trailing windows ending now (daily = 1 day, weekly = 7, monthly = 30), because the reliability API takes a day count, not an arbitrary start and end. Arbitrary date ranges need an API extension (gap G-07).</MudAlert>
+<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudSelect T="string" Label="Report" Value="_kind" ValueChanged="async v => { _kind = v; await ReloadAsync(); }" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px">
+        <MudSelectItem T="string" Value='"Daily"'>Daily (1 day)</MudSelectItem><MudSelectItem T="string" Value='"Weekly"'>Weekly (7 days)</MudSelectItem><MudSelectItem T="string" Value='"Monthly"'>Monthly (30 days)</MudSelectItem><MudSelectItem T="string" Value='"Custom"'>Custom days</MudSelectItem>
+    </MudSelect>
+    @if (_kind == "Custom") { <MudNumericField T="int" Label="Days (1-365)" Value="_custom" ValueChanged="async v => { _custom = Math.Clamp(v, 1, 365); await ReloadAsync(); }" Min="1" Max="365" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:140px" /> }
+    <MudSelect T="string" Label="Group by" Value="_group" ValueChanged="async v => { _group = v; await ReloadAsync(); }" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px">
+        @foreach (var g in new[] { "vendor", "region", "atm", "none" }) { <MudSelectItem T="string" Value="@g">@g</MudSelectItem> }
+    </MudSelect>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ExportAsync" Disabled="_rel is null" StartIcon="@Icons.Material.Filled.Download">Download CSV</MudButton>
+</MudStack>
+<ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (_rel is { } r)
+{
+    <MudText Typo="Typo.subtitle1">@_kind report · @r.FromUtc.ToLocalTime():yyyy-MM-dd HH:mm to @r.ToUtc.ToLocalTime():yyyy-MM-dd HH:mm · grouped by @r.GroupBy</MudText>
+    <MudTable Items="Rows" Dense="true" Breakpoint="Breakpoint.None" T="ReliabilityGroupDto"><HeaderContent><MudTh>Group</MudTh><MudTh>ATMs</MudTh><MudTh>Availability %</MudTh><MudTh>Failures</MudTh><MudTh>Downtime min</MudTh><MudTh>MTBF h</MudTh><MudTh>MTTR min</MudTh></HeaderContent>
+        <RowTemplate><MudTd>@context.Group</MudTd><MudTd>@context.Atms</MudTd><MudTd>@(context.AvailabilityPercent?.ToString("0.00") ?? "n/a")</MudTd><MudTd>@context.Failures</MudTd><MudTd>@context.DowntimeMinutes.ToString("N0")</MudTd><MudTd>@(context.MtbfHours?.ToString("0.0") ?? "n/a")</MudTd><MudTd>@(context.MttrMinutes?.ToString("0.0") ?? "n/a")</MudTd></RowTemplate></MudTable>
+    <MudText Typo="Typo.caption">@r.Notes</MudText>
+}
+
+@code {
+    private string _kind = "Weekly", _group = "vendor";
+    private int _custom = 14;
+    private ReliabilityDto? _rel;
+    private IEnumerable<ReliabilityGroupDto> Rows => _rel is null ? [] : new[] { _rel.Overall }.Concat(_rel.Groups);
+    private int Days => _kind switch { "Daily" => 1, "Weekly" => 7, "Monthly" => 30, _ => _custom };
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var r = await Api.GetReliabilityAsync(Days, _group, Ui.Region, ct);
+        if (r.Ok) { _rel = r.Value; }
+        return r.Ok ? null : r;
+    }
+
+    private async Task ExportAsync()
+    {
+        if (_rel is null) { return; }
+        var csv = CsvWriter.Build(["Group", "Atms", "AvailabilityPercent", "Failures", "OpenFailures", "DowntimeMinutes", "MtbfHours", "MttrMinutes", "FromUtc", "ToUtc"],
+            Rows.Select(g => new object?[] { g.Group, g.Atms, g.AvailabilityPercent, g.Failures, g.OpenFailures, g.DowntimeMinutes, g.MtbfHours, g.MttrMinutes, _rel.FromUtc, _rel.ToUtc }));
+        await Js.InvokeVoidAsync("atm360.download", $"atm360-{_kind.ToLowerInvariant()}-report-{DateTime.UtcNow:yyyyMMdd}.csv", csv, "text/csv;charset=utf-8");
+    }
+}

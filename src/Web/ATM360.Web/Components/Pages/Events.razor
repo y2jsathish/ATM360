@@ -1,0 +1,101 @@
+@page "/events"
+@inherits PageBase
+@inject IJSRuntime Js
+
+<PageTitle>Events · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-2">Events</MudText>
+<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudAutocomplete T="string" Label="Terminal ID" Value="_terminal" ValueChanged="v => { _terminal = v; _ = SearchAsync(); }" SearchFunc="SuggestAsync" CoerceText="false" CoerceValue="true" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:200px" />
+    <MudSelect T="string" Label="Min severity" @bind-Value="_minSeverity" Clearable="true" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:150px">
+        @foreach (var v in new[] { "Info", "Warning", "Minor", "Major", "Critical" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+    </MudSelect>
+    <MudTextField T="string" Label="Event type" @bind-Value="_type" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px" HelperText="e.g. AgentStarted" />
+    <MudTextField T="string" Label="Device (this result)" @bind-Value="_device" Immediate="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px" />
+    <MudDatePicker Label="From" @bind-Date="_from" Editable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px" />
+    <MudDatePicker Label="To" @bind-Date="_to" Editable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SearchAsync" Disabled="string.IsNullOrWhiteSpace(_terminal)">Search</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="ExportAsync" Disabled="_events.Count == 0" StartIcon="@Icons.Material.Filled.Download">Export CSV</MudButton>
+</MudStack>
+<ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (string.IsNullOrWhiteSpace(_terminal))
+{
+    <MudAlert Severity="Severity.Info">Choose an ATM. The events API is per terminal; a fleet-wide event stream does not exist yet (gap G-04). Windows longer than 31 days are rejected by the API. Old events are never replayed by this page.</MudAlert>
+}
+else
+{
+    <EventTable Events="Shown" Height="calc(100vh - 340px)" />
+    <MudStack Row="true" AlignItems="AlignItems.Center">
+        <MudText Typo="Typo.caption">@Shown.Count of @_events.Count loaded. Quarantined events are not exposed by the read API, so none are shown (gap G-06).</MudText>
+        @if (_next is not null) { <MudButton Size="Size.Small" OnClick="MoreAsync" Variant="Variant.Outlined">Load older</MudButton> }
+    </MudStack>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "terminal")] public string? TerminalQuery { get; set; }
+    protected override bool AutoRefresh => false;
+    protected override bool ReloadOnFilterChange => false;
+    private string? _terminal, _minSeverity, _type, _device, _next;
+    private DateTime? _from, _to;
+    private List<EventDto> _events = [];
+    private IReadOnlyList<EventDto> Shown => string.IsNullOrWhiteSpace(_device) ? _events : [.. _events.Where(e => e.Device?.Contains(_device, StringComparison.OrdinalIgnoreCase) == true)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _terminal = TerminalQuery;
+        Live.EventsAccepted += OnLive;
+        await base.OnInitializedAsync();
+    }
+
+    private async Task<IEnumerable<string>> SuggestAsync(string text, CancellationToken ct)
+    {
+        var r = await Api.ListAtmsAsync(new AtmQuery(Search: text, PageSize: 10), ct);
+        return r.Ok ? r.Value!.Items.Select(a => a.TerminalId) : [];
+    }
+
+    private async Task SearchAsync() { _events = []; _next = null; await ReloadAsync(); }
+
+    private (DateTimeOffset From, DateTimeOffset To) Window()
+    {
+        var to = _to is { } t ? new DateTimeOffset(t.Date.AddDays(1), TimeSpan.Zero) : Time.GetUtcNow();
+        var from = _from is { } f ? new DateTimeOffset(f.Date, TimeSpan.Zero) : to.AddHours(-24);
+        return (from, to);
+    }
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(_terminal)) { return null; }
+        var (from, to) = Window();
+        var r = await Api.GetEventsAsync(_terminal, from, to, _minSeverity, string.IsNullOrWhiteSpace(_type) ? null : _type, 200, null, ct);
+        if (r.Ok) { _events = [.. r.Value!.Items]; _next = r.Value.NextCursor; }
+        return r.Ok ? null : r;
+    }
+
+    private async Task MoreAsync()
+    {
+        var (from, to) = Window();
+        var r = await Api.GetEventsAsync(_terminal!, from, to, _minSeverity, string.IsNullOrWhiteSpace(_type) ? null : _type, 200, _next, CancellationToken.None);
+        if (r.Ok) { _events.AddRange(r.Value!.Items); _next = r.Value.NextCursor; }
+    }
+
+    private void OnLive(IReadOnlyList<EventDto> list)
+    {
+        if (string.IsNullOrWhiteSpace(_terminal) || _to is not null) { return; } // a fixed historical window is not touched by live pushes
+        var mine = list.Where(e => string.Equals(e.TerminalId, _terminal, StringComparison.OrdinalIgnoreCase) && !_events.Any(x => x.EventId == e.EventId)).ToList();
+        if (mine.Count == 0) { return; }
+        _events.InsertRange(0, mine);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ExportAsync()
+    {
+        var csv = CsvWriter.Build(["OccurredUtc", "TerminalId", "Device", "DeviceClass", "EventClass", "EventType", "Severity", "DeviceState", "Sequence", "Replayed", "CorrelationKey", "EventId"],
+            Shown.Select(e => new object?[] { e.OccurredUtc, e.TerminalId, e.Device, e.DeviceClass, e.EventClass, e.EventType, e.Severity, e.DeviceState, e.Sequence, e.Replayed, e.CorrelationKey, e.EventId }));
+        await Js.InvokeVoidAsync("atm360.download", $"atm360-events-{_terminal}-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv", csv, "text/csv;charset=utf-8");
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        Live.EventsAccepted -= OnLive;
+        return base.DisposeAsync();
+    }
+}

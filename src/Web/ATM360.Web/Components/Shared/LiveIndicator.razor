@@ -1,0 +1,40 @@
+@implements IDisposable
+@inject ILiveFeed Live
+@inject UiState Ui
+@inject PortalOptions Options
+
+<MudTooltip Text="@Tip">
+    <MudChip T="string" Size="Size.Small" Color="@_color" Variant="Variant.Outlined" Icon="@_icon">@_text</MudChip>
+</MudTooltip>
+<MudText Typo="Typo.caption" Class="ml-2">@(Ui.LastRefreshUtc is { } t ? $"Refreshed {t.ToLocalTime():HH:mm:ss}" : "Not refreshed yet")</MudText>
+
+@code {
+    private Color _color; private string _icon = Icons.Material.Filled.Circle; private string _text = "";
+    private string Tip => Live.State == LiveState.Connected && !Live.HasFleetFeed
+        ? "Connected, but your scope is narrower than the whole fleet: pages refresh by polling."
+        : "SignalR connection to the ATM360 API. Data stays on screen, marked stale, while it is down.";
+
+    protected override void OnInitialized()
+    {
+        Live.StateChanged += OnState;
+        Ui.Refreshed += OnUi;
+        Apply();
+    }
+
+    private void OnState(LiveState _) => InvokeAsync(() => { Apply(); StateHasChanged(); });
+    private void OnUi() => InvokeAsync(StateHasChanged);
+
+    private void Apply() => (_color, _text) = Live.State switch
+    {
+        LiveState.Connected => (Color.Success, Live.HasFleetFeed ? "Live" : "Live (polling)"),
+        LiveState.Connecting => (Color.Info, "Connecting"),
+        LiveState.Reconnecting => (Color.Warning, "Reconnecting"),
+        _ => (Color.Error, "Offline"),
+    };
+
+    public void Dispose()
+    {
+        Live.StateChanged -= OnState;
+        Ui.Refreshed -= OnUi;
+    }
+}

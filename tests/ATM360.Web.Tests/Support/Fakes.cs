@@ -1,0 +1,134 @@
+using Atm360.Api.Contracts;
+using Atm360.Web.Services.Api;
+using Atm360.Web.Services.Live;
+
+namespace Atm360.Web.Tests.Support;
+
+public sealed class FakeTime(DateTimeOffset now) : TimeProvider
+{
+    public DateTimeOffset Now { get; set; } = now;
+
+    public override DateTimeOffset GetUtcNow() => Now;
+}
+
+public sealed class FakeApi : IAtm360Api
+{
+    public static readonly DateTimeOffset T0 = new(2026, 12, 18, 8, 0, 0, TimeSpan.Zero);
+
+    public ApiFailure FailAll { get; set; }
+
+    public FleetSummaryDto Summary { get; set; } = new(
+        3,
+        [new("InService", 2), new("OutOfService", 1)],
+        [new("Connected", 1), new("Silent", 1), new("Disconnected", 1)],
+        [new("Healthy", 1), new("Degraded", 1), new("Critical", 1)],
+        [new("North", 2), new("South", 1)],
+        [new("DieboldNixdorf", 2), new("NCR", 1)],
+        4, 1, 0, T0);
+
+    public List<AtmSummaryDto> Atms { get; set; } =
+    [
+        Atm("DN200V-LAB01", "DieboldNixdorf", "Connected", "Healthy", 95),
+        Atm("NCR-0002", "NCR", "Silent", "Degraded", 60),
+        Atm("DN-0003", "DieboldNixdorf", "Disconnected", "Critical", 20),
+    ];
+
+    public AtmDetailDto? Detail { get; set; }
+
+    public List<CashAcceptorUnitView> CimUnits { get; set; } = [];
+
+    public int Calls { get; private set; }
+
+    public static AtmSummaryDto Atm(string id, string vendor, string conn, string health, int score) =>
+        new(id, vendor, "DN200V", "Branch " + id, "City", "North", "Standard", conn, conn == "Connected" ? "InService" : "OutOfService", T0.AddHours(-1), false, score, health, T0.AddMinutes(-2), 0);
+
+    public static DeviceDto Device(string name, string cls, string state = "Online", string alarm = "Clear") =>
+        new(name, cls, "DN", "M", "S1", "1.0", new DeviceStatusDto(state, alarm, null, null, null, null, null, null, T0.AddMinutes(-1)), []);
+
+    private ApiResult<T> R<T>(T v)
+    {
+        Calls++;
+        return FailAll == ApiFailure.None ? ApiResult<T>.Success(v, T0) : ApiResult<T>.Fail(FailAll, null, T0);
+    }
+
+    public Task<ApiResult<FleetSummaryDto>> GetFleetSummaryAsync(CancellationToken ct) => Task.FromResult(R(Summary));
+
+    public Task<ApiResult<PagedResult<AtmSummaryDto>>> ListAtmsAsync(AtmQuery q, CancellationToken ct)
+    {
+        var items = Atms.Where(a => q.Connectivity is null || a.Connectivity == q.Connectivity).ToList();
+        return Task.FromResult(R(new PagedResult<AtmSummaryDto>(items, items.Count, q.Page, q.PageSize)));
+    }
+
+    public Task<ApiResult<AtmDetailDto>> GetAtmAsync(string terminalId, CancellationToken ct) =>
+        Task.FromResult(Detail is null ? ApiResult<AtmDetailDto>.Fail(ApiFailure.NotFound, null, T0) : R(Detail));
+
+    public Task<ApiResult<CursorPage<EventDto>>> GetEventsAsync(string t, DateTimeOffset? f, DateTimeOffset? to, string? s, string? ty, int? l, string? c, CancellationToken ct) =>
+        Task.FromResult(R(new CursorPage<EventDto>([], null)));
+
+    public Task<ApiResult<IReadOnlyList<HealthPointDto>>> GetHealthHistoryAsync(string t, DateTimeOffset? f, DateTimeOffset? to, CancellationToken ct) => Task.FromResult(R<IReadOnlyList<HealthPointDto>>([]));
+
+    public Task<ApiResult<IReadOnlyList<StatusChangeDto>>> GetStatusHistoryAsync(string t, DateTimeOffset? f, DateTimeOffset? to, CancellationToken ct) => Task.FromResult(R<IReadOnlyList<StatusChangeDto>>([]));
+
+    public Task<ApiResult<IReadOnlyList<CashPointDto>>> GetCashHistoryAsync(string t, DateTimeOffset? f, DateTimeOffset? to, CancellationToken ct) => Task.FromResult(R<IReadOnlyList<CashPointDto>>([]));
+
+    public Task<ApiResult<IReadOnlyList<CashAcceptorUnitView>>> GetCashAcceptorUnitsAsync(string t, CancellationToken ct) => Task.FromResult(R<IReadOnlyList<CashAcceptorUnitView>>(CimUnits));
+
+    public Task<ApiResult<IReadOnlyList<CashAttentionDto>>> GetCashAttentionAsync(CancellationToken ct) => Task.FromResult(R<IReadOnlyList<CashAttentionDto>>([]));
+
+    public Task<ApiResult<PagedResult<AlertDto>>> ListAlertsAsync(AlertQuery q, CancellationToken ct) => Task.FromResult(R(new PagedResult<AlertDto>([], 0, 1, 50)));
+
+    public Task<ApiResult<AlertDetailDto>> GetAlertAsync(Guid id, CancellationToken ct) => Task.FromResult(ApiResult<AlertDetailDto>.Fail(ApiFailure.NotFound, null, T0));
+
+    public Task<ApiResult<AlertDto>> ChangeAlertAsync(Guid id, string action, string? etag, string? note, CancellationToken ct) => Task.FromResult(ApiResult<AlertDto>.Fail(ApiFailure.NotFound, null, T0));
+
+    public Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct) => Task.FromResult(ApiResult<ReliabilityDto>.Fail(ApiFailure.NotFound, null, T0));
+
+    public Task<ApiResult<RecurringFaultsDto>> GetRecurringFaultsAsync(int days, int min, string? region, int limit, CancellationToken ct) => Task.FromResult(R(new RecurringFaultsDto(T0, days, min, false, [])));
+
+    public Task<ApiResult<AtmForecastDto>> GetForecastAsync(string t, CancellationToken ct) => Task.FromResult(ApiResult<AtmForecastDto>.Fail(ApiFailure.NotFound, null, T0));
+
+    public Task<ApiResult<CashOutlookDto>> GetCashOutlookAsync(int hours, string? region, int limit, CancellationToken ct) => Task.FromResult(R(new CashOutlookDto(T0, hours, 0, 0, false, [])));
+
+    public Task<ApiResult<PresenceDto>> GetPresenceAsync(CancellationToken ct) => Task.FromResult(ApiResult<PresenceDto>.Fail(ApiFailure.Forbidden, null, T0));
+
+    public Task<ApiResult<string>> GetReadinessAsync(CancellationToken ct) => Task.FromResult(R("Healthy"));
+}
+
+public sealed class FakeLive : ILiveFeed
+{
+    public LiveState State { get; set; } = LiveState.Connected;
+
+    public bool HasFleetFeed { get; set; } = true;
+
+    public DateTimeOffset? LastMessageUtc { get; set; }
+
+    public event Action<LiveState>? StateChanged;
+
+    public event Action<AlertDto>? AlertChanged;
+
+    public event Action<IReadOnlyList<EventDto>>? EventsAccepted;
+
+    public event Action<AtmStatusChangedDto>? AtmStatusChanged;
+
+    public event Action? Resynchronise;
+
+    public List<string> Joined { get; } = [];
+
+    public Task StartAsync(CancellationToken ct) => Task.CompletedTask;
+
+    public Task JoinAtmAsync(string terminalId, CancellationToken ct) { Joined.Add(terminalId); return Task.CompletedTask; }
+
+    public Task LeaveAtmAsync(string terminalId, CancellationToken ct) { Joined.Remove(terminalId); return Task.CompletedTask; }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    public void RaiseStatus(AtmStatusChangedDto c) => AtmStatusChanged?.Invoke(c);
+
+    public void RaiseAlert(AlertDto a) => AlertChanged?.Invoke(a);
+
+    public void RaiseEvents(IReadOnlyList<EventDto> e) => EventsAccepted?.Invoke(e);
+
+    public void RaiseResync() => Resynchronise?.Invoke();
+
+    public void SetState(LiveState s) { State = s; StateChanged?.Invoke(s); }
+}

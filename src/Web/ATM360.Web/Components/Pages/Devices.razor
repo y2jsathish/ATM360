@@ -1,0 +1,42 @@
+@page "/devices"
+@inherits PageBase
+
+<PageTitle>Devices · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-2">Hardware devices</MudText>
+<MudAutocomplete T="string" Label="Terminal ID" Value="_terminal" ValueChanged="OnTerminal" SearchFunc="SuggestAsync" CoerceText="false" CoerceValue="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:260px" Class="mb-3" />
+<ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (string.IsNullOrWhiteSpace(_terminal))
+{
+    <MudAlert Severity="Severity.Info">Choose an ATM to see its devices. The API exposes device status per ATM only; a fleet-wide device table needs a new endpoint (gap G-09). Vendor-neutral device classes are shown with their CEN/XFS codes (IDC, CDM, CIM, PTR, SIU); vendor detail is kept separate on each tile.</MudAlert>
+}
+else if (_d is { } d)
+{
+    <MudText Typo="Typo.subtitle1">@d.Summary.TerminalId · @d.Summary.Vendor @d.Summary.Model · <MudLink Href="@($"/atms/{d.Summary.TerminalId}")">open ATM</MudLink></MudText>
+    <DeviceTiles Devices="d.Devices" Alerts="_alerts" Expected="@(d.Summary.TerminalId.StartsWith("DN200V", StringComparison.OrdinalIgnoreCase) ? DeviceClassInfo.Dn200vExpected : [])" />
+}
+
+@code {
+    protected override bool ReloadOnFilterChange => false;
+    private string? _terminal;
+    private AtmDetailDto? _d;
+    private List<AlertDto> _alerts = [];
+
+    private async Task<IEnumerable<string>> SuggestAsync(string text, CancellationToken ct)
+    {
+        var r = await Api.ListAtmsAsync(new AtmQuery(Search: text, PageSize: 10), ct);
+        return r.Ok ? r.Value!.Items.Select(x => x.TerminalId) : [];
+    }
+
+    private async Task OnTerminal(string? t) { _terminal = t; _d = null; await ReloadAsync(); }
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(_terminal)) { return null; }
+        var d = Api.GetAtmAsync(_terminal, ct);
+        var a = Api.ListAlertsAsync(new AlertQuery(TerminalId: _terminal, PageSize: 100), ct);
+        await Task.WhenAll(d, a);
+        if (d.Result.Ok) { _d = d.Result.Value; }
+        if (a.Result.Ok) { _alerts = [.. a.Result.Value!.Items]; }
+        return FirstFailure(d.Result, a.Result);
+    }
+}

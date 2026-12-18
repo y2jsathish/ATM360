@@ -1,0 +1,28 @@
+@* Dependency-free SVG line chart for score/count series. Gaps are shown as gaps; points are never interpolated across missing samples. *@
+<svg viewBox="0 0 @W @H" width="100%" role="img" aria-label="@Title" style="max-height:@(H)px">
+    <rect x="0" y="0" width="@W" height="@H" fill="none" stroke="var(--mud-palette-lines-default)" />
+    @if (Points.Count >= 2)
+    {
+        var t0 = Points[0].X; var t1 = Points[^1].X; var span = Math.Max(1, (t1 - t0).TotalSeconds);
+        var path = string.Join(" ", Points.Select((p, i) => $"{(i == 0 ? "M" : "L")}{(40 + (W - 50) * (p.X - t0).TotalSeconds / span).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)},{(H - 20 - (H - 35) * (Math.Clamp(p.Y, YMin, YMax) - YMin) / (YMax - YMin)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}"));
+        <path d="@path" fill="none" stroke="var(--mud-palette-primary)" stroke-width="2" />
+        @T(4, 14, YMax.ToString("0"))
+        @T(4, H - 8, YMin.ToString("0"))
+        @T(40, H - 4, t0.ToLocalTime().ToString("MM-dd HH:mm"))
+        @T(W - 110, H - 4, t1.ToLocalTime().ToString("MM-dd HH:mm"))
+    }
+    else
+    {
+        @T(10, H / 2, $"Not enough samples to draw a line ({Points.Count}).")
+    }
+</svg>
+
+@code {
+    [Parameter] public IReadOnlyList<(DateTimeOffset X, double Y)> Points { get; set; } = [];
+    [Parameter] public double YMin { get; set; }
+    [Parameter] public double YMax { get; set; } = 100;
+    [Parameter] public string Title { get; set; } = "";
+    private static MarkupString T(int x, int y, string text) => new($"<text x=\"{x}\" y=\"{y}\" font-size=\"11\" fill=\"currentColor\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+    private const int W = 600;
+    private const int H = 160;
+}

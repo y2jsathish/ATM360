@@ -1,0 +1,36 @@
+@page "/system"
+@inherits PageBase
+
+<PageTitle>System health · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-2">System health</MudText>
+<MudSimpleTable Dense="true" Class="mb-3"><tbody>
+    <tr><td>Portal</td><td><StatusChip Value="Online" /> version @_version, up since @_started.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td></tr>
+    <tr><td>ATM360 API reachable and database ready (/health/ready)</td><td>@if (_ready is null) { <span>checking…</span> } else if (_ready.Ok) { <StatusChip Value="Online" /> <span>ready</span> } else { <StatusChip Value="Offline" /> <span>@_ready.Message @_ready.Detail</span> }</td></tr>
+    <tr><td>Live feed (SignalR)</td><td>@Live.State · @(Live.HasFleetFeed ? "fleet group joined" : "no fleet group; polling") · last push @(Live.LastMessageUtc?.ToLocalTime().ToString("HH:mm:ss") ?? "none")</td></tr>
+    <tr><td>Fleet summary reachable</td><td>@(Failure == ApiFailure.None ? "yes" : FailureMessage)</td></tr>
+    <tr><td>Last successful refresh</td><td>@LastGoodUtc?.ToLocalTime().ToString("HH:mm:ss")</td></tr>
+</tbody></MudSimpleTable>
+<MudText Typo="Typo.caption">A not-ready API usually means its SQL Server is unreachable. The portal never reads the database itself, so it can only report what the API says.</MudText>
+@if (_presence is { } p)
+{
+    <MudText Typo="Typo.h6" Class="mt-3">Dashboard connections on the API</MudText>
+    <MudText>@p.TotalConnections connection(s), @p.TotalUsers user(s) across @p.Nodes.Count node(s).</MudText>
+}
+
+@code {
+    private static readonly DateTimeOffset _started = DateTimeOffset.UtcNow;
+    private static readonly string _version = typeof(SystemHealth).Assembly.GetName().Version?.ToString() ?? "dev";
+    private ApiResult<string>? _ready;
+    private PresenceDto? _presence;
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var rd = Api.GetReadinessAsync(ct);
+        var fs = Api.GetFleetSummaryAsync(ct);
+        var pr = Api.GetPresenceAsync(ct); // Supervisor only; a 403 for lower roles is expected and ignored
+        await Task.WhenAll(rd, fs, pr);
+        _ready = rd.Result;
+        _presence = pr.Result.Ok ? pr.Result.Value : null;
+        return FirstFailure(fs.Result);
+    }
+}

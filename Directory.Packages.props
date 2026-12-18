@@ -43,5 +43,10 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageVersion Include="MudBlazor" Version="9.16.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
+    <!-- Transitive of ASP.NET Core web projects; 10.0.13 carries GHSA-rqwp-67g9-2w53. -->
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" />
+    <PackageVersion Include="bunit" Version="2.15.2" />
   </ItemGroup>
 </Project>

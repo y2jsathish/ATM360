@@ -1,0 +1,169 @@
+@page "/atms/{TerminalId}"
+@inherits PageBase
+
+<PageTitle>@TerminalId · ATM360</PageTitle>
+<ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+@if (Failure == ApiFailure.NotFound && _d is null)
+{
+    <MudAlert Severity="Severity.Warning">ATM <b>@TerminalId</b> was not found, or is outside your scope.</MudAlert>
+}
+else if (_d is { } d)
+{
+    var sm = d.Summary;
+    <MudPaper Class="@("pa-3 mb-3" + (Failure != ApiFailure.None ? " stale" : ""))">
+        <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="3">
+            <MudText Typo="Typo.h5" Class="mono">@sm.TerminalId</MudText>
+            <MudText>@sm.Vendor @sm.Model</MudText>
+            <MudText>@sm.Branch@(sm.City is null ? "" : ", " + sm.City) · @sm.Region</MudText>
+            <MudSpacer />
+            <div>Connectivity <StatusChip Value="@sm.Connectivity" /></div>
+            <div>Operational <StatusChip Value="@sm.Operational" /></div>
+            <div>Health <StatusChip Value="@(sm.HealthState ?? "Unknown")" /> @(sm.HealthScore?.ToString() ?? "no score")</div>
+            <div>Last heartbeat <b>@(sm.LastSeenUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "never")</b></div>
+        </MudStack>
+        @if (!string.IsNullOrEmpty(d.StatusReason)) { <MudText Typo="Typo.caption">Reason: @d.StatusReason</MudText> }
+    </MudPaper>
+
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-2">
+        <MudTabPanel Text="Hardware">
+            <MudText Typo="Typo.subtitle1" Class="mb-1">Device status</MudText>
+            <MudText Typo="Typo.caption" Class="mb-2 d-block">An Online device can still have an alarm raised. State and alarm are shown separately and are the values last reported by the agent.</MudText>
+            <DeviceTiles Devices="d.Devices" Alerts="_alerts" Expected="@(sm.Vendor == "DieboldNixdorf" && sm.TerminalId.StartsWith("DN200V", StringComparison.OrdinalIgnoreCase) ? DeviceClassInfo.Dn200vExpected : [])" />
+            <MudText Typo="Typo.subtitle1" Class="mt-4 mb-1">Hardware inventory</MudText>
+            <MudTable Items="d.Devices" Dense="true" Breakpoint="Breakpoint.None"><HeaderContent><MudTh>Device</MudTh><MudTh>Class</MudTh><MudTh>Manufacturer</MudTh><MudTh>Model</MudTh><MudTh>Serial</MudTh><MudTh>Firmware</MudTh></HeaderContent>
+                <RowTemplate><MudTd>@context.LogicalName</MudTd><MudTd>@DeviceClassInfo.Xfs(context.DeviceClass) (@context.DeviceClass)</MudTd><MudTd>@context.Manufacturer</MudTd><MudTd>@context.Model</MudTd><MudTd>@context.SerialNumber</MudTd><MudTd>@context.FirmwareVersion</MudTd></RowTemplate></MudTable>
+        </MudTabPanel>
+        <MudTabPanel Text="@($"Alerts ({_alerts.Count})")">
+            <AlertTable Alerts="_alerts" OnSelect="OpenAlert" />
+        </MudTabPanel>
+        <MudTabPanel Text="Events">
+            <EventTable Events="_events" />
+            <MudText Typo="Typo.caption">Last 24 hours, newest first, up to 100. Live events are added as they arrive. <MudLink Href="@($"/events?terminal={Uri.EscapeDataString(TerminalId)}")">Open full event viewer</MudLink></MudText>
+        </MudTabPanel>
+        <MudTabPanel Text="Cash">
+            <CashPanel Detail="d" Units="_cimUnits" UnitsResult="_cimFailure" Forecast="_forecast" />
+        </MudTabPanel>
+        <MudTabPanel Text="Connectivity history">
+            <MudTable Items="_status" Dense="true" Breakpoint="Breakpoint.None"><HeaderContent><MudTh>Changed</MudTh><MudTh>Connectivity</MudTh><MudTh>Operational</MudTh><MudTh>Reason</MudTh></HeaderContent>
+                <RowTemplate><MudTd>@context.ChangedUtc.ToLocalTime().ToString("MM-dd HH:mm:ss")</MudTd><MudTd>@context.PreviousConnectivity → <StatusChip Value="@context.Connectivity" /></MudTd><MudTd>@context.PreviousOperational → @context.Operational</MudTd><MudTd>@context.Reason</MudTd></RowTemplate>
+                <NoRecordsContent>No status changes in the last 7 days.</NoRecordsContent></MudTable>
+        </MudTabPanel>
+        <MudTabPanel Text="Health history">
+            @if (d.Health is { } h)
+            {
+                <MudText>Overall <b>@(h.Overall?.ToString() ?? "n/a")</b> (@h.State) · device @h.Device · cash @h.Cash · network @h.Network · service @h.Service · OS @h.Os · security @h.Security · algorithm @h.AlgorithmVersion · calculated @h.CalculatedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudText>
+            }
+            <LineChart Points="_health.Where(p => p.Overall is not null).Select(p => (p.CalculatedUtc, (double)p.Overall!.Value)).ToList()" Title="Overall health score, last 7 days" />
+        </MudTabPanel>
+        <MudTabPanel Text="Operational info">
+            <MudSimpleTable Dense="true"><tbody>
+                <tr><td>Country</td><td>@d.Country</td></tr><tr><td>Operating system</td><td>@d.OperatingSystem</td></tr><tr><td>XFS version</td><td>@d.XfsVersion</td></tr>
+                <tr><td>Agent version</td><td>@d.AgentVersion</td></tr><tr><td>Site criticality</td><td>@sm.SiteCriticality</td></tr><tr><td>Status since</td><td>@sm.StatusSinceUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td></tr>
+                <tr><td>Buffered events on agent</td><td>@(sm.BufferedEventCount?.ToString() ?? "n/a")</td></tr>
+                <tr><td>Maintenance</td><td>@(sm.InMaintenance ? $"{d.MaintenanceReason} ({d.MaintenanceStartUtc?.ToLocalTime():MM-dd HH:mm} to {d.MaintenanceEndUtc?.ToLocalTime():MM-dd HH:mm})" : "No")</td></tr>
+            </tbody></MudSimpleTable>
+        </MudTabPanel>
+        <MudTabPanel Text="Diagnostics">
+            <MudText Typo="Typo.body2">Read-only. The portal sends no commands to the ATM and cannot dispense, deposit or change hardware.</MudText>
+            <MudSimpleTable Dense="true"><tbody>
+                <tr><td>Live feed</td><td>@Live.State @(Live.HasFleetFeed ? "(fleet group)" : "(polling)")</td></tr>
+                <tr><td>Last pushed message</td><td>@(Live.LastMessageUtc?.ToLocalTime().ToString("HH:mm:ss") ?? "none yet")</td></tr>
+                <tr><td>Data retrieved</td><td>@LastGoodUtc?.ToLocalTime().ToString("HH:mm:ss")</td></tr>
+                <tr><td>Devices reporting</td><td>@d.Devices.Count(x => x.Status is not null) of @d.Devices.Count</td></tr>
+            </tbody></MudSimpleTable>
+        </MudTabPanel>
+    </MudTabs>
+}
+
+@code {
+    [Parameter] public string TerminalId { get; set; } = string.Empty;
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+    private AtmDetailDto? _d;
+    private List<AlertDto> _alerts = [];
+    private List<EventDto> _events = [];
+    private List<StatusChangeDto> _status = [];
+    private List<HealthPointDto> _health = [];
+    private IReadOnlyList<CashAcceptorUnitView>? _cimUnits;
+    private ApiFailure _cimFailure;
+    private AtmForecastDto? _forecast;
+    private string? _joined;
+    private void OpenAlert(AlertDto s) => Nav.NavigateTo("/alerts?id=" + s.AlertId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Live.EventsAccepted += OnEvents;
+        Live.AtmStatusChanged += OnStatus;
+        Live.AlertChanged += OnAlert;
+        await base.OnInitializedAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_joined is not null && !string.Equals(_joined, TerminalId, StringComparison.OrdinalIgnoreCase))
+        {
+            await Live.LeaveAtmAsync(_joined, CancellationToken.None);
+            _d = null;
+            await ReloadAsync();
+        }
+
+        if (!string.Equals(_joined, TerminalId, StringComparison.OrdinalIgnoreCase))
+        {
+            _joined = TerminalId;
+            await Live.JoinAtmAsync(TerminalId, CancellationToken.None);
+        }
+    }
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var now = Time.GetUtcNow();
+        var d = Api.GetAtmAsync(TerminalId, ct);
+        var al = Api.ListAlertsAsync(new AlertQuery(TerminalId: TerminalId, PageSize: 100), ct);
+        var ev = Api.GetEventsAsync(TerminalId, now.AddHours(-24), now, null, null, 100, null, ct);
+        var st = Api.GetStatusHistoryAsync(TerminalId, now.AddDays(-7), now, ct);
+        var hh = Api.GetHealthHistoryAsync(TerminalId, now.AddDays(-7), now, ct);
+        var cu = Api.GetCashAcceptorUnitsAsync(TerminalId, ct);
+        var fc = Api.GetForecastAsync(TerminalId, ct);
+        await Task.WhenAll(d, al, ev, st, hh, cu, fc);
+        if (d.Result.Ok) { _d = d.Result.Value; }
+        if (al.Result.Ok) { _alerts = [.. al.Result.Value!.Items]; }
+        if (ev.Result.Ok) { _events = [.. ev.Result.Value!.Items]; }
+        if (st.Result.Ok) { _status = [.. st.Result.Value!]; }
+        if (hh.Result.Ok) { _health = [.. hh.Result.Value!]; }
+        _cimFailure = cu.Result.Failure;
+        _cimUnits = cu.Result.Ok ? cu.Result.Value : null;
+        _forecast = fc.Result.Ok ? fc.Result.Value : null; // forecast is optional; its absence is not an outage
+        return FirstFailure(d.Result, al.Result, ev.Result, st.Result, hh.Result);
+    }
+
+    private void OnEvents(IReadOnlyList<EventDto> list)
+    {
+        var mine = list.Where(e => string.Equals(e.TerminalId, TerminalId, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (mine.Count == 0) { return; }
+        _events = [.. mine.Concat(_events).OrderByDescending(e => e.OccurredUtc).ThenByDescending(e => e.Sequence).Take(200)];
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OnStatus(AtmStatusChangedDto c)
+    {
+        if (string.Equals(c.TerminalId, TerminalId, StringComparison.OrdinalIgnoreCase)) { _ = InvokeAsync(ReloadAsync); }
+    }
+
+    private void OnAlert(AlertDto a)
+    {
+        if (!string.Equals(a.TerminalId, TerminalId, StringComparison.OrdinalIgnoreCase)) { return; }
+        var i = _alerts.FindIndex(x => x.AlertId == a.AlertId);
+        if (i >= 0) { _alerts[i] = a; } else { _alerts.Insert(0, a); }
+        _alerts.RemoveAll(x => x.State is "Resolved" or "Closed");
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        Live.EventsAccepted -= OnEvents;
+        Live.AtmStatusChanged -= OnStatus;
+        Live.AlertChanged -= OnAlert;
+        if (_joined is not null) { await Live.LeaveAtmAsync(_joined, CancellationToken.None); }
+        await base.DisposeAsync();
+    }
+}

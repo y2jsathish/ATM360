@@ -1,0 +1,169 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Atm360.Api.Contracts;
+using Atm360.Web.Services.Auth;
+
+namespace Atm360.Web.Services.Api;
+
+public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProvider time) : IAtm360Api
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public Task<ApiResult<FleetSummaryDto>> GetFleetSummaryAsync(CancellationToken ct) => Get<FleetSummaryDto>("api/v1/fleet/summary", ct);
+
+    public Task<ApiResult<PagedResult<AtmSummaryDto>>> ListAtmsAsync(AtmQuery q, CancellationToken ct) =>
+        Get<PagedResult<AtmSummaryDto>>(Url("api/v1/atms", ("region", q.Region), ("vendor", q.Vendor), ("operational", q.Operational), ("connectivity", q.Connectivity),
+            ("health", q.Health), ("search", q.Search), ("page", q.Page), ("pageSize", q.PageSize)), ct);
+
+    public Task<ApiResult<AtmDetailDto>> GetAtmAsync(string terminalId, CancellationToken ct) => Get<AtmDetailDto>($"api/v1/atms/{Uri.EscapeDataString(terminalId)}", ct);
+
+    public Task<ApiResult<CursorPage<EventDto>>> GetEventsAsync(string terminalId, DateTimeOffset? from, DateTimeOffset? to, string? minSeverity, string? type, int? limit, string? cursor, CancellationToken ct) =>
+        Get<CursorPage<EventDto>>(Url($"api/v1/atms/{Uri.EscapeDataString(terminalId)}/events", ("from", from), ("to", to), ("minSeverity", minSeverity), ("type", type), ("limit", limit), ("cursor", cursor)), ct);
+
+    public Task<ApiResult<IReadOnlyList<HealthPointDto>>> GetHealthHistoryAsync(string terminalId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct) =>
+        Get<IReadOnlyList<HealthPointDto>>(Url($"api/v1/atms/{Uri.EscapeDataString(terminalId)}/health-history", ("from", from), ("to", to)), ct);
+
+    public Task<ApiResult<IReadOnlyList<StatusChangeDto>>> GetStatusHistoryAsync(string terminalId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct) =>
+        Get<IReadOnlyList<StatusChangeDto>>(Url($"api/v1/atms/{Uri.EscapeDataString(terminalId)}/status-history", ("from", from), ("to", to)), ct);
+
+    public Task<ApiResult<IReadOnlyList<CashPointDto>>> GetCashHistoryAsync(string terminalId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct) =>
+        Get<IReadOnlyList<CashPointDto>>(Url($"api/v1/atms/{Uri.EscapeDataString(terminalId)}/cash-history", ("from", from), ("to", to)), ct);
+
+    public Task<ApiResult<IReadOnlyList<CashAcceptorUnitView>>> GetCashAcceptorUnitsAsync(string terminalId, CancellationToken ct) =>
+        Get<IReadOnlyList<CashAcceptorUnitView>>($"api/v1/atms/{Uri.EscapeDataString(terminalId)}/cash-units", ct);
+
+    public Task<ApiResult<IReadOnlyList<CashAttentionDto>>> GetCashAttentionAsync(CancellationToken ct) => Get<IReadOnlyList<CashAttentionDto>>("api/v1/fleet/cash-attention", ct);
+
+    public Task<ApiResult<PagedResult<AlertDto>>> ListAlertsAsync(AlertQuery q, CancellationToken ct) =>
+        Get<PagedResult<AlertDto>>(Url("api/v1/alerts", ("state", q.State), ("minSeverity", q.MinSeverity), ("terminalId", q.TerminalId), ("region", q.Region), ("page", q.Page), ("pageSize", q.PageSize)), ct);
+
+    public Task<ApiResult<AlertDetailDto>> GetAlertAsync(Guid id, CancellationToken ct) => Get<AlertDetailDto>($"api/v1/alerts/{id}", ct);
+
+    public async Task<ApiResult<AlertDto>> ChangeAlertAsync(Guid id, string action, string? etag, string? note, CancellationToken ct)
+    {
+        if (action is not ("acknowledge" or "resolve" or "reopen" or "unsuppress"))
+        {
+            return ApiResult<AlertDto>.Fail(ApiFailure.BadRequest, "Unsupported alert action.", time.GetUtcNow());
+        }
+
+        object? body = action switch
+        {
+            "acknowledge" => new AcknowledgeRequest(note),
+            "resolve" => new ResolveRequest(note ?? string.Empty),
+            "reopen" => new ReopenRequest(note),
+            _ => null,
+        };
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"api/v1/alerts/{id}/{action}") { Content = body is null ? null : JsonContent.Create(body, options: Json) };
+        if (!string.IsNullOrEmpty(etag))
+        {
+            req.Headers.TryAddWithoutValidation("If-Match", etag);
+        }
+
+        return await Send<AlertDto>(req, ct);
+    }
+
+    public Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct) =>
+        Get<ReliabilityDto>(Url("api/v1/analytics/reliability", ("days", days), ("groupBy", groupBy), ("region", region)), ct);
+
+    public Task<ApiResult<RecurringFaultsDto>> GetRecurringFaultsAsync(int days, int min, string? region, int limit, CancellationToken ct) =>
+        Get<RecurringFaultsDto>(Url("api/v1/analytics/recurring-faults", ("days", days), ("min", min), ("region", region), ("limit", limit)), ct);
+
+    public Task<ApiResult<AtmForecastDto>> GetForecastAsync(string terminalId, CancellationToken ct) => Get<AtmForecastDto>($"api/v1/atms/{Uri.EscapeDataString(terminalId)}/forecast", ct);
+
+    public Task<ApiResult<CashOutlookDto>> GetCashOutlookAsync(int hours, string? region, int limit, CancellationToken ct) =>
+        Get<CashOutlookDto>(Url("api/v1/analytics/cash-outlook", ("hours", hours), ("region", region), ("limit", limit)), ct);
+
+    public Task<ApiResult<PresenceDto>> GetPresenceAsync(CancellationToken ct) => Get<PresenceDto>("api/v1/live/presence", ct);
+
+    public async Task<ApiResult<string>> GetReadinessAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var ready = new HttpRequestMessage(HttpMethod.Get, "health/ready");
+            using var r = await http.SendAsync(ready, ct);
+            var body = await r.Content.ReadAsStringAsync(ct);
+            return r.IsSuccessStatusCode
+                ? ApiResult<string>.Success(body, time.GetUtcNow())
+                : ApiResult<string>.Fail(ApiFailure.Unavailable, $"HTTP {(int)r.StatusCode}: {body}", time.GetUtcNow());
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return ApiResult<string>.Fail(ct.IsCancellationRequested ? ApiFailure.Cancelled : ApiFailure.Unavailable, e.Message, time.GetUtcNow());
+        }
+    }
+
+    internal static string Url(string path, params (string Key, object? Value)[] query)
+    {
+        var parts = new List<string>();
+        foreach (var (k, v) in query)
+        {
+            var s = v switch
+            {
+                null => null,
+                string str => string.IsNullOrWhiteSpace(str) ? null : str,
+                DateTimeOffset d => d.UtcDateTime.ToString("o", CultureInfo.InvariantCulture),
+                IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+                _ => v.ToString(),
+            };
+            if (s is not null)
+            {
+                parts.Add($"{Uri.EscapeDataString(k)}={Uri.EscapeDataString(s)}");
+            }
+        }
+
+        return parts.Count == 0 ? path : $"{path}?{string.Join('&', parts)}";
+    }
+
+    private async Task<ApiResult<T>> Get<T>(string url, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        return await Send<T>(req, ct);
+    }
+
+    private async Task<ApiResult<T>> Send<T>(HttpRequestMessage req, CancellationToken ct)
+    {
+        try
+        {
+            if (tokens.HasToken)
+            {
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+            }
+            else if (tokens.Expired)
+            {
+                return ApiResult<T>.Fail(ApiFailure.Unauthorized, "Session token expired.", time.GetUtcNow());
+            }
+
+            using var r = await http.SendAsync(req, ct);
+            if (r.IsSuccessStatusCode)
+            {
+                var v = await r.Content.ReadFromJsonAsync<T>(Json, ct);
+                return v is null ? ApiResult<T>.Fail(ApiFailure.Unavailable, "Empty response.", time.GetUtcNow()) : ApiResult<T>.Success(v, time.GetUtcNow());
+            }
+
+            string? detail = null;
+            try
+            {
+                var p = await r.Content.ReadFromJsonAsync<JsonElement>(Json, ct);
+                detail = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("detail", out var d) ? d.GetString() : null;
+            }
+            catch (Exception e) when (e is JsonException or NotSupportedException)
+            {
+                // not a problem document; the status code is enough
+            }
+
+            return ApiResult<T>.Fail(ApiResult<T>.Classify(r.StatusCode), detail, time.GetUtcNow());
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return ApiResult<T>.Fail(ApiFailure.Cancelled, null, time.GetUtcNow());
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            // Timeout, connection refused, TLS failure, or a malformed body. Never log the URL query or token.
+            return ApiResult<T>.Fail(ApiFailure.Unavailable, e.GetType().Name, time.GetUtcNow());
+        }
+    }
+}

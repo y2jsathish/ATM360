@@ -1,0 +1,5 @@
+body { font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.kpi-value { font-size: 2rem; font-weight: 600; line-height: 1.1; }
+.status-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+.mono { font-family: Consolas, "Cascadia Mono", monospace; }
+.stale { opacity: .6; }
