@@ -77,6 +77,12 @@ public enum ParamKind
     Choice,
     Integer,
     Boolean,
+
+    /// <summary>
+    /// A file name of the form <c>RootId/relative/path</c>, checked by <see cref="PathPolicy.IsSafeTransferName"/>. Used only by the file transfer commands. The agent still resolves the root
+    /// from its own site policy, so the name can never leave an approved folder.
+    /// </summary>
+    FileName,
 }
 
 public sealed record ParameterSpec(string Name, ParamKind Kind, bool Required = false, IReadOnlyList<string>? Allowed = null, int Min = 0, int Max = int.MaxValue);

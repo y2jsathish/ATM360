@@ -24,6 +24,42 @@ public static class PathPolicy
 
     public static bool IsExecutable(string name) => ExecutableExtensions.Contains(Path.GetExtension(name));
 
+    /// <summary>
+    /// Syntax check for a transfer name <c>RootId/relative/path</c>, run on the server before a request is accepted and again by the agent. It has no folder to resolve against,
+    /// so it only refuses what can never be valid: traversal, rooted or UNC names, drive letters, wildcards, control characters, reserved device names and a missing root id.
+    /// </summary>
+    public static bool IsSafeTransferName(string? name, out string rootId, out string relative)
+    {
+        rootId = relative = string.Empty;
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 260 || name.Contains('\\'))
+        {
+            return false;
+        }
+
+        var slash = name.IndexOf('/', StringComparison.Ordinal);
+        if (slash <= 0 || slash == name.Length - 1)
+        {
+            return false;
+        }
+
+        var id = name[..slash];
+        if (id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_'))
+        {
+            return false;
+        }
+
+        var rest = name[(slash + 1)..];
+        var probe = Resolve(Path.GetTempPath(), rest);
+        if (!probe.Ok)
+        {
+            return false;
+        }
+
+        rootId = id;
+        relative = rest;
+        return true;
+    }
+
     public static PathCheck Resolve(string root, string? relativeName)
     {
         if (string.IsNullOrWhiteSpace(root) || !Path.IsPathRooted(root))
