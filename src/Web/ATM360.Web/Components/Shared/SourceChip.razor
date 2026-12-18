@@ -1,0 +1,27 @@
+@* Where a cash value came from (G-08). Null means the API did not say (older API, or the database change is not applied): nothing is shown rather than a guess. *@
+@if (Source is not null)
+{
+    <MudChip T="string" Size="Size.Small" Color="@ColourOf(Source)" Variant="Variant.Outlined" title="@Hint(Source)">@Label(Source)</MudChip>
+}
+
+@code {
+    [Parameter] public string? Source { get; set; }
+
+    public static string Label(string source) => source switch
+    {
+        "Live" => "Live hardware",
+        "Replay" => "Replay",
+        "Test" => "Test data",
+        _ => "Source not recorded",
+    };
+
+    public static string Hint(string source) => source switch
+    {
+        "Live" => "The agent reported that it read this from the hardware. The server cannot verify that claim.",
+        "Replay" => "Buffered data the agent sent again after a gap. The values are historical.",
+        "Test" => "Sent by a lab tool the server was configured to accept as test data. Not hardware.",
+        _ => "Stored before provenance was recorded, or sent by an agent that does not say. Not proven live.",
+    };
+
+    private static Color ColourOf(string source) => source switch { "Live" => Color.Success, "Replay" => Color.Info, "Test" => Color.Warning, _ => Color.Default };
+}

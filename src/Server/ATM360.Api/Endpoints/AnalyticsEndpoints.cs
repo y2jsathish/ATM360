@@ -3,6 +3,7 @@ using System.Text.Json;
 using Atm360.Analytics;
 using Atm360.Api.Contracts;
 using Atm360.Api.Security;
+using Atm360.Api.Services;
 using Atm360.Server.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -61,6 +62,11 @@ public static class AnalyticsEndpoints
             return ReadEndpoints.Problem(400, why);
         }
 
+        if (!CashProvenance.TryParse(body.Source, body.TerminalId, limits.CashTestSourceTerminals, out var source, out var sourceError))
+        {
+            return ReadEndpoints.Problem(400, sourceError!);
+        }
+
         var id = await db.Atms.AsNoTracking().Where(a => a.TerminalId == body.TerminalId && a.IsActive).Select(a => (int?)a.AtmId).FirstOrDefaultAsync(ct);
         if (id is null)
         {
@@ -81,7 +87,22 @@ public static class AnalyticsEndpoints
             accepted,
             skipped,
         };
-        await db.Database.ExecuteSqlRawAsync("EXEC core.usp_ReportCashLevels @AtmId, @ObservedUtc, @UnitsJson, @Accepted OUTPUT, @Skipped OUTPUT", ps, ct);
+        try
+        {
+            // Without a source the call is exactly the one agents have always made, so it works on a database that does not have db/34_CashProvenance.sql.
+            if (source == CashProvenance.Unknown)
+            {
+                await db.Database.ExecuteSqlRawAsync("EXEC core.usp_ReportCashLevels @AtmId, @ObservedUtc, @UnitsJson, @Accepted OUTPUT, @Skipped OUTPUT", ps, ct);
+            }
+            else
+            {
+                await db.Database.ExecuteSqlRawAsync("EXEC core.usp_ReportCashLevels @AtmId, @ObservedUtc, @UnitsJson, @Accepted OUTPUT, @Skipped OUTPUT, @Source", [.. ps, new SqlParameter("@Source", System.Data.SqlDbType.TinyInt) { Value = source }], ct);
+            }
+        }
+        catch (Exception ex) when (source != CashProvenance.Unknown && CashProvenance.IsSchemaMissing(ex))
+        {
+            return ReadEndpoints.Problem(503, CashProvenance.SchemaMessage);
+        }
         return TypedResults.Ok(new CashLevelReportResult((int)accepted.Value, (int)skipped.Value, now));
     }
 

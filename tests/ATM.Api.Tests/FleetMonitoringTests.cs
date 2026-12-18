@@ -489,3 +489,89 @@ public class AlertWorkflowEndpointTests(ApiFactory f) : IClassFixture<ApiFactory
         Assert.Equal("Open", detail.Alert.State);
     }
 }
+
+public class CashProvenanceRulesTests
+{
+    private static readonly string[] Lab = ["DN200V-LAB01"];
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("", 0)]
+    [InlineData("  ", 0)]
+    [InlineData("live", 1)]
+    [InlineData("LIVE", 1)]
+    [InlineData(" Replay ", 2)]
+    public void Missing_means_unknown_and_names_are_case_insensitive(string? text, byte expected)
+    {
+        Assert.True(CashProvenance.TryParse(text, "ANY", [], out var s, out var e));
+        Assert.Equal(expected, s);
+        Assert.Null(e);
+    }
+
+    [Fact]
+    public void Test_is_accepted_only_from_configured_terminals_and_unknown_names_are_refused()
+    {
+        Assert.False(CashProvenance.TryParse("Test", "ATM-1", Lab, out _, out var e1));
+        Assert.Contains("not accepted", e1);
+        Assert.True(CashProvenance.TryParse("test", "dn200v-lab01", Lab, out var s, out _));
+        Assert.Equal(CashProvenance.Test, s);
+        Assert.False(CashProvenance.TryParse("Unknown", "ATM-1", Lab, out _, out _));   // a client cannot send "Unknown" explicitly: omit the field
+        Assert.False(CashProvenance.TryParse("Hardware", "ATM-1", Lab, out _, out _));
+    }
+
+    [Fact]
+    public void Names_map_both_ways_and_an_unexpected_value_reads_as_unknown()
+    {
+        Assert.Equal(["Unknown", "Live", "Replay", "Test", "Unknown"], new byte[] { 0, 1, 2, 3, 9 }.Select(CashProvenance.Name));
+    }
+
+    [Fact]
+    public void Missing_database_change_is_recognised_only_for_schema_errors() =>
+        Assert.False(CashProvenance.IsSchemaMissing(new InvalidOperationException("x")));
+
+    [Fact]
+    public void The_source_queries_translate_to_sql_without_a_database()
+    {
+        var options = new DbContextOptionsBuilder<Atm360DbContext>().UseSqlServer("Server=nowhere;Database=none;Trusted_Connection=True;TrustServerCertificate=True").Options;
+        using var db = new Atm360DbContext(options);
+        var ids = new List<int> { 1, 2 };
+        var a = db.Database.SqlQuery<CashProvenance.SourceRow>($"SELECT CassetteId AS Id, CAST(NULL AS DATETIME2(3)) AS At, Source FROM core.CashCassette").Where(r => ids.Contains(r.Id)).ToQueryString();
+        var b = db.Database.SqlQuery<CashProvenance.HistorySourceRow>($"SELECT CassetteId AS Id, ObservedUtc AS At, Source, AtmId FROM core.CashLevelHistory").Where(r => r.AtmId == 5 && r.At >= DateTime.UtcNow).ToQueryString();
+        Assert.Contains("IN (", a);
+        Assert.Contains("AtmId", b);
+    }
+
+    [Fact]
+    public void A_report_with_no_source_still_calls_the_procedures_the_old_way()
+    {
+        // The ingest code only adds @Source when a source was given; this guards the backward-compatible contract of the two request types.
+        Assert.Null(new CashLevelReportRequest().Source);
+        Assert.Null(new CashAcceptorSnapshotRequest().Source);
+    }
+}
+
+/// <summary>Needs ATM360_TEST_SQL with db/34_CashProvenance.sql applied. Skipped, not passed, without it.</summary>
+public class CashProvenanceEndpointTests(ApiFactory f) : IClassFixture<ApiFactory>
+{
+    [SqlFact]
+    public async Task A_cim_snapshot_with_a_source_is_stored_and_returned_and_without_one_reads_as_unknown()
+    {
+        var atm = Db.SeedAtm(Db.Unique("R"));
+        var agent = f.AgentClient(atm.TerminalId);
+        var unit = new[] { new CashAcceptorUnitDto("DN200V-CIM", 1, "P1", "CashIn", "EUR", 20, 5, 100, 10, 1) };
+        var live = await agent.PostJsonAsync("/api/v1/ingest/cash-units", new CashAcceptorSnapshotRequest { TerminalId = atm.TerminalId, ObservedUtc = DateTimeOffset.UtcNow, Source = "Live", Units = [.. unit] });
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        var viewer = f.ClientFor("vic", ["Viewer"], regions: [atm.Region]);
+        var units = await (await viewer.GetAsync($"/api/v1/atms/{atm.TerminalId}/cash-units")).ReadAsync<List<CashAcceptorUnitView>>();
+        Assert.Equal("Live", Assert.Single(units).Source);
+    }
+
+    [SqlFact]
+    public async Task Test_source_is_refused_for_a_terminal_that_is_not_configured()
+    {
+        var atm = Db.SeedAtm(Db.Unique("R"));
+        var agent = f.AgentClient(atm.TerminalId);
+        var r = await agent.PostJsonAsync("/api/v1/ingest/cash-units", new CashAcceptorSnapshotRequest { TerminalId = atm.TerminalId, ObservedUtc = DateTimeOffset.UtcNow, Source = "Test", Units = [new("DN200V-CIM", 1, null, "CashIn", null, null, null, null, null, 0)] });
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+    }
+}

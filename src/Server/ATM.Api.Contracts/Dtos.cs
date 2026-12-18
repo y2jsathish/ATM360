@@ -25,7 +25,7 @@ public sealed record AtmSummaryDto(
 
 public sealed record DeviceStatusDto(string State, string Alarm, string? VendorDetail, int? RawXfsStatusCode, string? PaperState, bool? TamperActive, bool? AnyDoorOpen, bool? SafeOpen, DateTimeOffset ObservedUtc);
 
-public sealed record CassetteDto(int UnitNumber, string CassetteType, string? Currency, int? FaceValue, int NoteCount, int Capacity, int LowThreshold, int HighThreshold, decimal? PercentFull, string CashState, bool DataQualityFlag, DateTimeOffset ObservedUtc);
+public sealed record CassetteDto(int UnitNumber, string CassetteType, string? Currency, int? FaceValue, int NoteCount, int Capacity, int LowThreshold, int HighThreshold, decimal? PercentFull, string CashState, bool DataQualityFlag, DateTimeOffset ObservedUtc, string? Source = null);
 
 public sealed record DeviceDto(string LogicalName, string DeviceClass, string? Manufacturer, string? Model, string? SerialNumber, string? FirmwareVersion, DeviceStatusDto? Status, IReadOnlyList<CassetteDto> Cassettes);
 
@@ -64,7 +64,7 @@ public sealed record EventDto(
 
 public sealed record HealthPointDto(DateTimeOffset CalculatedUtc, int? Overall, string State);
 
-public sealed record CashAttentionDto(string TerminalId, string Region, string Device, int UnitNumber, string CassetteType, string? Currency, int? FaceValue, int NoteCount, int Capacity, decimal? PercentFull, string CashState, bool DataQualityFlag, DateTimeOffset ObservedUtc);
+public sealed record CashAttentionDto(string TerminalId, string Region, string Device, int UnitNumber, string CassetteType, string? Currency, int? FaceValue, int NoteCount, int Capacity, decimal? PercentFull, string CashState, bool DataQualityFlag, DateTimeOffset ObservedUtc, string? Source = null);
 
 public sealed record FleetCount(string Name, int Count);
 
@@ -87,7 +87,8 @@ public sealed record FleetSummaryDto(
     DateTimeOffset GeneratedUtc,
     IReadOnlyList<FleetCount>? AlertsBySeverity = null);
 
-public sealed record CashPointDto(DateTimeOffset ObservedUtc, int CassetteId, int NoteCount, int Capacity, string CashState, bool Replenished);
+/// <summary>Source is Live, Replay, Test or Unknown (not recorded); null when the API did not or could not say (database change not applied).</summary>
+public sealed record CashPointDto(DateTimeOffset ObservedUtc, int CassetteId, int NoteCount, int Capacity, string CashState, bool Replenished, string? Source = null);
 
 public sealed record AlertHistoryDto(DateTimeOffset AtUtc, string Action, string Actor, string? FromState, string ToState, string? Notes);
 

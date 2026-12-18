@@ -24,6 +24,9 @@ public sealed class CashAcceptorSnapshotRequest
 {
     public string TerminalId { get; set; } = string.Empty;
 
+    /// <summary>Live, Replay or Test (Test only for configured terminals). Missing means Unknown.</summary>
+    public string? Source { get; set; }
+
     public DateTimeOffset ObservedUtc { get; set; }
 
     public List<CashAcceptorUnitDto> Units { get; set; } = [];
@@ -44,4 +47,5 @@ public sealed record CashAcceptorUnitView(
     int? LowThreshold,
     decimal? PercentFull,
     string CashState,
-    DateTimeOffset ObservedUtc);
+    DateTimeOffset ObservedUtc,
+    string? Source = null);

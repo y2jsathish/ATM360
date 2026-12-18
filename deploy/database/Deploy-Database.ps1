@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Create  : runs 00..09 (first install), 11..30, 99, then deploy-sql\Create-DatabaseUsers.sql when logins are given, then Verify-Deployment.sql.
-    Upgrade : takes a verified copy-only backup (the rollback point), runs only the re-runnable scripts 12..33, then 99 and Verify-Deployment.sql.
+    Upgrade : takes a verified copy-only backup (the rollback point), runs only the re-runnable scripts 12..34, then 99 and Verify-Deployment.sql.
               Scripts 00..09 are never run again.
     Nothing here changes the database at application start-up. A DBA runs this, or a release pipeline running as a DBA-approved identity.
     Use -DryRun first: it prints every command and runs none.

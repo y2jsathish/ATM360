@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Atm360.Api.Contracts;
 using Atm360.Api.Security;
+using Atm360.Api.Services;
 using Atm360.Server.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +49,11 @@ public static class CashAcceptorEndpoints
             return ReadEndpoints.Problem(400, why);
         }
 
+        if (!CashProvenance.TryParse(body.Source, body.TerminalId, limits.CashTestSourceTerminals, out var source, out var sourceError))
+        {
+            return ReadEndpoints.Problem(400, sourceError!);
+        }
+
         var id = await db.Atms.AsNoTracking().Where(a => a.TerminalId == body.TerminalId && a.IsActive).Select(a => (int?)a.AtmId).FirstOrDefaultAsync(ct);
         if (id is null)
         {
@@ -68,7 +74,21 @@ public static class CashAcceptorEndpoints
             accepted,
             skipped,
         };
-        await db.Database.ExecuteSqlRawAsync("EXEC core.usp_ReportCashAcceptorUnits @AtmId, @ObservedUtc, @UnitsJson, @Accepted OUTPUT, @Skipped OUTPUT", ps, ct);
+        try
+        {
+            if (source == CashProvenance.Unknown)
+            {
+                await db.Database.ExecuteSqlRawAsync("EXEC core.usp_ReportCashAcceptorUnits @AtmId, @ObservedUtc, @UnitsJson, @Accepted OUTPUT, @Skipped OUTPUT", ps, ct);
+            }
+            else
+            {
+                await db.Database.ExecuteSqlRawAsync("EXEC core.usp_ReportCashAcceptorUnits @AtmId, @ObservedUtc, @UnitsJson, @Accepted OUTPUT, @Skipped OUTPUT, @Source", [.. ps, new SqlParameter("@Source", System.Data.SqlDbType.TinyInt) { Value = source }], ct);
+            }
+        }
+        catch (Exception ex) when (source != CashProvenance.Unknown && CashProvenance.IsSchemaMissing(ex))
+        {
+            return ReadEndpoints.Problem(503, CashProvenance.SchemaMessage);
+        }
         return TypedResults.Ok(new CashAcceptorSnapshotResult((int)accepted.Value, (int)skipped.Value, now));
     }
 
@@ -125,6 +145,8 @@ public static class CashAcceptorEndpoints
         return units.GroupBy(u => (u.LogicalName, u.LogicalUnitNumber)).Any(g => g.Count() > 1) ? "A cash unit is listed twice." : null;
     }
 
+    private sealed record UnitSource(string Device, short LogicalUnitNumber, byte Source, int AtmId);
+
     private sealed record Row(string Device, short LogicalUnitNumber, string? PhysicalUnitId, string UnitType, string? CurrencyCode, int? Denomination, int? NoteCount, int? Capacity, int? LowThreshold,
         double? PercentFull, byte CashState, DateTime ObservedUtc);
 
@@ -143,7 +165,19 @@ public static class CashAcceptorEndpoints
             WHERE d.AtmId = {atm.AtmId} AND d.IsActive = 1
             ORDER BY d.LogicalName, u.LogicalUnitNumber
             """).ToListAsync(ct);
+        Dictionary<(string, int), byte> sources = [];
+        try
+        {
+            sources = (await db.Database.SqlQuery<UnitSource>($"SELECT d.LogicalName AS Device, u.LogicalUnitNumber, u.Source, d.AtmId FROM core.CashAcceptorUnit u JOIN core.ATMDevice d ON d.DeviceId = u.DeviceId")
+                .Where(x => x.AtmId == atm.AtmId).ToListAsync(ct)).ToDictionary(x => (x.Device, (int)x.LogicalUnitNumber), x => x.Source);
+        }
+        catch (Exception ex) when (CashProvenance.IsSchemaMissing(ex))
+        {
+            // db/34_CashProvenance.sql not applied: the units are still returned, with no source statement.
+        }
+
         return TypedResults.Ok(rows.Select(r => new CashAcceptorUnitView(r.Device, r.LogicalUnitNumber, r.PhysicalUnitId, r.UnitType, r.CurrencyCode, r.Denomination, r.NoteCount, r.Capacity,
-            r.LowThreshold, r.PercentFull is { } p ? (decimal)Math.Round(p, 1) : null, RefNames.CashState.Name(r.CashState), new DateTimeOffset(DateTime.SpecifyKind(r.ObservedUtc, DateTimeKind.Utc)))).ToList());
+            r.LowThreshold, r.PercentFull is { } p ? (decimal)Math.Round(p, 1) : null, RefNames.CashState.Name(r.CashState), new DateTimeOffset(DateTime.SpecifyKind(r.ObservedUtc, DateTimeKind.Utc)),
+            sources.TryGetValue((r.Device, r.LogicalUnitNumber), out var src) ? CashProvenance.Name(src) : null)).ToList());
     }
 }

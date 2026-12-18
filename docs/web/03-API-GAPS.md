@@ -11,7 +11,7 @@ Status words: **Implemented** = code written, builds, pure-logic tests executed;
 | G-05 | Alert assignment, comments, aging, escalation | **Implemented in 0.3.0-dev, not yet applied to the lab database** | 08-ALERT-WORKFLOW-DESIGN.md (section "As built") |
 | G-06 | Quarantined ingest events unreadable | **Implemented, needs a database permission that is not granted** | new `GET /ingest/quarantine`; `db/optional/Grant-QuarantineRead.sql` (not applied) |
 | G-07 | Reliability only trailing days | **Implemented** | `from`, `to`, `vendor` on `/analytics/reliability` |
-| G-08 | Cash snapshots carry no provenance | **Design only, approval required** (schema) | 09-CIM-AND-CASH-PROVENANCE-PLAN.md |
+| G-08 | Cash snapshots carry no provenance | **Server and portal implemented in 0.4.0-dev, database script not applied; agent change not started** | 09-CIM-AND-CASH-PROVENANCE-PLAN.md |
 | G-09 | No fleet-wide device list | **Implemented** | new `GET /devices` |
 | G-10 | No administration API | Unchanged, out of scope | |
 | G-11 | Scoped users cannot join the `fleet` hub group | Open (small follow-up) | portal falls back to polling; see below |
@@ -48,7 +48,7 @@ Columns follow the eight points you asked for. "Compat" is backward compatibilit
 - The documented `atm360_api` database role has **no SELECT** on that table. The endpoint returns 503 with a clear message until `GRANT SELECT ON evt.QuarantinedEvents TO atm360_api` is applied. That grant is a database permission change and is **not applied**; the script is in `db/optional/`.
 - Supervisor policy. Rows with no ATM (unknown terminal) are visible only to an unrestricted scope. Read-only: no replay, release or delete exists anywhere in the code.
 
-### G-08: see design document (needs a schema change).
+### G-08: server and portal built (0.4.0-dev); needs `db/34_CashProvenance.sql`; the agent still sends no source. See the design document, "As built".
 
 ### G-09 devices
 - `GET /devices?terminal&vendor&region&deviceClass&state&alarm&observedFrom&observedTo&search&sort&dir&page&pageSize`. State and alarm are separate columns; raw XFS code and vendor detail are passed through; open alert count and highest severity per device. New device classes need no change (any class in `ref.DeviceClass`).

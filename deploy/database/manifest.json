@@ -35,6 +35,7 @@
     { "file": "31_CashAcceptorUnits.sql", "mode": "Rerunnable" },
     { "file": "32_RemoteOps_EJ.sql", "mode": "Rerunnable" },
     { "file": "33_AlertWorkflow.sql", "mode": "Rerunnable" },
+    { "file": "34_CashProvenance.sql", "mode": "Rerunnable" },
     { "file": "99_Validate.sql", "mode": "Validate" }
   ],
   "devOnly": [

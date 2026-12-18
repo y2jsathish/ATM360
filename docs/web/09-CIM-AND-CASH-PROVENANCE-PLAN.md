@@ -1,6 +1,6 @@
 # CIM publishing and cash-data provenance (G-08): plan
 
-**Status: design only. The provenance part needs a schema change (approval). The agent change is a separate workstream and was not started; the ATM agent was not modified.**
+**Status: the server-side provenance part is approved and built in 0.4.0-dev (database script written, NOT applied anywhere). The agent change (real CIM publishing and sending `source`) is a separate workstream that was NOT started: the ATM agent was not modified.**
 
 ## What exists
 - The API already accepts CIM cash units: `POST /api/v1/ingest/cash-units` (`CashAcceptorSnapshotRequest`) and serves them at `GET /atms/{id}/cash-units`. Unreported values are null, never zero.
@@ -22,3 +22,11 @@ Rollback: `source` is nullable-compatible and ignored by older readers; dropping
 4. Vendor variance: the DN200V lab device is the first target; keep vendor detail in the unit's raw fields rather than normalising away differences.
 5. Tests: simulator-based (the repo has an XFS simulator), then the lab DN200V with the CIM actually enumerating units. Acceptance: units appear in the portal with source Live and the correct timestamp.
 6. Rollout behind an agent feature flag, default off, so the lab agent can be switched back without a rollback.
+
+## As built (0.4.0-dev, server and portal only)
+* `db/34_CashProvenance.sql` (+ `Rollback_34_CashProvenance.sql`): `Source TINYINT NOT NULL DEFAULT 0` (CHECK 0..3) on `core.CashCassette`, `core.CashLevelHistory`, `core.CashAcceptorUnit`; the two ingest procedures get one optional parameter `@Source = 0`. Existing rows become 0 (Unknown). Never run on SQL Server by this project's environment.
+* **Backward compatible on purpose.** The ingest endpoints (`/ingest/cash`, `/ingest/cash-units`) accept an optional `source` (`Live`, `Replay`, `Test`). When it is missing, which is every agent today, the API makes exactly the old procedure call, so cash ingest keeps working on a database without the script. With a source on a database without the script the API answers 503 naming the script. The read endpoints fetch the source in a separate query and return `source: null` if the column does not exist, so `cash-attention`, `cash-history` and `cash-units` keep working too.
+* `Test` is accepted only from terminals listed in `Api:Ingest:CashTestSourceTerminals` (empty by default). Anything else is 400. A client cannot send `Unknown`; it omits the field.
+* **Honest limits.** `Live` is the agent's statement, not something the server can verify. Only data stored after the script is applied and sent by an agent that sets `source` ever shows anything but "Source not recorded".
+* Reads: `source` (`Live`, `Replay`, `Test`, `Unknown`, or null when not known to the API) on `cash-units`, `cash-attention` and each `cash-history` point. Portal labels: Live hardware, Replay, Test data, Source not recorded; nothing is shown for null. The labels are never inferred from age.
+* Not built: the agent change (CIM publishing, setting `source`); the operator-visible history chart does not yet colour points by source (the field is in the API).

@@ -1,3 +1,15 @@
+# Test report: 0.4.0-dev addendum (G-08 cash provenance), read this first
+
+Linux container, .NET SDK 10.0.116. Not Windows, not the lab, not SQL Server.
+
+| Suite | Result |
+|---|---|
+| `tests/ATM360.Web.Tests` | **121 passed, 0 failed** (source chip per value, no chip and an honest caption when the API sends no source) |
+| `tests/ATM.Api.Tests` | **275 passed, 0 failed, 133 skipped** (SQL-backed). New executed tests: source parsing and the Test allow-list, the source lookups translated to SQL offline. **2 new SQL-backed endpoint tests were skipped, not passed.** |
+| `db/34_CashProvenance.sql`, `Rollback_34_CashProvenance.sql` | **never executed**; the two procedure bodies in the script were generated from the current text of `14_Analytics.sql` and `31_CashAcceptorUnits.sql` with the Source lines added and have not been compiled by SQL Server |
+
+---
+
 # Test report: 0.3.0-dev addendum (G-05 alert workflow), read this first
 
 Linux container, .NET SDK 10.0.116. Not Windows, not the lab, not SQL Server.

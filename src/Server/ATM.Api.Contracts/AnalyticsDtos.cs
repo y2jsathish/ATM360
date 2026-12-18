@@ -18,6 +18,9 @@ public sealed class CashLevelReportRequest
 {
     public string TerminalId { get; set; } = string.Empty;
 
+    /// <summary>Where the values came from: Live, Replay or Test (Test only for terminals the server is configured to accept it from). Missing means Unknown.</summary>
+    public string? Source { get; set; }
+
     public DateTimeOffset ObservedUtc { get; set; }
 
     public List<CashUnitReportDto> Units { get; set; } = [];

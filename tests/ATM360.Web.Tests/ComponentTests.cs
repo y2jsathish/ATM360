@@ -173,7 +173,22 @@ public class CashPanelTests : PortalTestBase
         var cut = Render<CashPanel>(p => p.Add(x => x.Detail, Detail()).Add(x => x.Units, units));
         Assert.Contains("DN200V-CIM", cut.Markup);
         Assert.Contains("n/a", cut.Markup);
-        Assert.Contains("cannot tell them apart from live", cut.Markup);
+        Assert.Contains("cannot tell them apart", cut.Markup);   // an API that sends no source: say so, show no chip
+        Assert.DoesNotContain("Source not recorded", cut.Markup);
+    }
+
+    [Theory]
+    [InlineData("Live", "Live hardware")]
+    [InlineData("Replay", "Replay")]
+    [InlineData("Test", "Test data")]
+    [InlineData("Unknown", "Source not recorded")]
+    public void Each_source_gets_its_own_label_and_never_a_guess(string source, string label)
+    {
+        var units = new List<CashAcceptorUnitView> { new("DN200V-CIM", 1, "P1", "CashIn", "EUR", 20, 5, 100, 10, 5, "Ok", FakeApi.T0, source) };
+        var cut = Render<CashPanel>(p => p.Add(x => x.Detail, Detail()).Add(x => x.Units, units));
+        Assert.Contains(label, cut.Markup);
+        Assert.Contains("cannot verify it", cut.Markup);
+        Assert.DoesNotContain("cannot tell them apart", cut.Markup);
     }
 
     [Fact]
