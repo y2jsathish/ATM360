@@ -68,7 +68,7 @@
     private FleetTrendDto? _trend;
     private bool _trendFailed;
 
-    private RenderFragment Kpi(string label, int value, Color color) => @<MudItem xs="6" sm="4" md="3" lg="2"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">@label</MudText><div class="kpi-value"><MudText Color="color" Class="kpi-value">@value.ToString("N0")</MudText></div></MudPaper></MudItem>;
+    private RenderFragment Kpi(string label, int value, Color color) => @<MudItem xs="6" sm="4" md="3" lg="2"><MudPaper Class="@($"pa-4 kpi-card kpi-{color.ToString().ToLowerInvariant()}")"><div class="kpi-label">@label</div><div class="kpi-value">@value.ToString("N0")</div></MudPaper></MudItem>;
     private static int Count(IReadOnlyList<FleetCount> l, string n) => l.FirstOrDefault(x => x.Name == n)?.Count ?? 0;
 
     protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)

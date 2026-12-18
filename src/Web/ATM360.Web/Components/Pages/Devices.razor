@@ -5,9 +5,9 @@
 
 <PageTitle>Devices · ATM360</PageTitle>
 <MudText Typo="Typo.h5" Class="mb-2">Hardware devices (fleet)</MudText>
-<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+<MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" AlignItems="AlignItems.Center" Class="mb-3">
     <MudTextField T="string" Label="Terminal ID" @bind-Value="_terminal" OnKeyUp="OnKey" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px" />
-    <MudTextField T="string" Label="Search" @bind-Value="_search" OnKeyUp="OnKey" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px" HelperText="terminal, device, branch, vendor detail" />
+    <MudTextField T="string" Label="Search" Placeholder="terminal, device, branch" @bind-Value="_search" OnKeyUp="OnKey" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:220px" />
     <MudSelect T="string" Label="Device class" @bind-Value="_class" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px">
         @foreach (var v in Classes) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
     </MudSelect>
