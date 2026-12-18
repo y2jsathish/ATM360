@@ -16,7 +16,18 @@ public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProv
 
     public Task<ApiResult<PagedResult<AtmSummaryDto>>> ListAtmsAsync(AtmQuery q, CancellationToken ct) =>
         Get<PagedResult<AtmSummaryDto>>(Url("api/v1/atms", ("region", q.Region), ("vendor", q.Vendor), ("operational", q.Operational), ("connectivity", q.Connectivity),
-            ("health", q.Health), ("search", q.Search), ("page", q.Page), ("pageSize", q.PageSize)), ct);
+            ("health", q.Health), ("search", q.Search), ("page", q.Page), ("pageSize", q.PageSize), ("sort", q.Sort), ("dir", q.Dir), ("include", q.IncludeActivity ? "activity" : null)), ct);
+
+    public Task<ApiResult<PagedResult<DeviceRowDto>>> ListDevicesAsync(DeviceQuery q, CancellationToken ct) =>
+        Get<PagedResult<DeviceRowDto>>(Url("api/v1/devices", ("terminal", q.Terminal), ("vendor", q.Vendor), ("region", q.Region), ("deviceClass", q.DeviceClass), ("state", q.State), ("alarm", q.Alarm),
+            ("search", q.Search), ("sort", q.Sort), ("dir", q.Dir), ("page", q.Page), ("pageSize", q.PageSize)), ct);
+
+    public Task<ApiResult<CursorPage<EventDto>>> ListFleetEventsAsync(FleetEventQuery q, CancellationToken ct) =>
+        Get<CursorPage<EventDto>>(Url("api/v1/events", ("terminal", q.Terminal), ("vendor", q.Vendor), ("region", q.Region), ("device", q.Device), ("type", q.Type), ("minSeverity", q.MinSeverity),
+            ("origin", q.Origin), ("from", q.From), ("to", q.To), ("limit", q.Limit), ("cursor", q.Cursor)), ct);
+
+    public Task<ApiResult<QuarantinePageDto>> ListQuarantineAsync(QuarantineQuery q, CancellationToken ct) =>
+        Get<QuarantinePageDto>(Url("api/v1/ingest/quarantine", ("reason", q.Reason), ("terminal", q.Terminal), ("from", q.From), ("to", q.To), ("page", q.Page), ("pageSize", q.PageSize)), ct);
 
     public Task<ApiResult<AtmDetailDto>> GetAtmAsync(string terminalId, CancellationToken ct) => Get<AtmDetailDto>($"api/v1/atms/{Uri.EscapeDataString(terminalId)}", ct);
 

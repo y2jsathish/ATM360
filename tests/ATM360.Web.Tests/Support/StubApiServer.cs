@@ -94,6 +94,9 @@ public sealed class StubApiServer : IAsyncDisposable
         var api = _app.MapGroup("/api/v1");
         api.MapGet("/fleet/summary", () => new FleetSummaryDto(2, [new("InService", 2)], [new("Connected", 2)], [new("Healthy", 2)], [new("North", 2)], [new("DieboldNixdorf", 2)], 0, 0, 0, DateTimeOffset.UtcNow));
         api.MapGet("/atms", (int? page, int? pageSize) => new PagedResult<AtmSummaryDto>([FakeApi.Atm("DN200V-LAB01", "DieboldNixdorf", "Connected", "Healthy", 95)], 1, page ?? 1, pageSize ?? 50));
+        api.MapGet("/devices", (string? sort, string? dir, string? deviceClass) => new PagedResult<DeviceRowDto>([FakeApi.Dev("CDM", "CashDispenser", "Online", "Raised", 12)], 1, 1, 50));
+        api.MapGet("/events", () => new CursorPage<EventDto>([], null));
+        api.MapGet("/ingest/quarantine", () => Results.Problem("The API database login cannot read evt.QuarantinedEvents.", statusCode: 503));
         api.MapGet("/atms/{id}/cash-units", (string id) => Array.Empty<CashAcceptorUnitView>());
         _app.MapGet("/health/ready", () => DatabaseDown ? Results.StatusCode(503) : Results.Text("Healthy"));
         await _app.StartAsync();

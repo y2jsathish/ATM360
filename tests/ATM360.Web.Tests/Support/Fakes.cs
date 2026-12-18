@@ -39,6 +39,27 @@ public sealed class FakeApi : IAtm360Api
 
     public int Calls { get; private set; }
 
+    public AtmQuery? LastAtmQuery { get; private set; }
+
+    public DeviceQuery? LastDeviceQuery { get; private set; }
+
+    public FleetEventQuery? LastEventQuery { get; private set; }
+
+    public List<DeviceRowDto> Devices { get; set; } =
+    [
+        Dev("IDC", "CardReader", "Online", "Clear"), Dev("CDM", "CashDispenser", "Online", "Raised", 12), Dev("CIM", "CashAcceptor", "Online", "Clear"),
+        Dev("PTR", "ReceiptPrinter", "Online", "Clear"), Dev("SIU", "SIU", "Online", "Clear"),
+    ];
+
+    public List<EventDto> FleetEvents { get; set; } = [];
+
+    public ApiFailure QuarantineFailure { get; set; }
+
+    public List<QuarantineItemDto> Quarantine { get; set; } = [];
+
+    public static DeviceRowDto Dev(string suffix, string cls, string state, string alarm, int? raw = null) =>
+        new("DN200V-LAB01", "DieboldNixdorf", "North", "Branch", "City", "DN200V-" + suffix, cls, state, alarm, null, raw, T0.AddMinutes(-1), T0.AddMinutes(-1), alarm == "Raised" ? 1 : 0, alarm == "Raised" ? "Major" : null);
+
     public static AtmSummaryDto Atm(string id, string vendor, string conn, string health, int score) =>
         new(id, vendor, "DN200V", "Branch " + id, "City", "North", "Standard", conn, conn == "Connected" ? "InService" : "OutOfService", T0.AddHours(-1), false, score, health, T0.AddMinutes(-2), 0);
 
@@ -55,9 +76,28 @@ public sealed class FakeApi : IAtm360Api
 
     public Task<ApiResult<PagedResult<AtmSummaryDto>>> ListAtmsAsync(AtmQuery q, CancellationToken ct)
     {
+        LastAtmQuery = q;
         var items = Atms.Where(a => q.Connectivity is null || a.Connectivity == q.Connectivity).ToList();
         return Task.FromResult(R(new PagedResult<AtmSummaryDto>(items, items.Count, q.Page, q.PageSize)));
     }
+
+    public Task<ApiResult<PagedResult<DeviceRowDto>>> ListDevicesAsync(DeviceQuery q, CancellationToken ct)
+    {
+        LastDeviceQuery = q;
+        var items = Devices.Where(d => (q.DeviceClass is null || d.DeviceClass == q.DeviceClass) && (q.State is null || d.State == q.State) && (q.Alarm is null || d.Alarm == q.Alarm)).ToList();
+        return Task.FromResult(R(new PagedResult<DeviceRowDto>(items, items.Count, q.Page, q.PageSize)));
+    }
+
+    public Task<ApiResult<CursorPage<EventDto>>> ListFleetEventsAsync(FleetEventQuery q, CancellationToken ct)
+    {
+        LastEventQuery = q;
+        return Task.FromResult(R(new CursorPage<EventDto>(FleetEvents, null)));
+    }
+
+    public Task<ApiResult<QuarantinePageDto>> ListQuarantineAsync(QuarantineQuery q, CancellationToken ct) =>
+        Task.FromResult(QuarantineFailure != ApiFailure.None
+            ? ApiResult<QuarantinePageDto>.Fail(QuarantineFailure, "The API database login cannot read evt.QuarantinedEvents.", T0)
+            : R(new QuarantinePageDto(Quarantine, Quarantine.Count, q.Page, q.PageSize, [.. Quarantine.GroupBy(x => x.ReasonCode).Select(g => new FleetCount(g.Key, g.Count()))])));
 
     public Task<ApiResult<AtmDetailDto>> GetAtmAsync(string terminalId, CancellationToken ct) =>
         Task.FromResult(Detail is null ? ApiResult<AtmDetailDto>.Fail(ApiFailure.NotFound, null, T0) : R(Detail));
@@ -110,6 +150,10 @@ public sealed class FakeLive : ILiveFeed
 
     public event Action<AtmStatusChangedDto>? AtmStatusChanged;
 
+    public event Action<HeartbeatSeenDto>? HeartbeatSeen;
+
+    public event Action<HealthChangedDto>? HealthChanged;
+
     public event Action? Resynchronise;
 
     public List<string> Joined { get; } = [];
@@ -127,6 +171,10 @@ public sealed class FakeLive : ILiveFeed
     public void RaiseAlert(AlertDto a) => AlertChanged?.Invoke(a);
 
     public void RaiseEvents(IReadOnlyList<EventDto> e) => EventsAccepted?.Invoke(e);
+
+    public void RaiseHeartbeat(HeartbeatSeenDto h) => HeartbeatSeen?.Invoke(h);
+
+    public void RaiseHealth(HealthChangedDto h) => HealthChanged?.Invoke(h);
 
     public void RaiseResync() => Resynchronise?.Invoke();
 

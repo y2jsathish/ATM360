@@ -1,42 +1,129 @@
 @page "/devices"
 @inherits PageBase
+@inject IJSRuntime Js
+@inject NavigationManager Nav
 
 <PageTitle>Devices · ATM360</PageTitle>
-<MudText Typo="Typo.h5" Class="mb-2">Hardware devices</MudText>
-<MudAutocomplete T="string" Label="Terminal ID" Value="_terminal" ValueChanged="OnTerminal" SearchFunc="SuggestAsync" CoerceText="false" CoerceValue="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:260px" Class="mb-3" />
+<MudText Typo="Typo.h5" Class="mb-2">Hardware devices (fleet)</MudText>
+<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudTextField T="string" Label="Terminal ID" @bind-Value="_terminal" OnKeyUp="OnKey" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px" />
+    <MudTextField T="string" Label="Search" @bind-Value="_search" OnKeyUp="OnKey" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px" HelperText="terminal, device, branch, vendor detail" />
+    <MudSelect T="string" Label="Device class" @bind-Value="_class" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px">
+        @foreach (var v in Classes) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+    </MudSelect>
+    <MudSelect T="string" Label="Device state" @bind-Value="_state" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px">
+        @foreach (var v in States) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+    </MudSelect>
+    <MudSelect T="string" Label="Alarm" @bind-Value="_alarm" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:150px">
+        @foreach (var v in new[] { "Clear", "Raised", "Acknowledged", "Latched" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+    </MudSelect>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ApplyAsync">Apply</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="ExportAsync" Disabled="_exporting || _total == 0" StartIcon="@Icons.Material.Filled.Download">Export CSV</MudButton>
+</MudStack>
 <ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
-@if (string.IsNullOrWhiteSpace(_terminal))
-{
-    <MudAlert Severity="Severity.Info">Choose an ATM to see its devices. The API exposes device status per ATM only; a fleet-wide device table needs a new endpoint (gap G-09). Vendor-neutral device classes are shown with their CEN/XFS codes (IDC, CDM, CIM, PTR, SIU); vendor detail is kept separate on each tile.</MudAlert>
-}
-else if (_d is { } d)
-{
-    <MudText Typo="Typo.subtitle1">@d.Summary.TerminalId · @d.Summary.Vendor @d.Summary.Model · <MudLink Href="@($"/atms/{d.Summary.TerminalId}")">open ATM</MudLink></MudText>
-    <DeviceTiles Devices="d.Devices" Alerts="_alerts" Expected="@(d.Summary.TerminalId.StartsWith("DN200V", StringComparison.OrdinalIgnoreCase) ? DeviceClassInfo.Dn200vExpected : [])" />
-}
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+@if (_exportNote is not null) { <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">@_exportNote</MudAlert> }
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">State and alarm are separate values: a device can be Online and still have an alarm raised. The raw XFS code and vendor detail are shown exactly as the agent reported them. Region and vendor filters in the top bar apply here.</MudAlert>
+
+<MudPaper Class="@(Failure != ApiFailure.None ? "stale" : null)">
+    <MudTable Items="_items" Dense="true" Hover="true" Breakpoint="Breakpoint.None" FixedHeader="true" Height="calc(100vh - 430px)" RowClass="cursor-pointer" OnRowClick="OpenRow" T="DeviceRowDto">
+        <HeaderContent>
+            <SortHeader Field="terminal" Label="Terminal" Current="_sort" Descending="_desc" OnSort="SortAsync" />
+            <SortHeader Field="vendor" Label="Vendor" Current="_sort" Descending="_desc" OnSort="SortAsync" />
+            <SortHeader Field="region" Label="Region" Current="_sort" Descending="_desc" OnSort="SortAsync" />
+            <MudTh>Location</MudTh>
+            <SortHeader Field="device" Label="Device" Current="_sort" Descending="_desc" OnSort="SortAsync" />
+            <SortHeader Field="class" Label="Class" Current="_sort" Descending="_desc" OnSort="SortAsync" />
+            <SortHeader Field="state" Label="State" Current="_sort" Descending="_desc" OnSort="SortAsync" />
+            <SortHeader Field="alarm" Label="Alarm" Current="_sort" Descending="_desc" OnSort="SortAsync" />
+            <MudTh>Raw XFS</MudTh>
+            <MudTh>Vendor detail</MudTh>
+            <SortHeader Field="observed" Label="Last observed" Current="_sort" Descending="_desc" OnSort="SortAsync" />
+            <SortHeader Field="alerts" Label="Open alerts" Current="_sort" Descending="_desc" OnSort="SortAsync" />
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd><span class="mono">@context.TerminalId</span></MudTd>
+            <MudTd>@context.Vendor</MudTd>
+            <MudTd>@context.Region</MudTd>
+            <MudTd>@(string.Join(", ", new[] { context.Branch, context.City }.Where(x => !string.IsNullOrWhiteSpace(x))))</MudTd>
+            <MudTd>@context.Device</MudTd>
+            <MudTd><MudTooltip Text="@DeviceClassInfo.Title(context.DeviceClass)">@($"{DeviceClassInfo.Xfs(context.DeviceClass)} · {context.DeviceClass}")</MudTooltip></MudTd>
+            <MudTd>@if (context.State is null) { <span>Not reported</span> } else { <StatusChip Value="@context.State" /> }</MudTd>
+            <MudTd>@if (context.Alarm is null) { <span>Not reported</span> } else { <StatusChip Value="@context.Alarm" /> }</MudTd>
+            <MudTd>@(context.RawXfsStatusCode?.ToString() ?? "n/a")</MudTd>
+            <MudTd>@(context.VendorDetail ?? "")</MudTd>
+            <MudTd>@(context.ObservedUtc?.ToLocalTime().ToString("MM-dd HH:mm:ss") ?? "never")</MudTd>
+            <MudTd>@(context.ActiveAlerts == 0 ? "none" : $"{context.ActiveAlerts} ({context.HighestAlertSeverity})")</MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText Class="pa-4">@(Failure != ApiFailure.None ? "Device data could not be loaded." : "No devices match the current filters.")</MudText></NoRecordsContent>
+    </MudTable>
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="pa-2">
+        <MudText Typo="Typo.caption">@_total.ToString("N0") devices match · page @_page of @Math.Max(1, _pages) · sorted and paged by the server</MudText>
+        <MudPagination Count="Math.Max(1, _pages)" Selected="_page" SelectedChanged="GoToPage" ShowFirstButton="true" ShowLastButton="true" BoundaryCount="1" MiddleCount="3" />
+    </MudStack>
+</MudPaper>
 
 @code {
-    protected override bool ReloadOnFilterChange => false;
-    private string? _terminal;
-    private AtmDetailDto? _d;
-    private List<AlertDto> _alerts = [];
+    private const int PageSize = 50;
+    private static readonly string[] Classes = ["CardReader", "CashDispenser", "CashRecycler", "CashAcceptor", "ReceiptPrinter", "PINPad", "SIU", "Other"];
+    private static readonly string[] States = ["Online", "Offline", "PoweredOff", "NoDevice", "HardwareError", "UserError", "Busy", "FraudAttempt", "PotentialFraud", "Unknown"];
+    protected override bool ReloadOnFilterChange => true;
+    private string? _terminal, _search, _class, _state, _alarm, _sort = "terminal", _exportNote;
+    private bool _desc, _exporting;
+    private int _page = 1, _pages = 1, _total;
+    private List<DeviceRowDto> _items = [];
 
-    private async Task<IEnumerable<string>> SuggestAsync(string text, CancellationToken ct)
-    {
-        var r = await Api.ListAtmsAsync(new AtmQuery(Search: text, PageSize: 10), ct);
-        return r.Ok ? r.Value!.Items.Select(x => x.TerminalId) : [];
-    }
-
-    private async Task OnTerminal(string? t) { _terminal = t; _d = null; await ReloadAsync(); }
+    private DeviceQuery Query(int page, int size) => new(string.IsNullOrWhiteSpace(_terminal) ? null : _terminal.Trim(), Ui.Vendor, Ui.Region, _class, _state, _alarm,
+        string.IsNullOrWhiteSpace(_search) ? null : _search.Trim(), _sort, _desc ? "desc" : "asc", page, size);
 
     protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(_terminal)) { return null; }
-        var d = Api.GetAtmAsync(_terminal, ct);
-        var a = Api.ListAlertsAsync(new AlertQuery(TerminalId: _terminal, PageSize: 100), ct);
-        await Task.WhenAll(d, a);
-        if (d.Result.Ok) { _d = d.Result.Value; }
-        if (a.Result.Ok) { _alerts = [.. a.Result.Value!.Items]; }
-        return FirstFailure(d.Result, a.Result);
+        var r = await Api.ListDevicesAsync(Query(_page, PageSize), ct);
+        if (r.Ok)
+        {
+            _items = [.. r.Value!.Items];
+            _total = r.Value.Total;
+            _pages = (int)Math.Ceiling(_total / (double)PageSize);
+            if (_page > Math.Max(1, _pages)) { _page = Math.Max(1, _pages); }
+        }
+
+        return r.Ok ? null : r;
+    }
+
+    private Task ApplyAsync() { _page = 1; return ReloadAsync(); }
+
+    private Task OnKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) => e.Key == "Enter" ? ApplyAsync() : Task.CompletedTask;
+
+    private Task GoToPage(int p) { _page = p; return ReloadAsync(); }
+
+    private Task SortAsync(string field)
+    {
+        _desc = string.Equals(_sort, field, StringComparison.OrdinalIgnoreCase) && !_desc;
+        _sort = field;
+        _page = 1;
+        return ReloadAsync();
+    }
+
+    private void OpenRow(TableRowClickEventArgs<DeviceRowDto> e) => Nav.NavigateTo("/atms/" + Uri.EscapeDataString(e.Item!.TerminalId));
+
+    private async Task ExportAsync()
+    {
+        _exporting = true;
+        _exportNote = null;
+        var rows = new List<DeviceRowDto>();
+        const int cap = 10000;
+        for (var p = 1; rows.Count < cap; p++)
+        {
+            var r = await Api.ListDevicesAsync(Query(p, 200), CancellationToken.None);
+            if (!r.Ok) { _exportNote = "Export stopped: " + r.Message; break; }
+            rows.AddRange(r.Value!.Items);
+            if (r.Value.Items.Count < 200 || rows.Count >= r.Value.Total) { break; }
+        }
+
+        var csv = CsvWriter.Build(["TerminalId", "Vendor", "Region", "Branch", "City", "Device", "DeviceClass", "State", "Alarm", "RawXfsStatusCode", "VendorDetail", "ObservedUtc", "OpenAlerts", "HighestAlertSeverity"],
+            rows.Select(d => new object?[] { d.TerminalId, d.Vendor, d.Region, d.Branch, d.City, d.Device, d.DeviceClass, d.State, d.Alarm, d.RawXfsStatusCode, d.VendorDetail, d.ObservedUtc, d.ActiveAlerts, d.HighestAlertSeverity }));
+        await Js.InvokeVoidAsync("atm360.download", $"atm360-devices-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv", csv, "text/csv;charset=utf-8");
+        _exportNote ??= rows.Count >= cap ? $"Exported the first {cap:N0} rows (export cap)." : $"Exported {rows.Count:N0} rows with the current filters.";
+        _exporting = false;
     }
 }

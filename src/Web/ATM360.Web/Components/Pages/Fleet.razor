@@ -25,17 +25,19 @@
 <MudPaper Class="@(Failure != ApiFailure.None ? "stale" : null)">
     <MudTable Items="Sorted" Dense="true" Hover="true" Breakpoint="Breakpoint.None" Virtualize="true" FixedHeader="true" Height="calc(100vh - 290px)" RowClass="cursor-pointer" OnRowClick="OpenRow" T="AtmSummaryDto">
         <HeaderContent>
-            @if (_columns["Terminal ID"]) { <MudTh><MudTableSortLabel SortBy="new Func<AtmSummaryDto, object>(x => x.TerminalId)" InitialDirection="SortDirection.Ascending">Terminal ID</MudTableSortLabel></MudTh> }
+            @if (_columns["Terminal ID"]) { <SortHeader Field="terminal" Label="Terminal ID" Current="_sort" Descending="_desc" OnSort="SortAsync" /> }
             @if (_columns["Branch / name"]) { <MudTh>Branch / name</MudTh> }
-            @if (_columns["Vendor"]) { <MudTh><MudTableSortLabel SortBy="new Func<AtmSummaryDto, object>(x => x.Vendor)">Vendor</MudTableSortLabel></MudTh> }
+            @if (_columns["Vendor"]) { <SortHeader Field="vendor" Label="Vendor" Current="_sort" Descending="_desc" OnSort="SortAsync" /> }
             @if (_columns["Model"]) { <MudTh>Model</MudTh> }
-            @if (_columns["Region"]) { <MudTh><MudTableSortLabel SortBy="new Func<AtmSummaryDto, object>(x => x.Region)">Region</MudTableSortLabel></MudTh> }
+            @if (_columns["Region"]) { <SortHeader Field="region" Label="Region" Current="_sort" Descending="_desc" OnSort="SortAsync" /> }
             @if (_columns["Location"]) { <MudTh>Location</MudTh> }
-            @if (_columns["Connectivity"]) { <MudTh><MudTableSortLabel SortBy="new Func<AtmSummaryDto, object>(x => x.Connectivity)">Connectivity</MudTableSortLabel></MudTh> }
-            @if (_columns["Operational"]) { <MudTh>Operational</MudTh> }
-            @if (_columns["Health"]) { <MudTh><MudTableSortLabel SortBy="new Func<AtmSummaryDto, object>(x => x.HealthScore ?? -1)">Health</MudTableSortLabel></MudTh> }
-            @if (_columns["Last heartbeat"]) { <MudTh><MudTableSortLabel SortBy="new Func<AtmSummaryDto, object>(x => x.LastSeenUtc ?? DateTimeOffset.MinValue)">Last heartbeat</MudTableSortLabel></MudTh> }
+            @if (_columns["Connectivity"]) { <SortHeader Field="connectivity" Label="Connectivity" Current="_sort" Descending="_desc" OnSort="SortAsync" /> }
+            @if (_columns["Operational"]) { <SortHeader Field="operational" Label="Operational" Current="_sort" Descending="_desc" OnSort="SortAsync" /> }
+            @if (_columns["Health"]) { <SortHeader Field="health" Label="Health" Current="_sort" Descending="_desc" OnSort="SortAsync" /> }
+            @if (_columns["Last heartbeat"]) { <SortHeader Field="heartbeat" Label="Last heartbeat" Current="_sort" Descending="_desc" OnSort="SortAsync" /> }
             @if (_columns["Buffered events"]) { <MudTh>Buffered events</MudTh> }
+            @if (_columns["Active alerts"]) { <MudTh>Active alerts</MudTh> }
+            @if (_columns["Last event"]) { <MudTh>Last event (24 h)</MudTh> }
         </HeaderContent>
         <RowTemplate>
             @if (_columns["Terminal ID"]) { <MudTd><span class="mono">@context.TerminalId</span></MudTd> }
@@ -49,15 +51,17 @@
             @if (_columns["Health"]) { <MudTd><StatusChip Value="@(context.HealthState ?? "Unknown")" /> @(context.HealthScore?.ToString() ?? "")</MudTd> }
             @if (_columns["Last heartbeat"]) { <MudTd>@(context.LastSeenUtc?.ToLocalTime().ToString("MM-dd HH:mm:ss") ?? "never")</MudTd> }
             @if (_columns["Buffered events"]) { <MudTd>@(context.BufferedEventCount?.ToString() ?? "n/a")</MudTd> }
+            @if (_columns["Active alerts"]) { <MudTd>@(context.ActiveAlerts?.ToString() ?? "n/a")</MudTd> }
+            @if (_columns["Last event"]) { <MudTd>@(context.LastEventUtc?.ToLocalTime().ToString("MM-dd HH:mm:ss") ?? "none in window")</MudTd> }
         </RowTemplate>
         <NoRecordsContent><MudText Class="pa-4">No ATMs match the current filters.</MudText></NoRecordsContent>
     </MudTable>
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="pa-2">
-        <MudText Typo="Typo.caption">@_total.ToString("N0") ATMs match · page @_page of @Math.Max(1, _pages) · @PageSize per page · sorting applies to this page (the API orders by terminal ID)</MudText>
+        <MudText Typo="Typo.caption">@_total.ToString("N0") ATMs match · page @_page of @Math.Max(1, _pages) · @PageSize per page · sorted and paged by the server across all matching ATMs</MudText>
         <MudPagination Count="Math.Max(1, _pages)" Selected="_page" SelectedChanged="GoToPage" ShowFirstButton="true" ShowLastButton="true" BoundaryCount="1" MiddleCount="3" />
     </MudStack>
 </MudPaper>
-<MudText Typo="Typo.caption">Active-alert count and last hardware event per ATM are not part of the list API; open an ATM for them (gap G-03).</MudText>
+<MudText Typo="Typo.caption">Active alerts are the open, acknowledged and suppressed alerts of the ATM. "Last event" is the newest hardware event in the last 24 hours and is only requested while that column is shown.</MudText>
 
 @code {
     [Inject] private NavigationManager Nav { get; set; } = default!;
@@ -65,12 +69,13 @@
     private List<AtmSummaryDto> _items = [];
     private int _page = 1, _pages = 1, _total;
     private string? _operational;
-    private bool _exporting;
+    private bool _exporting, _desc;
+    private string _sort = "terminal";
     private string? _exportNote;
     private readonly Dictionary<string, bool> _columns = new()
     {
         ["Terminal ID"] = true, ["Branch / name"] = true, ["Vendor"] = true, ["Model"] = true, ["Region"] = true, ["Location"] = false,
-        ["Connectivity"] = true, ["Operational"] = true, ["Health"] = true, ["Last heartbeat"] = true, ["Buffered events"] = false,
+        ["Connectivity"] = true, ["Operational"] = true, ["Health"] = true, ["Last heartbeat"] = true, ["Buffered events"] = false, ["Active alerts"] = true, ["Last event"] = false,
     };
 
     private IEnumerable<AtmSummaryDto> Sorted => _items;
@@ -78,10 +83,20 @@
     protected override async Task OnInitializedAsync()
     {
         Live.AtmStatusChanged += OnStatus;
+        Live.HeartbeatSeen += OnHeartbeat;
+        Live.HealthChanged += OnHealth;
         await base.OnInitializedAsync();
     }
 
-    private AtmQuery Query(int page, int size) => new(Ui.Region, Ui.Vendor, _operational, Ui.Connectivity, Ui.Health, Ui.Search, page, size);
+    private AtmQuery Query(int page, int size) => new(Ui.Region, Ui.Vendor, _operational, Ui.Connectivity, Ui.Health, Ui.Search, page, size, _sort, _desc ? "desc" : "asc", _columns["Last event"]);
+
+    private Task SortAsync(string field)
+    {
+        _desc = string.Equals(_sort, field, StringComparison.OrdinalIgnoreCase) && !_desc;
+        _sort = field;
+        _page = 1;
+        return ReloadAsync();
+    }
 
     protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
     {
@@ -114,6 +129,24 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    /// <summary>A heartbeat only moves the visible row's last-seen time. Connectivity itself still comes from the server's status projection.</summary>
+    private void OnHeartbeat(HeartbeatSeenDto h)
+    {
+        var i = _items.FindIndex(x => string.Equals(x.TerminalId, h.TerminalId, StringComparison.OrdinalIgnoreCase));
+        if (i < 0) { return; }
+        _items[i] = _items[i] with { LastSeenUtc = h.SeenUtc };
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>The score and state are the scorer's stored result; the browser does not compute health.</summary>
+    private void OnHealth(HealthChangedDto h)
+    {
+        var i = _items.FindIndex(x => string.Equals(x.TerminalId, h.TerminalId, StringComparison.OrdinalIgnoreCase));
+        if (i < 0) { return; }
+        _items[i] = _items[i] with { HealthScore = h.Score, HealthState = h.State };
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     private async Task ExportAsync()
     {
         _exporting = true;
@@ -128,8 +161,8 @@
             if (r.Value.Items.Count < 200 || rows.Count >= r.Value.Total) { break; }
         }
 
-        var csv = CsvWriter.Build(["TerminalId", "Branch", "City", "Region", "Vendor", "Model", "Connectivity", "Operational", "HealthState", "HealthScore", "LastSeenUtc"],
-            rows.Select(a => new object?[] { a.TerminalId, a.Branch, a.City, a.Region, a.Vendor, a.Model, a.Connectivity, a.Operational, a.HealthState, a.HealthScore, a.LastSeenUtc }));
+        var csv = CsvWriter.Build(["TerminalId", "Branch", "City", "Region", "Vendor", "Model", "Connectivity", "Operational", "HealthState", "HealthScore", "LastSeenUtc", "ActiveAlerts"],
+            rows.Select(a => new object?[] { a.TerminalId, a.Branch, a.City, a.Region, a.Vendor, a.Model, a.Connectivity, a.Operational, a.HealthState, a.HealthScore, a.LastSeenUtc, a.ActiveAlerts }));
         await Js.InvokeVoidAsync("atm360.download", $"atm360-fleet-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv", csv, "text/csv;charset=utf-8");
         _exportNote ??= rows.Count >= cap ? $"Exported the first {cap:N0} rows (export cap)." : $"Exported {rows.Count:N0} rows with the current filters.";
         _exporting = false;
@@ -138,6 +171,8 @@
     public override ValueTask DisposeAsync()
     {
         Live.AtmStatusChanged -= OnStatus;
+        Live.HeartbeatSeen -= OnHeartbeat;
+        Live.HealthChanged -= OnHealth;
         return base.DisposeAsync();
     }
 

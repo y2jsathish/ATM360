@@ -29,6 +29,10 @@ public interface ILiveFeed : IAsyncDisposable
 
     event Action<AtmStatusChangedDto>? AtmStatusChanged;
 
+    event Action<HeartbeatSeenDto>? HeartbeatSeen;
+
+    event Action<HealthChangedDto>? HealthChanged;
+
     /// <summary>Raised after a reconnect. Pushes sent while disconnected are lost, so views must reload from REST.</summary>
     event Action? Resynchronise;
 
@@ -65,6 +69,8 @@ public sealed class LiveFeed : ILiveFeed
             }
         }));
         _hub.On<AtmStatusChangedDto>("AtmStatusChanged", c => Touch(() => { if (_guard.AcceptStatus(c)) { AtmStatusChanged?.Invoke(c); } }));
+        _hub.On<HeartbeatSeenDto>("HeartbeatSeen", h => Touch(() => { if (_guard.AcceptHeartbeat(h)) { HeartbeatSeen?.Invoke(h); } }));
+        _hub.On<HealthChangedDto>("HealthChanged", h => Touch(() => { if (_guard.AcceptHealth(h)) { HealthChanged?.Invoke(h); } }));
         _hub.Reconnecting += _ => { Set(LiveState.Reconnecting); return Task.CompletedTask; };
         _hub.Reconnected += async _ =>
         {
@@ -89,6 +95,10 @@ public sealed class LiveFeed : ILiveFeed
     public event Action<IReadOnlyList<EventDto>>? EventsAccepted;
 
     public event Action<AtmStatusChangedDto>? AtmStatusChanged;
+
+    public event Action<HeartbeatSeenDto>? HeartbeatSeen;
+
+    public event Action<HealthChangedDto>? HealthChanged;
 
     public event Action? Resynchronise;
 

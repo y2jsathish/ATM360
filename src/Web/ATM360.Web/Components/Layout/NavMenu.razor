@@ -5,6 +5,9 @@
     <MudNavLink Href="/cash" Icon="@Icons.Material.Filled.Payments">Cash Monitoring</MudNavLink>
     <MudNavLink Href="/alerts" Icon="@Icons.Material.Filled.NotificationImportant">Alerts</MudNavLink>
     <MudNavLink Href="/events" Icon="@Icons.Material.Filled.Event">Events</MudNavLink>
+    <AuthorizeView Policy="@PortalPolicies.Supervisor">
+        <MudNavLink Href="/quarantine" Icon="@Icons.Material.Filled.GppMaybe">Quarantine</MudNavLink>
+    </AuthorizeView>
     <MudNavLink Href="/analytics" Icon="@Icons.Material.Filled.Insights">Analytics</MudNavLink>
     <MudNavLink Href="/reports" Icon="@Icons.Material.Filled.Assessment">Reports</MudNavLink>
     <AuthorizeView Policy="@PortalPolicies.Administrator">

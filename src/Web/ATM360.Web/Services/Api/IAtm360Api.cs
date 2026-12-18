@@ -2,7 +2,13 @@ using Atm360.Api.Contracts;
 
 namespace Atm360.Web.Services.Api;
 
-public sealed record AtmQuery(string? Region = null, string? Vendor = null, string? Operational = null, string? Connectivity = null, string? Health = null, string? Search = null, int Page = 1, int PageSize = 50);
+public sealed record AtmQuery(string? Region = null, string? Vendor = null, string? Operational = null, string? Connectivity = null, string? Health = null, string? Search = null, int Page = 1, int PageSize = 50, string? Sort = null, string? Dir = null, bool IncludeActivity = false);
+
+public sealed record DeviceQuery(string? Terminal = null, string? Vendor = null, string? Region = null, string? DeviceClass = null, string? State = null, string? Alarm = null, string? Search = null, string? Sort = null, string? Dir = null, int Page = 1, int PageSize = 50);
+
+public sealed record FleetEventQuery(string? Terminal = null, string? Vendor = null, string? Region = null, string? Device = null, string? Type = null, string? MinSeverity = null, string? Origin = null, DateTimeOffset? From = null, DateTimeOffset? To = null, int Limit = 200, string? Cursor = null);
+
+public sealed record QuarantineQuery(string? Reason = null, string? Terminal = null, DateTimeOffset? From = null, DateTimeOffset? To = null, int Page = 1, int PageSize = 50);
 
 public sealed record AlertQuery(string State = "Live", string? MinSeverity = null, string? TerminalId = null, string? Region = null, int Page = 1, int PageSize = 50);
 
@@ -12,6 +18,13 @@ public interface IAtm360Api
     Task<ApiResult<FleetSummaryDto>> GetFleetSummaryAsync(CancellationToken ct);
 
     Task<ApiResult<PagedResult<AtmSummaryDto>>> ListAtmsAsync(AtmQuery q, CancellationToken ct);
+
+    Task<ApiResult<PagedResult<DeviceRowDto>>> ListDevicesAsync(DeviceQuery q, CancellationToken ct);
+
+    Task<ApiResult<CursorPage<EventDto>>> ListFleetEventsAsync(FleetEventQuery q, CancellationToken ct);
+
+    /// <summary>Supervisor and above. A 503 means the API's database login cannot read the quarantine table yet.</summary>
+    Task<ApiResult<QuarantinePageDto>> ListQuarantineAsync(QuarantineQuery q, CancellationToken ct);
 
     Task<ApiResult<AtmDetailDto>> GetAtmAsync(string terminalId, CancellationToken ct);
 

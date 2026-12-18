@@ -94,6 +94,8 @@ else if (_d is { } d)
     {
         Live.EventsAccepted += OnEvents;
         Live.AtmStatusChanged += OnStatus;
+        Live.HeartbeatSeen += OnHeartbeat;
+        Live.HealthChanged += OnHealth;
         Live.AlertChanged += OnAlert;
         await base.OnInitializedAsync();
     }
@@ -149,6 +151,20 @@ else if (_d is { } d)
         if (string.Equals(c.TerminalId, TerminalId, StringComparison.OrdinalIgnoreCase)) { _ = InvokeAsync(ReloadAsync); }
     }
 
+    private void OnHeartbeat(HeartbeatSeenDto h)
+    {
+        if (_d is null || !string.Equals(h.TerminalId, TerminalId, StringComparison.OrdinalIgnoreCase)) { return; }
+        _d = _d with { Summary = _d.Summary with { LastSeenUtc = h.SeenUtc } };
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OnHealth(HealthChangedDto h)
+    {
+        if (_d is null || !string.Equals(h.TerminalId, TerminalId, StringComparison.OrdinalIgnoreCase)) { return; }
+        _d = _d with { Summary = _d.Summary with { HealthScore = h.Score, HealthState = h.State } };
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     private void OnAlert(AlertDto a)
     {
         if (!string.Equals(a.TerminalId, TerminalId, StringComparison.OrdinalIgnoreCase)) { return; }
@@ -162,6 +178,8 @@ else if (_d is { } d)
     {
         Live.EventsAccepted -= OnEvents;
         Live.AtmStatusChanged -= OnStatus;
+        Live.HeartbeatSeen -= OnHeartbeat;
+        Live.HealthChanged -= OnHealth;
         Live.AlertChanged -= OnAlert;
         if (_joined is not null) { await Live.LeaveAtmAsync(_joined, CancellationToken.None); }
         await base.DisposeAsync();

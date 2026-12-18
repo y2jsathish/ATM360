@@ -1,0 +1,102 @@
+@page "/quarantine"
+@attribute [Authorize(Policy = PortalPolicies.Supervisor)]
+@inherits PageBase
+@inject IJSRuntime Js
+
+<PageTitle>Quarantine · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-2">Quarantined ingest events</MudText>
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
+    Read-only. These are events the API rejected during ingestion validation. Nothing here is replayed, released or deleted by the portal. The table stores metadata only (no event payload), so the original device name, event type and event time are not available; the reason code and the validation detail are the investigation trail.
+</MudAlert>
+<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudTextField T="string" Label="Terminal ID" @bind-Value="_terminal" OnKeyUp="OnKey" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px" />
+    <MudSelect T="string" Label="Reason" @bind-Value="_reason" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:240px">
+        @foreach (var r in _reasons) { <MudSelectItem T="string" Value="@r.Name">@r.Name (@r.Count.ToString("N0"))</MudSelectItem> }
+    </MudSelect>
+    <MudDatePicker Label="Received from" @bind-Date="_from" Editable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px" />
+    <MudDatePicker Label="Received to" @bind-Date="_to" Editable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ApplyAsync">Apply</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="ExportAsync" Disabled="_exporting || _total == 0" StartIcon="@Icons.Material.Filled.Download">Export CSV</MudButton>
+</MudStack>
+<ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (Failure == ApiFailure.Unavailable)
+{
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">If the other pages load, the API's database login probably cannot read evt.QuarantinedEvents yet. Granting it is a database permission change that needs approval (script: db/optional/Grant-QuarantineRead.sql).</MudAlert>
+}
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+@if (_exportNote is not null) { <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">@_exportNote</MudAlert> }
+<MudPaper Class="@(Failure != ApiFailure.None ? "stale" : null)">
+    <MudTable Items="_items" Dense="true" Hover="true" Breakpoint="Breakpoint.None" FixedHeader="true" Height="calc(100vh - 380px)" T="QuarantineItemDto">
+        <HeaderContent><MudTh>Received</MudTh><MudTh>Terminal</MudTh><MudTh>Reason</MudTh><MudTh>Detail</MudTh><MudTh>Event ID</MudTh><MudTh>Payload bytes</MudTh><MudTh>Status</MudTh></HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.ReceivedUtc.ToLocalTime().ToString("MM-dd HH:mm:ss")</MudTd>
+            <MudTd><span class="mono">@(context.TerminalId ?? "unknown terminal")</span></MudTd>
+            <MudTd>@context.ReasonCode</MudTd>
+            <MudTd>@context.Details</MudTd>
+            <MudTd><span class="mono">@(context.EventId?.ToString() ?? "none")</span></MudTd>
+            <MudTd>@(context.PayloadLength?.ToString() ?? "n/a")</MudTd>
+            <MudTd>@context.Status</MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText Class="pa-4">@(Failure != ApiFailure.None ? "Quarantine data could not be loaded. This is not an empty quarantine." : "No quarantined events match.")</MudText></NoRecordsContent>
+    </MudTable>
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="pa-2">
+        <MudText Typo="Typo.caption">@_total.ToString("N0") quarantined events match · page @_page of @Math.Max(1, _pages)</MudText>
+        <MudPagination Count="Math.Max(1, _pages)" Selected="_page" SelectedChanged="GoToPage" ShowFirstButton="true" ShowLastButton="true" BoundaryCount="1" MiddleCount="3" />
+    </MudStack>
+</MudPaper>
+
+@code {
+    private const int PageSize = 50;
+    protected override bool ReloadOnFilterChange => false;
+    private string? _terminal, _reason, _exportNote;
+    private DateTime? _from, _to;
+    private bool _exporting;
+    private int _page = 1, _pages = 1, _total;
+    private List<QuarantineItemDto> _items = [];
+    private IReadOnlyList<FleetCount> _reasons = [];
+
+    private QuarantineQuery Query(int page, int size) => new(_reason, string.IsNullOrWhiteSpace(_terminal) ? null : _terminal.Trim(),
+        _from is { } f ? new DateTimeOffset(f.Date, TimeSpan.Zero) : null, _to is { } t ? new DateTimeOffset(t.Date.AddDays(1), TimeSpan.Zero) : null, page, size);
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var r = await Api.ListQuarantineAsync(Query(_page, PageSize), ct);
+        if (r.Ok)
+        {
+            _items = [.. r.Value!.Items];
+            _total = r.Value.Total;
+            _reasons = r.Value.ReasonCounts;
+            _pages = (int)Math.Ceiling(_total / (double)PageSize);
+            if (_page > Math.Max(1, _pages)) { _page = Math.Max(1, _pages); }
+        }
+
+        return r.Ok ? null : r;
+    }
+
+    private Task ApplyAsync() { _page = 1; return ReloadAsync(); }
+
+    private Task OnKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) => e.Key == "Enter" ? ApplyAsync() : Task.CompletedTask;
+
+    private Task GoToPage(int p) { _page = p; return ReloadAsync(); }
+
+    private async Task ExportAsync()
+    {
+        _exporting = true;
+        _exportNote = null;
+        var rows = new List<QuarantineItemDto>();
+        const int cap = 10000;
+        for (var p = 1; rows.Count < cap; p++)
+        {
+            var r = await Api.ListQuarantineAsync(Query(p, 200), CancellationToken.None);
+            if (!r.Ok) { _exportNote = "Export stopped: " + r.Message; break; }
+            rows.AddRange(r.Value!.Items);
+            if (r.Value.Items.Count < 200 || rows.Count >= r.Value.Total) { break; }
+        }
+
+        var csv = CsvWriter.Build(["ReceivedUtc", "TerminalId", "ReasonCode", "Details", "EventId", "PayloadLength", "Status", "QuarantineId"],
+            rows.Select(q => new object?[] { q.ReceivedUtc, q.TerminalId, q.ReasonCode, q.Details, q.EventId, q.PayloadLength, q.Status, q.QuarantineId }));
+        await Js.InvokeVoidAsync("atm360.download", $"atm360-quarantine-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv", csv, "text/csv;charset=utf-8");
+        _exportNote ??= rows.Count >= cap ? $"Exported the first {cap:N0} rows (export cap)." : $"Exported {rows.Count:N0} rows with the current filters.";
+        _exporting = false;
+    }
+}
