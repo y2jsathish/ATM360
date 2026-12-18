@@ -414,6 +414,7 @@ public static class AgentOperationsRegistration
         EjAgentRegistration.Add(services, configuration, o);
         FilePullRegistration.Add(services, configuration);
         DeviceResetRegistration.Add(services, configuration);
+        RebootSimulationRegistration.Add(services, configuration, o.StateDirectory);
         return true;
     }
 

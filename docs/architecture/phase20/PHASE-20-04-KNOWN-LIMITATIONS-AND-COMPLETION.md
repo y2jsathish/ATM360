@@ -14,7 +14,7 @@ Written from the repository state at the time of writing. Nothing here claims re
 | 6 EJ streaming | Ingest endpoint, encrypted store, SQL batch index done. Not run on SQL Server |
 | 7 Service restart | Maintenance windows and running-dependent refusal added on the ATM. Windows dependent lookup not run on Windows |
 | 8 Hardware reset | Preconditions and simulation done. `device.reset` is in the catalogue as SIMULATION ONLY (High risk, class IDC, CDM, CIM, PTR or SIU, off until enabled on the server and `RemoteOperations:Agent:DeviceReset:Enabled` on the ATM). There is no real adapter and no real mode |
-| 9 Reboot | State machine and boot-id evidence done. Not wired, no real restart |
+| 9 Reboot | State machine and boot-id evidence done. `os.reboot` is in the catalogue as SIMULATION ONLY (Critical, two approvals from the dispatcher, no parameters, off until enabled on the server and `RemoteOperations:Agent:RebootSimulation:Enabled` on the ATM). The agent runs the real preflight and a persisted one-per-24-hours loop guard, then reports what it would have done. It never calls shutdown. The server-side `RebootWorkflow` (states, return and verify timeouts, administrator unblock) is still not driven by real events, and there is no real restart |
 | 10 Web portal | Remote Operations, Operation History, approval queue filter, EJ collection status. EJ content download done (API and a download panel on `/ej`, shown only to Supervisors who also hold `EjReader`). EJ search, explorer, configuration and retention pages not built |
 | 11 Security and performance testing | Unit-level and HTTP-level security tests exist (roles, scope, reason, audit failure, tampered content, traversal names). No penetration test, no load test |
 | 12 Controlled DEV deployment | Guide written (`PHASE-20-03`), lab test pack and helper exe written (`lab-pack/`). Not executed |
@@ -38,7 +38,7 @@ Written from the repository state at the time of writing. Nothing here claims re
 - One key id is active at a time. Rotation is possible (old keys stay readable by id) but there is no rotation tool.
 - The EJ ingest serialises batches per API node; throughput under many ATMs was not measured.
 - Backpressure exists in the ingest (`SlowDown`) but nothing sets it from storage or database load yet.
-- Reboot is intentionally absent from the catalogue. `file.pull`, `file.push` and `device.reset` are in it and are off until named in `RemoteOperations:EnabledCommandTypes`. `device.reset` only simulates: the agent has no way to read real device state, so device facts come from configuration (`RemoteOperations:Agent:DeviceReset`), every unset fact is unknown, and unknown refuses. A real reset needs the specialist-approved procedure, a real adapter and a source of real device state, and is not built.
+- `os.reboot` only simulates (see phase 9): its facts come from configuration, unset facts are unknown and unknown refuses, and a result can never prove a restart because no restart happens. `file.pull`, `file.push`, `device.reset` and `os.reboot` are in the catalogue and are off until named in `RemoteOperations:EnabledCommandTypes`. `device.reset` only simulates: the agent has no way to read real device state, so device facts come from configuration (`RemoteOperations:Agent:DeviceReset`), every unset fact is unknown, and unknown refuses. A real reset needs the specialist-approved procedure, a real adapter and a source of real device state, and is not built.
 
 ## 4. Decisions still needed from you
 
@@ -52,4 +52,4 @@ Written from the repository state at the time of writing. Nothing here claims re
 
 1. Run the lab test pack in `lab-pack/PHASE-20-05-LAB-TEST-PACK.md` (it supersedes the verification section of `PHASE-20-03`) and record the results.
 2. A portal page for the EJ access-chain check (`GET /api/v1/ej/access-audit/verify` exists).
-3. Reboot wiring, and any real reset adapter, after decision 5.
+3. A real reboot or reset, after decision 5: a specialist-approved procedure, a real adapter, a source of real device state, and driving `RebootWorkflow` from real agent events.
