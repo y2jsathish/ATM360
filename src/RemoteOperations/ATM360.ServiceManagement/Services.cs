@@ -28,6 +28,9 @@ public interface IServiceControl
     Task StartAsync(string windowsName, CancellationToken ct);
 
     ServiceConfigInfo? ReadConfig(string windowsName);
+
+    /// <summary>Windows names of services that depend on this one and are not stopped. Stopping the service would stop or break them. Implementations that cannot tell return an empty list.</summary>
+    Task<IReadOnlyList<string>> GetRunningDependentsAsync(string windowsName, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
 }
 
 /// <summary>Called when the agent is asked to restart itself. The implementation must report completion first and then exit non-zero so the service control manager's recovery action starts it again.</summary>
@@ -68,6 +71,36 @@ public sealed class ServiceManagementOptions
 
     public TimeSpan SelfRestartDelay { get; set; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>Local-time windows ("HH:mm-HH:mm", may cross midnight) in which a restart may run, for example "02:00-04:00". Empty means no restriction, which is the behaviour before Phase 20. Outside a window the restart is refused, not delayed.</summary>
+    public List<string> MaintenanceWindows { get; set; } = [];
+
+    /// <summary>When true (default) a restart is refused while a service that depends on the target is running, and the dependents are named.</summary>
+    public bool RefuseWhenDependentsRunning { get; set; } = true;
+
+    public static bool TryParseWindow(string text, out TimeSpan start, out TimeSpan end)
+    {
+        start = end = default;
+        var parts = text.Split('-');
+        return parts.Length == 2
+            && TimeSpan.TryParseExact(parts[0].Trim(), "hh\\:mm", System.Globalization.CultureInfo.InvariantCulture, out start)
+            && TimeSpan.TryParseExact(parts[1].Trim(), "hh\\:mm", System.Globalization.CultureInfo.InvariantCulture, out end)
+            && start != end;
+    }
+
+    /// <summary>True when no window is configured or the local time of day falls inside one.</summary>
+    public bool InMaintenanceWindow(DateTimeOffset localNow)
+    {
+        if (MaintenanceWindows.Count == 0) { return true; }
+        var t = localNow.TimeOfDay;
+        foreach (var w in MaintenanceWindows)
+        {
+            if (!TryParseWindow(w, out var a, out var b)) { continue; }
+            if (a < b ? t >= a && t < b : t >= a || t < b) { return true; }
+        }
+
+        return false;
+    }
+
     public IReadOnlyList<string> Validate()
     {
         var e = new List<string>();
@@ -85,6 +118,14 @@ public sealed class ServiceManagementOptions
             else if (Atm360.RemoteOperations.ProhibitionGuard.CheckText(real).Blocked)
             {
                 e.Add($"Services:ServiceMap:{logical} names a prohibited capability.");
+            }
+        }
+
+        foreach (var w in MaintenanceWindows)
+        {
+            if (!TryParseWindow(w, out _, out _))
+            {
+                e.Add($"Services:MaintenanceWindows entry '{w}' must look like 02:00-04:00.");
             }
         }
 
@@ -166,6 +207,11 @@ public sealed class ServiceManager(IServiceControl control, ServiceManagementOpt
                 return new(false, $"'{logical}' ({real}) is not installed.", before, before);
             }
 
+            if (!options.InMaintenanceWindow(time.GetLocalNow()))
+            {
+                return new(false, $"'{logical}' was not restarted: it is outside the maintenance window ({string.Join(", ", options.MaintenanceWindows)}).", before, before);
+            }
+
             if (string.Equals(logical, options.SelfService, StringComparison.Ordinal))
             {
                 if (!selfRestarter.IsAvailable)
@@ -175,6 +221,15 @@ public sealed class ServiceManager(IServiceControl control, ServiceManagementOpt
 
                 selfRestarter.ScheduleRestart(options.SelfRestartDelay);
                 return new(true, $"Agent restart scheduled in {options.SelfRestartDelay.TotalSeconds:0} s. The service control manager must be set to restart this service on failure; completion of the restart is confirmed by the next heartbeat, not by this result.", before, before);
+            }
+
+            if (options.RefuseWhenDependentsRunning && !string.Equals(logical, options.SelfService, StringComparison.Ordinal))
+            {
+                var dependents = await control.GetRunningDependentsAsync(real, ct);
+                if (dependents.Count > 0)
+                {
+                    return new(false, $"'{logical}' was not restarted: these services depend on it and are running: {string.Join(", ", dependents.Take(10))}. Nothing was stopped.", before, before);
+                }
             }
 
             if (before is ServiceRunState.Running or ServiceRunState.Paused or ServiceRunState.StartPending)
@@ -281,6 +336,19 @@ public sealed class WindowsServiceControl : IServiceControl
         using var sc = new System.ServiceProcess.ServiceController(windowsName);
         sc.Start();
         return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<string>> GetRunningDependentsAsync(string windowsName, CancellationToken ct)
+    {
+        try
+        {
+            using var sc = new System.ServiceProcess.ServiceController(windowsName);
+            return Task.FromResult<IReadOnlyList<string>>([.. sc.DependentServices.Where(d => d.Status != System.ServiceProcess.ServiceControllerStatus.Stopped).Select(d => d.ServiceName)]);
+        }
+        catch (InvalidOperationException)
+        {
+            return Task.FromResult<IReadOnlyList<string>>([]);
+        }
     }
 
     public ServiceConfigInfo? ReadConfig(string windowsName)
