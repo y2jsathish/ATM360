@@ -1,0 +1,57 @@
+# Phase 20: known limitations and completion report
+
+Written from the repository state at the time of writing. Nothing here claims real-hardware validation.
+
+## 1. Completion by phase
+
+| Phase | Result |
+|---|---|
+| 1 Assessment | Done: `PHASE-20-01`, `PHASE-20-02` |
+| 2 Security framework | Done: risk class (derived, four values), narrow device-reset exemption, path policy, replay store, no-self-approval trigger in the schema script |
+| 3 Diagnostics | Code and unit tests done. Windows executables not run |
+| 4 File transfer | Engine and tests only. No endpoints, no SQL store, no commands |
+| 5 EJ collection | Agent service and core done and tested. No real vendor journal |
+| 6 EJ streaming | Ingest endpoint, encrypted store, SQL batch index done. Not run on SQL Server |
+| 7 Service restart | Not started beyond Phase 17 behaviour |
+| 8 Hardware reset | Preconditions and simulation done. Not wired, no real adapter |
+| 9 Reboot | State machine and boot-id evidence done. Not wired, no real restart |
+| 10 Web portal | Remote Operations, Operation History, approval queue filter, EJ collection status. EJ search, explorer, download, configuration and retention pages not built |
+| 11 Security and performance testing | Unit-level security tests exist. No penetration test, no load test |
+| 12 Controlled DEV deployment | Guide written (`PHASE-20-03`). Not executed |
+
+## 2. Never verified
+
+- Windows executables behind `diag.ipconfig`, `diag.systeminfo`, `diag.sc.query` and the PowerShell behind `diag.wmi`.
+- `db/32_RemoteOps_EJ.sql` and `db/35_EjBatch.sql`, and every SQL class that uses them, on a real SQL Server.
+- DPAPI key custody on Windows.
+- Boot-id evidence with fast startup or hibernation on a real ATM.
+- Symlink and reparse-point tests (they return early on Windows).
+- Anything against Diebold Nixdorf, NCR, Hyosung, GRG or OKI hardware. No vendor EJ profile exists.
+- The portal pages in a browser.
+
+## 3. Known limitations
+
+- File transfer has no HTTPS transport, no SQL history and no catalogue commands, so it cannot be requested.
+- EJ: no search, file explorer, download, configuration or retention pages. There is no endpoint that returns journal content, deliberately, until the `Ej.Read` permission, reason capture and `ej.AccessAudit` writing are built and approved.
+- EJ retention, legal hold and purge are schema only. Nothing deletes anything.
+- Masking is a pattern-based PAN mask. It does not recognise other personal data in journals. A compliance review must decide before real customer data.
+- One key id is active at a time. Rotation is possible (old keys stay readable by id) but there is no rotation tool.
+- The EJ ingest serialises batches per API node; throughput under many ATMs was not measured.
+- Backpressure exists in the ingest (`SlowDown`) but nothing sets it from storage or database load yet.
+- Reboot, hardware reset and the file transfer commands are intentionally absent from the catalogue.
+
+## 4. Decisions still needed from you
+
+1. Compliance approval and a retention period for real EJ data.
+2. Diebold Nixdorf specialist: journal folder, file pattern, record marker and reset procedure for DN200V.
+3. Who may read EJ content (`Ej.Read`), and the required reason text.
+4. Production key custody (the DEV choice is machine DPAPI).
+5. Approval of a lab test plan for reset and reboot before any wiring.
+
+## 5. Suggested next work, in order
+
+1. Run the diagnostics and EJ verification in `PHASE-20-03` on the lab and record the results.
+2. File transfer endpoints and SQL history.
+3. Service restart dependency, window and post-restart checks.
+4. `Ej.Read` download with reason and audit, after decision 3.
+5. Reboot and reset wiring, after decision 5.
