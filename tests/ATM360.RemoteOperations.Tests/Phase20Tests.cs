@@ -178,3 +178,35 @@ public class TransferNameTests
         Assert.Equal(RiskClass.Medium, RiskClassifier.For(def));
     }
 }
+
+public class FilePushDefinitionTests
+{
+    private static readonly string Hash = new('a', 64);
+
+    [Fact]
+    public void File_push_is_critical_needs_all_three_parameters_and_is_not_safe_to_repeat()
+    {
+        var def = CommandCatalogue.Default.Find("file.push")!;
+        Assert.Equal(RiskLevel.Level3, def.Level);
+        Assert.Equal(RiskClass.Critical, RiskClassifier.For(def));
+        Assert.False(def.SafeToRepeat);
+        Assert.Empty(CommandValidator.CheckParameters(def, new Dictionary<string, string> { ["name"] = "Config/new.json", ["source"] = "Outbound/new.json", ["sha256"] = Hash }));
+        foreach (var missing in new[] { "name", "source", "sha256" })
+        {
+            var p = new Dictionary<string, string> { ["name"] = "Config/new.json", ["source"] = "Outbound/new.json", ["sha256"] = Hash };
+            p.Remove(missing);
+            Assert.NotEmpty(CommandValidator.CheckParameters(def, p));
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")]
+    public void A_bad_hash_is_refused(string hash) =>
+        Assert.NotEmpty(CommandValidator.CheckParameters(CommandCatalogue.Default.Find("file.push")!, new Dictionary<string, string> { ["name"] = "Config/a.json", ["source"] = "Outbound/a.json", ["sha256"] = hash }));
+
+    [Theory]
+    [InlineData("a.exe")] [InlineData("b.PS1")] [InlineData("c.hta")] [InlineData("d.jar")] [InlineData("e.cpl")]
+    public void Script_and_program_types_count_as_executable(string name) => Assert.True(PathPolicy.IsExecutable(name));
+}

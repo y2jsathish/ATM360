@@ -105,6 +105,13 @@ public sealed class CommandCatalogue
         new("diag.wmi", "Windows management data (WMI query)", RiskLevel.Level1, TimeSpan.FromMinutes(1), true, [new("class", ParamKind.Choice, true, CimClassNames)]),
         new("diag.processes", "Process list", RiskLevel.Level1, TimeSpan.FromMinutes(1), true, []),
 
+        // Level 3: needs two approvals. Writes one new, non-executable file into an approved folder on the ATM; never overwrites.
+        new("file.push", "Copy one approved file from the server library to the ATM", RiskLevel.Level3, TimeSpan.FromMinutes(30), false,
+        [
+            new("name", ParamKind.FileName, true),
+            new("source", ParamKind.FileName, true),
+            new("sha256", ParamKind.Sha256, true),
+        ]),
         // Level 2: restart of ATM360 components and local monitoring applications.
         new("services.restart", "Restart a managed service", RiskLevel.Level2, TimeSpan.FromMinutes(5), false,
         [

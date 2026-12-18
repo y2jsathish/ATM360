@@ -19,7 +19,7 @@ public static class PathPolicy
 
     public static readonly IReadOnlySet<string> ExecutableExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        ".exe", ".dll", ".msi", ".ps1", ".psm1", ".bat", ".cmd", ".sys", ".vbs", ".js", ".com", ".scr", ".lnk", ".reg",
+        ".exe", ".dll", ".msi", ".ps1", ".psm1", ".bat", ".cmd", ".sys", ".vbs", ".js", ".com", ".scr", ".lnk", ".reg", ".jar", ".hta", ".wsf", ".wsh", ".vbe", ".jse", ".cpl", ".msp", ".pif", ".application",
     };
 
     public static bool IsExecutable(string name) => ExecutableExtensions.Contains(Path.GetExtension(name));

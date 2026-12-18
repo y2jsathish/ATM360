@@ -83,6 +83,9 @@ public enum ParamKind
     /// from its own site policy, so the name can never leave an approved folder.
     /// </summary>
     FileName,
+
+    /// <summary>A SHA-256 as 64 hexadecimal characters. Used to pin the exact content approvers approved for a file push.</summary>
+    Sha256,
 }
 
 public sealed record ParameterSpec(string Name, ParamKind Kind, bool Required = false, IReadOnlyList<string>? Allowed = null, int Min = 0, int Max = int.MaxValue);

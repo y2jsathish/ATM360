@@ -27,7 +27,7 @@
             @foreach (var p in sel.Parameters)
             {
                 var name = p;
-                <MudTextField T="string" Label="@name" Value="@_params.GetValueOrDefault(name)" ValueChanged="v => _params[name] = v" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px" MaxLength="64" />
+                <MudTextField T="string" Label="@name" Value="@_params.GetValueOrDefault(name)" ValueChanged="v => _params[name] = v" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:320px" MaxLength="260" />
             }
         </MudStack>
         <MudTextField T="string" Label="Reason (required, at least 10 characters)" @bind-Value="_reason" Immediate="true" Lines="2" Class="mt-2" MaxLength="500" />

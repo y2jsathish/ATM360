@@ -17,7 +17,12 @@ public sealed class FileTransferServerOptions
     public int MaxFileMegabytes { get; set; } = 200;
 
     public int MaxChunkKilobytes { get; set; } = 4096;
+
+    /// <summary>Absolute folder of files that <c>file.push</c> may send. Filled by administrators on the server; there is no upload through the portal. Empty turns push off.</summary>
+    public string OutboundPath { get; set; } = string.Empty;
 }
+
+public sealed record DoneRequest(bool Ok, string? Error);
 
 public sealed record BeginTransferRequest(long Size, int ChunkSize, string Sha256);
 
@@ -33,6 +38,7 @@ public static class TransferEndpoints
         if (!o.Enabled) { return false; }
         if (string.IsNullOrWhiteSpace(o.StorePath) || !Path.IsPathRooted(o.StorePath)) { throw new InvalidOperationException("FileTransfer:StorePath must be an absolute directory when FileTransfer:Enabled is true."); }
         if (o.MaxFileMegabytes is < 1 or > 2000 || o.MaxChunkKilobytes is < 16 or > 16384) { throw new InvalidOperationException("FileTransfer size limits are out of range."); }
+        if (o.OutboundPath.Length > 0 && !Path.IsPathRooted(o.OutboundPath)) { throw new InvalidOperationException("FileTransfer:OutboundPath must be an absolute directory when set."); }
         services.AddSingleton(o);
         services.AddSingleton<ITransferLog>(string.IsNullOrWhiteSpace(connectionString) ? new InMemoryTransferLog() : new SqlTransferLog(connectionString));
         services.AddSingleton(new TransferHost(Path.Combine(o.StorePath, "received"), o.MaxFileMegabytes * 1024L * 1024));
@@ -57,7 +63,7 @@ public static class TransferEndpoints
 
         g.MapPost("/{id:guid}/begin", async (Guid id, BeginTransferRequest b, HttpContext h, ICommandStore store, TransferHost host, ITransferLog log, TimeProvider time, FileTransferServerOptions o, CancellationToken ct) =>
         {
-            var (cmd, refused) = await Guard(id, h, store, ct);
+            var (cmd, refused) = await Guard(id, h, store, "file.pull", ct);
             if (refused is not null) { return refused; }
             if (b.Size < 0 || b.Size > o.MaxFileMegabytes * 1024L * 1024 || b.ChunkSize < 1024 || b.ChunkSize > o.MaxChunkKilobytes * 1024 || b.Sha256 is not { Length: 64 }) { return ReadEndpoints.Problem(400, "The transfer size, chunk size or hash is not acceptable."); }
             PathPolicy.IsSafeTransferName(cmd!.Parameters.GetValueOrDefault("name"), out var rootId, out var relative);
@@ -76,7 +82,7 @@ public static class TransferEndpoints
 
         g.MapPut("/{id:guid}/chunk", async (Guid id, HttpContext h, ICommandStore store, TransferHost host, ITransferLog log, TimeProvider time, FileTransferServerOptions o, CancellationToken ct) =>
         {
-            if ((await Guard(id, h, store, ct)).Refused is { } refused) { return refused; }
+            if ((await Guard(id, h, store, "file.pull", ct)).Refused is { } refused) { return refused; }
             if (h.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } f) { f.MaxRequestBodySize = (o.MaxChunkKilobytes * 1024L) + 1024; }
             if (!long.TryParse(h.Request.Headers["X-Offset"].FirstOrDefault(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var offset) || h.Request.Headers["X-Chunk-Sha256"].FirstOrDefault() is not { Length: 64 } sha)
             {
@@ -96,7 +102,7 @@ public static class TransferEndpoints
 
         g.MapPost("/{id:guid}/complete", async (Guid id, HttpContext h, ICommandStore store, TransferHost host, ITransferLog log, TimeProvider time, CancellationToken ct) =>
         {
-            if ((await Guard(id, h, store, ct)).Refused is { } refused) { return refused; }
+            if ((await Guard(id, h, store, "file.pull", ct)).Refused is { } refused) { return refused; }
             try
             {
                 var r = await host.CompleteAsync(id, ct);
@@ -105,13 +111,74 @@ public static class TransferEndpoints
             }
             catch (InvalidOperationException) { return ReadEndpoints.Problem(409, "Unknown transfer. Begin it first."); }
         }).WithName("CompleteTransfer");
+
+        // ---- file.push: the ATM pulls a library file. The command's own parameters decide the file; the agent sends nothing that names one. ----
+        g.MapGet("/{id:guid}/info", async (Guid id, HttpContext h, ICommandStore store, ITransferLog log, TimeProvider time, FileTransferServerOptions o, CancellationToken ct) =>
+        {
+            var (cmd, refused) = await Guard(id, h, store, "file.push", ct);
+            if (refused is not null) { return refused; }
+            var (file, why) = ResolveSource(cmd!, o);
+            if (file is null) { return ReadEndpoints.Problem(409, why!); }
+            var approved = cmd!.Parameters.GetValueOrDefault("sha256", string.Empty).ToLowerInvariant();
+            string actual;
+            await using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                actual = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs, ct)).ToLowerInvariant();
+            }
+
+            if (!string.Equals(actual, approved, StringComparison.Ordinal)) { return ReadEndpoints.Problem(409, "The library file does not match the approved hash."); }
+            var size = new FileInfo(file).Length;
+            PathPolicy.IsSafeTransferName(cmd.Parameters.GetValueOrDefault("name"), out var rootId, out var relative);
+            var now = time.GetUtcNow();
+            await log.BeginAsync(new TransferRecord(id, cmd.Id, cmd.AtmId, cmd.TerminalId, TransferDirection.ServerToAtm, rootId, relative, size, 0, 0, actual, TransferState.Running, 1, now, now, null, null), ct);
+            return TypedResults.Ok(new { size, sha256 = actual });
+        }).WithName("PushInfo");
+
+        g.MapGet("/{id:guid}/data", async (Guid id, long offset, int length, HttpContext h, ICommandStore store, ITransferLog log, TimeProvider time, FileTransferServerOptions o, CancellationToken ct) =>
+        {
+            var (cmd, refused) = await Guard(id, h, store, "file.push", ct);
+            if (refused is not null) { return refused; }
+            var (file, why) = ResolveSource(cmd!, o);
+            if (file is null) { return ReadEndpoints.Problem(409, why!); }
+            if (offset < 0 || length < 1 || length > o.MaxChunkKilobytes * 1024) { return ReadEndpoints.Problem(400, "Offset or length is not acceptable."); }
+            await using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous);
+            if (offset >= fs.Length) { return ReadEndpoints.Problem(400, "Offset is past the end of the file."); }
+            var buf = new byte[(int)Math.Min(length, fs.Length - offset)];
+            fs.Position = offset;
+            await fs.ReadExactlyAsync(buf, ct);
+            await log.ProgressAsync(id, offset + buf.Length, time.GetUtcNow(), ct);
+            return Results.File(buf, "application/octet-stream");
+        }).WithName("PushData");
+
+        g.MapPost("/{id:guid}/done", async (Guid id, DoneRequest b, HttpContext h, ICommandStore store, ITransferLog log, TimeProvider time, CancellationToken ct) =>
+        {
+            var (_, refused) = await Guard(id, h, store, "file.push", ct);
+            if (refused is not null) { return refused; }
+            await log.FinishAsync(id, b.Ok ? TransferState.Completed : TransferState.Failed, null, b.Ok ? null : b.Error, time.GetUtcNow(), ct);
+            return TypedResults.Ok();
+        }).WithName("PushDone");
+    }
+
+    private const string OutboundRoot = "Outbound";
+
+    /// <summary>The library file named by the command's <c>source</c> parameter: <c>Outbound/relative</c> under the configured folder. Returns a reason when push is off or the file is not there.</summary>
+    private static (string? File, string? Why) ResolveSource(CommandRecord cmd, FileTransferServerOptions o)
+    {
+        if (o.OutboundPath.Length == 0) { return (null, "File push is not set up on this server."); }
+        if (!PathPolicy.IsSafeTransferName(cmd.Parameters.GetValueOrDefault("source"), out var root, out var relative) || !string.Equals(root, OutboundRoot, StringComparison.Ordinal)) { return (null, "The source must be Outbound/<file>."); }
+        var p = PathPolicy.Resolve(o.OutboundPath, relative);
+        if (!p.Ok) { return (null, p.Reason); }
+        var fi = new FileInfo(p.FullPath!);
+        if (!fi.Exists) { return (null, "The library file does not exist."); }
+        if (fi.Length > o.MaxFileMegabytes * 1024L * 1024) { return (null, "The library file is over the size limit."); }
+        return (p.FullPath, null);
     }
 
     /// <summary>The id must be a running file.pull command for the calling terminal. Anything else is reported as not found, so ids cannot be probed.</summary>
-    private static async Task<(CommandRecord? Command, IResult? Refused)> Guard(Guid id, HttpContext h, ICommandStore store, CancellationToken ct)
+    private static async Task<(CommandRecord? Command, IResult? Refused)> Guard(Guid id, HttpContext h, ICommandStore store, string type, CancellationToken ct)
     {
         var terminal = h.User.FindFirstValue(IngestEndpoints.TerminalClaim) ?? string.Empty;
         var c = terminal.Length == 0 ? null : await store.GetAsync(id, ct);
-        return c is { Type: "file.pull", State: CommandState.Executing } && string.Equals(c.TerminalId, terminal, StringComparison.Ordinal) ? (c, null) : (null, ReadEndpoints.NotFound());
+        return c is { State: CommandState.Executing } && string.Equals(c.Type, type, StringComparison.Ordinal) && string.Equals(c.TerminalId, terminal, StringComparison.Ordinal) ? (c, null) : (null, ReadEndpoints.NotFound());
     }
 }
