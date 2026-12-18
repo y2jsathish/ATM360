@@ -166,4 +166,27 @@ public class EjDownloadEndpointTests : IDisposable
         Assert.DoesNotContain("journal line", await r.Content.ReadAsStringAsync());
         Assert.Single(_sink.Rows);
     }
+
+    [Fact]
+    public async Task The_access_chain_can_be_verified_by_a_supervisor_and_a_forged_row_is_reported()
+    {
+        using var f = Create();
+        await SeedAsync(f, "ATM001", 1);
+        Assert.Equal(HttpStatusCode.Forbidden, (await As(f, "olga", ["Operator"]).GetAsync("/api/v1/ej/access-audit/verify")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await As(f, "erin", Reader).PostJsonAsync("/api/v1/ej/download", Req())).StatusCode);
+
+        var sup = As(f, "sam", ["Supervisor"]);
+        var ok = await (await sup.GetAsync("/api/v1/ej/access-audit/verify")).ReadAsync<Atm360.Api.Contracts.EjAccessVerifyDto>();
+        Assert.True(ok.Ok);
+        Assert.Equal(1, ok.Rows);
+
+        // A row appended without the key cannot have a valid hash.
+        var head = (await _sink.HeadAsync(default))!.Value;
+        var forged = new EjAccessRow(head.Seq + 1, DateTimeOffset.UtcNow, new("mallory", "Download", 1, "Looks like a normal reason", null), head.RowHash, new string('a', 64));
+        Assert.True(await _sink.TryAppendAsync(forged, default));
+        var bad = await (await sup.GetAsync("/api/v1/ej/access-audit/verify")).ReadAsync<Atm360.Api.Contracts.EjAccessVerifyDto>();
+        Assert.False(bad.Ok);
+        Assert.Equal(2, bad.BadSeq);
+        Assert.DoesNotContain("mallory", System.Text.Json.JsonSerializer.Serialize(bad));
+    }
 }

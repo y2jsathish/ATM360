@@ -23,6 +23,8 @@ public interface IEjAccessSink
     Task<(long Seq, string RowHash)?> HeadAsync(CancellationToken ct);
 
     Task<bool> TryAppendAsync(EjAccessRow row, CancellationToken ct);
+
+    Task<IReadOnlyList<EjAccessRow>> ReadAllAsync(CancellationToken ct);
 }
 
 public sealed class InMemoryEjAccessSink : IEjAccessSink
@@ -36,6 +38,8 @@ public sealed class InMemoryEjAccessSink : IEjAccessSink
     {
         lock (_gate) { return Task.FromResult<(long, string)?>(_rows.Count == 0 ? null : (_rows[^1].Seq, _rows[^1].RowHash)); }
     }
+
+    public Task<IReadOnlyList<EjAccessRow>> ReadAllAsync(CancellationToken ct) => Task.FromResult(Rows);
 
     public Task<bool> TryAppendAsync(EjAccessRow row, CancellationToken ct)
     {
@@ -76,6 +80,8 @@ public sealed class EjAccessChain(IEjAccessSink sink, byte[] hmacKey, TimeProvid
 
         throw new InvalidOperationException("The EJ access trail is too contended to append to; the access is refused rather than left unaudited.");
     }
+
+    public async Task<EjChainCheck> VerifyAsync(CancellationToken ct) => Verify(await sink.ReadAllAsync(ct), hmacKey);
 
     public static EjAccessRow Seal(long seq, DateTimeOffset at, EjAccessEntry e, string previousHash, byte[] key)
     {
