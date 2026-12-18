@@ -1,0 +1,135 @@
+@page "/remote-ops"
+@attribute [Authorize(Policy = PortalPolicies.Operator)]
+@inherits PageBase
+@inject ISnackbar Snackbar
+
+<PageTitle>Remote Operations · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-1">Remote Operations</MudText>
+<MudText Typo="Typo.body2" Class="mb-2">Only the operations listed here exist. Each is allow-listed on the server, checked again by the agent on the ATM, and recorded in the audit trail. There is no shell, no file browser and no free-text command.</MudText>
+<ApiBanner Failure="Failure" Message="@(Failure == ApiFailure.NotFound ? "Remote operations are not enabled on the ATM360 server." : FailureMessage)" Last="LastGoodUtc" />
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+
+<MudText Typo="Typo.h6" Class="mt-3">Request an operation</MudText>
+<MudPaper Class="pa-3 mb-3">
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+        <MudTextField T="string" Label="Target ATM (terminal id)" @bind-Value="_terminal" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:220px" MaxLength="50" />
+        <MudSelect T="string" Label="Operation" @bind-Value="_type" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:300px">
+            @foreach (var c in _catalogue.Where(c => c.Enabled))
+            {
+                <MudSelectItem T="string" Value="@c.Type">@c.Title (@c.Type)</MudSelectItem>
+            }
+        </MudSelect>
+    </MudStack>
+    @if (Selected is { } sel)
+    {
+        <MudText Typo="Typo.body2" Class="mt-2">Risk class: <b>@RiskOf(sel)</b> · approvals required: <b>@sel.ApprovalsRequired</b>@(sel.ApprovalsRequired > 0 ? " (not including you; you cannot approve your own request)" : "")</MudText>
+        <MudStack Row="true" Wrap="Wrap.Wrap" Class="mt-2">
+            @foreach (var p in sel.Parameters)
+            {
+                var name = p;
+                <MudTextField T="string" Label="@name" Value="@_params.GetValueOrDefault(name)" ValueChanged="v => _params[name] = v" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px" MaxLength="64" />
+            }
+        </MudStack>
+        <MudTextField T="string" Label="Reason (required, at least 10 characters)" @bind-Value="_reason" Immediate="true" Lines="2" Class="mt-2" MaxLength="500" />
+        <MudTextField T="string" Label="Change ticket (optional)" @bind-Value="_ticket" Class="mt-1" MaxLength="100" Style="max-width:300px" />
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Class="mt-2" Disabled="!CanReview" OnClick="Review">Review request</MudButton>
+    }
+    @if (_error is not null) { <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">@_error</MudAlert> }
+    @if (_last is not null) { <MudAlert Severity="Severity.Success" Dense="true" Class="mt-2">Request @_last.Id.ToString("N")[..8] for @_last.TerminalId is @_last.State. Follow it in <MudLink Href="/remote-ops/history">Operation history</MudLink>.</MudAlert> }
+</MudPaper>
+
+<MudText Typo="Typo.h6">Operation catalogue</MudText>
+<MudTable Items="_catalogue" Dense="true" Breakpoint="Breakpoint.None" T="CommandTypeDto">
+    <HeaderContent><MudTh>Operation</MudTh><MudTh>Risk class</MudTh><MudTh>Approvals</MudTh><MudTh>Parameters</MudTh><MudTh>On this site</MudTh></HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.Title <MudText Typo="Typo.caption" Inline="true">(@context.Type)</MudText></MudTd>
+        <MudTd><StatusChip Value="@RiskOf(context)" /></MudTd>
+        <MudTd>@context.ApprovalsRequired</MudTd>
+        <MudTd>@(context.Parameters.Count == 0 ? "none" : string.Join(", ", context.Parameters))</MudTd>
+        <MudTd>@(context.Enabled ? "Enabled" : "Off")</MudTd>
+    </RowTemplate>
+</MudTable>
+<MudText Typo="Typo.caption" Class="mt-2">Hardware reset, ATM restart and file transfer are not offered yet. They arrive only after their lab procedures are approved.</MudText>
+
+<MudDialog @bind-Visible="_confirm" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
+    <TitleContent>Confirm @Selected?.Title</TitleContent>
+    <DialogContent>
+        @if (Selected is { } s)
+        {
+            <MudSimpleTable Dense="true"><tbody>
+                <tr><td>Target ATM</td><td><b>@_terminal.Trim()</b></td></tr>
+                <tr><td>Operation</td><td>@s.Title (@s.Type)</td></tr>
+                <tr><td>Risk class</td><td>@RiskOf(s)</td></tr>
+                <tr><td>Parameters</td><td>@(_params.Count(p => !string.IsNullOrWhiteSpace(p.Value) && s.Parameters.Contains(p.Key)) == 0 ? "none" : string.Join(", ", _params.Where(p => !string.IsNullOrWhiteSpace(p.Value) && s.Parameters.Contains(p.Key)).Select(p => $"{p.Key}={p.Value}")))</td></tr>
+                <tr><td>Approvals needed first</td><td>@s.ApprovalsRequired</td></tr>
+                <tr><td>Reason</td><td>@_reason</td></tr>
+            </tbody></MudSimpleTable>
+            @if (s.ApprovalsRequired > 0)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">This can affect the ATM. Nothing runs until @s.ApprovalsRequired other authorised person(s) approve it, and the request expires if they do not.</MudAlert>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _confirm = false">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_busy" OnClick="SubmitAsync">Send request</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<CommandTypeDto> _catalogue = [];
+    private readonly Dictionary<string, string> _params = [];
+    private string _terminal = string.Empty, _type = string.Empty, _reason = string.Empty, _ticket = string.Empty;
+    private string? _error;
+    private CommandDto? _last;
+    private bool _confirm, _busy;
+    private string _key = Guid.NewGuid().ToString("N");
+
+    protected override bool AutoRefresh => false;
+
+    private CommandTypeDto? Selected => _catalogue.FirstOrDefault(c => c.Type == _type && c.Enabled);
+
+    private bool CanReview => Selected is not null && !string.IsNullOrWhiteSpace(_terminal) && _reason.Trim().Length >= 10;
+
+    private static string RiskOf(CommandTypeDto c) => c.RiskClass ?? c.Level switch { "Level1" => "Low", "Level2" => "High", _ => "Critical" };
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var r = await Api.GetCommandCatalogueAsync(ct);
+        if (r.Ok) { _catalogue = [.. r.Value!]; }
+        return r.Ok ? null : r;
+    }
+
+    private void Review()
+    {
+        _error = null;
+        _confirm = true;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (Selected is not { } s) { return; }
+        _busy = true;
+        var p = _params.Where(x => s.Parameters.Contains(x.Key) && !string.IsNullOrWhiteSpace(x.Value)).ToDictionary(x => x.Key, x => x.Value.Trim());
+        var r = await Api.SubmitCommandAsync(new SubmitCommandRequest(_terminal.Trim(), s.Type, p, _reason.Trim(), _key, string.IsNullOrWhiteSpace(_ticket) ? null : _ticket.Trim()), CancellationToken.None);
+        _busy = false;
+        _confirm = false;
+        if (r.Ok)
+        {
+            _last = r.Value;
+            _error = null;
+            _key = Guid.NewGuid().ToString("N");   // the next request is a new request; a retry of this one would reuse the key
+            _reason = string.Empty;
+            Snackbar.Add("Request sent.", Severity.Success);
+        }
+        else
+        {
+            _error = r.Failure switch
+            {
+                ApiFailure.Forbidden => "Not allowed: " + (r.Message ?? "you may not do this on that ATM."),
+                ApiFailure.Conflict => "Conflict: " + r.Message,
+                _ => r.Message ?? "The request was refused.",
+            };
+        }
+    }
+}

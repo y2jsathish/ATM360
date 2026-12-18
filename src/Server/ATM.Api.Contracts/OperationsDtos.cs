@@ -14,4 +14,4 @@ public sealed record CommandDto(
     string RequestedBy, DateTimeOffset CreatedUtc, DateTimeOffset ExpiresUtc, DateTimeOffset StateChangedUtc, int ApprovalsRequired, IReadOnlyList<ApprovalDto> Approvals,
     bool EmergencyOverride, int DeliveryAttempts, string? Result, string? Error);
 
-public sealed record CommandTypeDto(string Type, string Title, string Level, int ApprovalsRequired, bool Enabled, IReadOnlyList<string> Parameters);
+public sealed record CommandTypeDto(string Type, string Title, string Level, int ApprovalsRequired, bool Enabled, IReadOnlyList<string> Parameters, string? RiskClass = null);
