@@ -38,7 +38,7 @@ Written from the repository state at the time of writing. Nothing here claims re
 - One key id is active at a time. Rotation is possible (old keys stay readable by id) but there is no rotation tool.
 - The EJ ingest serialises batches per API node; throughput under many ATMs was not measured.
 - Backpressure exists in the ingest (`SlowDown`) but nothing sets it from storage or database load yet.
-- Reboot and hardware reset are intentionally absent from the catalogue. `file.pull` and `file.push` are in it and are off until named in `RemoteOperations:EnabledCommandTypes`.
+- Reboot is intentionally absent from the catalogue. `file.pull`, `file.push` and `device.reset` are in it and are off until named in `RemoteOperations:EnabledCommandTypes`. `device.reset` only simulates: the agent has no way to read real device state, so device facts come from configuration (`RemoteOperations:Agent:DeviceReset`), every unset fact is unknown, and unknown refuses. A real reset needs the specialist-approved procedure, a real adapter and a source of real device state, and is not built.
 
 ## 4. Decisions still needed from you
 
