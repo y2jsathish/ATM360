@@ -124,6 +124,7 @@ public class PushLibraryTests : IDisposable
     [InlineData("../x.txt")]
     [InlineData("sub/x.txt")]
     [InlineData("a\\b.txt")]
+    [InlineData("100%.txt")]
     [InlineData("C:x.txt")]
     [InlineData("")]
     [InlineData("x.txt.upload")]

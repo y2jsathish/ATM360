@@ -27,6 +27,8 @@ public interface ITransferLog
 
     Task<IReadOnlyList<TransferRecord>> ListAsync(string? terminalId, int take, CancellationToken ct);
 
+    Task<TransferRecord?> GetAsync(Guid transferId, CancellationToken ct);
+
     /// <summary>Marks transfers still Running or Pending that have not moved since <paramref name="idleSince"/> as Failed ("abandoned"). Returns how many. Completed and canceled rows are never touched.</summary>
     Task<int> SweepAbandonedAsync(DateTimeOffset idleSince, DateTimeOffset now, CancellationToken ct);
 }
@@ -88,6 +90,14 @@ public sealed class InMemoryTransferLog : ITransferLog
             }
 
             return Task.FromResult(n);
+        }
+    }
+
+    public Task<TransferRecord?> GetAsync(Guid transferId, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_rows.GetValueOrDefault(transferId));
         }
     }
 
