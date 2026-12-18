@@ -19,3 +19,6 @@ public sealed record CommandTypeDto(string Type, string Title, string Level, int
 public sealed record EjSourceDto(string TerminalId, string RootId, string SourceFileName, long Batches, long LastSequence, long Bytes, long GapBatches, DateTimeOffset LastReceivedUtc);
 
 public sealed record TransferDto(Guid TransferId, Guid CommandId, string TerminalId, string Direction, string RootId, string RelativeName, long SizeBytes, long ConfirmedOffset, string? Sha256, string State, int Attempts, DateTimeOffset StartedUtc, DateTimeOffset UpdatedUtc, DateTimeOffset? CompletedUtc, string? Error);
+
+/// <summary>A file in the push library: what <c>file.push</c> may send. The hash is what the approver signs off on.</summary>
+public sealed record LibraryFileDto(string Name, long SizeBytes, string Sha256, DateTimeOffset ModifiedUtc);

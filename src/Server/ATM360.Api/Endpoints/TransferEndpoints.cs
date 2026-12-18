@@ -4,6 +4,7 @@ using Atm360.CommandGateway;
 using Atm360.FileTransfer;
 using Atm360.RemoteOperations;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Options;
 
 namespace Atm360.Api.Endpoints;
 
@@ -21,7 +22,7 @@ public sealed class FileTransferServerOptions
     /// <summary>A transfer with no progress for this long is marked Failed by the sweeper. Keep it longer than the command timeout (30 minutes).</summary>
     public int AbandonedAfterMinutes { get; set; } = 90;
 
-    /// <summary>Absolute folder of files that <c>file.push</c> may send. Filled by administrators on the server; there is no upload through the portal. Empty turns push off.</summary>
+    /// <summary>Absolute folder of files that <c>file.push</c> may send. Filled by administrators on the server or by a Supervisor through the portal (no overwrite, no executables, audited). Empty turns push off.</summary>
     public string OutboundPath { get; set; } = string.Empty;
 }
 
@@ -59,6 +60,50 @@ public static class TransferEndpoints
             var rows = await log.ListAsync(t, take ?? 100, ct);
             return TypedResults.Ok(rows.Select(r => new Atm360.Api.Contracts.TransferDto(r.TransferId, r.CommandId, r.TerminalId, r.Direction.ToString(), r.RootId, r.RelativeName, r.SizeBytes, r.ConfirmedOffset, r.Sha256, r.State.ToString(), r.Attempts, r.StartedUtc, r.UpdatedUtc, r.CompletedUtc, r.Error)));
         }).RequireAuthorization(Policies.Supervisor).WithTags("Remote operations").WithName("ListTransfers");
+
+        // Received files: a Supervisor in scope of the terminal may download a completed ATM-to-server transfer. Every download is audited.
+        api.MapGet("/operations/transfers/{id:guid}/download", async (Guid id, HttpContext h, ITransferLog log, TransferHost host, IDeviceDirectory devices, ICommandAuditService audit, IOptions<ApiOptions> opt, CancellationToken ct) =>
+        {
+            var who = OperationsEndpoints.Identity(h, opt.Value.Auth);
+            var t = (await log.ListAsync(null, 1000, ct)).FirstOrDefault(r => r.TransferId == id);
+            var target = t is null ? null : await devices.FindByTerminalAsync(t.TerminalId, ct);
+            if (t is null || t.Direction != TransferDirection.AtmToServer || t.State != TransferState.Completed || target is null || !who.InScope(target.Region, target.Vendor)) { return ReadEndpoints.NotFound(); }
+            var path = host.PathFor(id);
+            if (!File.Exists(path)) { return ReadEndpoints.NotFound(); }
+            await audit.AppendAsync(new AuditEntry("TransferDownloaded", who.Name, "User", t.CommandId, t.CommandId, t.TerminalId, $"transfer={id}; name={t.RootId}/{t.RelativeName}; sha256={t.Sha256}", who.SourceIp), ct);
+            h.Response.Headers["X-File-Sha256"] = t.Sha256;
+            var download = Path.GetFileName(t.RelativeName.Replace('/', Path.DirectorySeparatorChar));
+            return TypedResults.File(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan), "application/octet-stream", download.Length == 0 ? id.ToString("N") : download);
+        }).RequireAuthorization(Policies.Supervisor).WithTags("Remote operations").WithName("DownloadTransfer");
+
+        // Push library: files that file.push may send. Flat folder, names are single safe segments, never overwritten.
+        api.MapGet("/operations/transfer-library", async (FileTransferServerOptions o, CancellationToken ct) =>
+        {
+            if (o.OutboundPath.Length == 0) { return TypedResults.Ok(Array.Empty<Atm360.Api.Contracts.LibraryFileDto>()); }
+            var files = await new PushLibrary(o.OutboundPath, o.MaxFileMegabytes * 1024L * 1024).ListAsync(ct);
+            return TypedResults.Ok(files.Select(f => new Atm360.Api.Contracts.LibraryFileDto(f.Name, f.SizeBytes, f.Sha256, f.ModifiedUtc)).ToArray());
+        }).RequireAuthorization(Policies.Supervisor).WithTags("Remote operations").WithName("ListTransferLibrary");
+
+        api.MapPut("/operations/transfer-library/{name}", async (string name, HttpContext h, FileTransferServerOptions o, ICommandAuditService audit, IOptions<ApiOptions> opt, CancellationToken ct) =>
+        {
+            if (o.OutboundPath.Length == 0) { return ReadEndpoints.Problem(409, "File push is not set up on this server."); }
+            var max = o.MaxFileMegabytes * 1024L * 1024;
+            if (h.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } f) { f.MaxRequestBodySize = max; }
+            if (h.Request.ContentLength is > 0 and var len && len > max) { return ReadEndpoints.Problem(413, "The file is over the server's size limit."); }
+            var r = await new PushLibrary(o.OutboundPath, max).AddAsync(name, h.Request.Body, ct);
+            switch (r.Outcome)
+            {
+                case LibraryOutcome.Added:
+                    var who = OperationsEndpoints.Identity(h, opt.Value.Auth);
+                    await audit.AppendAsync(new AuditEntry("LibraryFileUploaded", who.Name, "User", Guid.NewGuid(), null, null, $"name={name}; size={r.File!.SizeBytes}; sha256={r.File.Sha256}", who.SourceIp), ct);
+                    return TypedResults.Ok(new Atm360.Api.Contracts.LibraryFileDto(r.File.Name, r.File.SizeBytes, r.File.Sha256, r.File.ModifiedUtc));
+                case LibraryOutcome.BadName: return ReadEndpoints.Problem(400, "The file name is not acceptable. Use a plain name that is not an executable type.");
+                case LibraryOutcome.Exists: return ReadEndpoints.Problem(409, "A library file with that name already exists. Choose a new name; files are never overwritten.");
+                case LibraryOutcome.TooLarge: return ReadEndpoints.Problem(413, "The file is over the server's size limit.");
+                case LibraryOutcome.Empty: return ReadEndpoints.Problem(400, "The file is empty.");
+                default: return ReadEndpoints.Problem(409, "The file could not be stored.");
+            }
+        }).RequireAuthorization(Policies.Supervisor).RequireRateLimiting("ingest").WithTags("Remote operations").WithName("UploadTransferLibraryFile");
     }
 
     public static void MapTransferAgentEndpoints(this IEndpointRouteBuilder api)
