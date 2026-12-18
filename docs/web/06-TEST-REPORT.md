@@ -1,3 +1,18 @@
+# Test report: 0.3.0-dev addendum (G-05 alert workflow), read this first
+
+Linux container, .NET SDK 10.0.116. Not Windows, not the lab, not SQL Server.
+
+| Suite | Result |
+|---|---|
+| `tests/ATM360.Web.Tests` | **117 passed, 0 failed** (assignment/age columns, comments rendered as encoded plain text, "Assign to me" sends `@me` with the ETag, missing-database message, client calls) |
+| `tests/ATM.Api.Tests` | **264 passed, 0 failed, 131 skipped** (SQL-backed, `ATM360_TEST_SQL` unset). New executed tests: input rules, role rule for assigning, age calculation, assignee query translated to SQL offline. **4 new SQL-backed endpoint tests were skipped, not passed.** |
+| `tests/ATM.Dashboard.Tests` | 52 passed (WPF client against the extended `AlertDto`; WPF UI not run) |
+| `tests/ATM.Alerting.Tests` | 58 passed, 28 skipped (SQL) |
+| `deploy/database/tests/Test-DatabasePackage.ps1` | all PASS after the manifest and expected order were extended to script 33 |
+| `db/33_AlertWorkflow.sql`, `Rollback_33_AlertWorkflow.sql` | **never executed** |
+
+---
+
 # Test report: update for 0.2.0-dev (read this section first)
 
 Executed in a Linux container (.NET SDK 10.0.116, PowerShell 7.7.1), not on Windows, not against the real lab, not against SQL Server.

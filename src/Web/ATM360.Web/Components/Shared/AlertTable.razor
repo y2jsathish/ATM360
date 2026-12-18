@@ -1,10 +1,10 @@
 <MudTable Items="Alerts" Dense="true" Hover="true" Breakpoint="Breakpoint.None" T="AlertDto" OnRowClick="e => OnSelect.InvokeAsync(e.Item)" RowClass="cursor-pointer">
-    <HeaderContent><MudTh>Severity</MudTh><MudTh>State</MudTh><MudTh>ATM</MudTh><MudTh>Device</MudTh><MudTh>Description</MudTh><MudTh>First</MudTh><MudTh>Last</MudTh><MudTh>Count</MudTh><MudTh>Acknowledged by</MudTh></HeaderContent>
+    <HeaderContent><MudTh>Severity</MudTh><MudTh>State</MudTh><MudTh>ATM</MudTh><MudTh>Device</MudTh><MudTh>Description</MudTh><MudTh>First</MudTh><MudTh>Last</MudTh><MudTh>Count</MudTh><MudTh>Acknowledged by</MudTh><MudTh>Assigned to</MudTh><MudTh>Age</MudTh></HeaderContent>
     <RowTemplate>
         <MudTd><StatusChip Value="@context.Severity" /></MudTd><MudTd><StatusChip Value="@context.State" /></MudTd>
         <MudTd><MudLink Href="@($"/atms/{context.TerminalId}")">@context.TerminalId</MudLink></MudTd><MudTd>@context.Device</MudTd><MudTd>@context.Title</MudTd>
         <MudTd>@context.FirstSeenUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd><MudTd>@context.LastSeenUtc.ToLocalTime().ToString("MM-dd HH:mm:ss")</MudTd>
-        <MudTd>@context.OccurrenceCount</MudTd><MudTd>@(context.AcknowledgedBy ?? "")</MudTd>
+        <MudTd>@context.OccurrenceCount</MudTd><MudTd>@(context.AcknowledgedBy ?? "")</MudTd><MudTd>@(context.AssignedTo ?? "")</MudTd><MudTd>@AgeText(context.AgeMinutes)</MudTd>
     </RowTemplate>
     <NoRecordsContent><MudText Class="pa-2">No alerts.</MudText></NoRecordsContent>
 </MudTable>
@@ -12,4 +12,13 @@
 @code {
     [Parameter] public IReadOnlyList<AlertDto> Alerts { get; set; } = [];
     [Parameter] public EventCallback<AlertDto> OnSelect { get; set; }
+
+    /// <summary>Alert age from the API (first seen to now, or to resolution). Empty when an older API does not send it.</summary>
+    public static string AgeText(int? minutes) => minutes switch
+    {
+        null => "",
+        < 60 => $"{minutes} min",
+        < 2880 => $"{minutes / 60} h {minutes % 60} min",
+        _ => $"{minutes / 1440} d {minutes % 1440 / 60} h",
+    };
 }

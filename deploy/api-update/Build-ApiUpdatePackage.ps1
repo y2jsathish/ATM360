@@ -24,6 +24,9 @@ Get-ChildItem (Join-Path $stage 'api') -Filter 'appsettings.*.json' | Remove-Ite
 Copy-Item (Join-Path $PSScriptRoot 'scripts\*') (Join-Path $stage 'scripts')
 Copy-Item (Join-Path $PSScriptRoot 'docs\README.md') $stage
 Copy-Item (Join-Path $repo 'db\optional\Grant-QuarantineRead.sql') (Join-Path $stage 'docs') -ErrorAction SilentlyContinue
+# The database script the new API features need (alert assignment and comments). It is shipped for the DBA; the update scripts never run it.
+New-Item -ItemType Directory -Force -Path (Join-Path $stage 'database') | Out-Null
+Copy-Item (Join-Path $repo 'db\33_AlertWorkflow.sql'), (Join-Path $repo 'db\Rollback_33_AlertWorkflow.sql') (Join-Path $stage 'database')
 Set-Content (Join-Path $stage 'VERSION') $version -Encoding ascii
 $sums = Get-ChildItem $stage -Recurse -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.FullName.Substring($stage.Length + 1).Replace('\', '/') }
 Set-Content (Join-Path $stage 'SHA256SUMS.txt') $sums -Encoding ascii

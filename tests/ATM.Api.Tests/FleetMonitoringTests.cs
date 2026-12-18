@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Net;
 using Atm360.Api.Contracts;
 using Atm360.Api.Endpoints;
@@ -304,5 +305,187 @@ public class DeviceQueryTranslationTests
         var sql = FleetMonitoringEndpoints.OrderDevices(q, field, desc).Skip(10).Take(25).ToQueryString();
         Assert.Contains("OFFSET", sql);
         Assert.Contains("ORDER BY", sql);
+    }
+}
+
+public class AlertWorkflowRulesTests
+{
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("   ", null)]
+    [InlineData("  alice@bank.example ", "alice@bank.example")]
+    public void Assignee_is_trimmed_and_blank_clears(string? input, string? expected)
+    {
+        Assert.True(AlertWorkflowRules.TryNormaliseAssignee(input, out var a, out var err));
+        Assert.Equal(expected, a);
+        Assert.Null(err);
+    }
+
+    [Fact]
+    public void Assignee_rejects_control_characters_and_long_names()
+    {
+        Assert.False(AlertWorkflowRules.TryNormaliseAssignee("bob\u0007", out _, out var e1));
+        Assert.Contains("control", e1);
+        Assert.False(AlertWorkflowRules.TryNormaliseAssignee(new string('a', 257), out _, out var e2));
+        Assert.Contains("256", e2);
+        Assert.True(AlertWorkflowRules.TryNormaliseAssignee(new string('a', 256), out _, out _));
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("   ", false)]
+    [InlineData("checked the cassette, jam cleared", true)]
+    public void Comment_must_have_text(string text, bool ok) => Assert.Equal(ok, AlertWorkflowRules.TryNormaliseComment(text, null, out _, out _, out _));
+
+    [Fact]
+    public void Comment_allows_line_breaks_but_not_other_control_characters_and_limits_length()
+    {
+        Assert.True(AlertWorkflowRules.TryNormaliseComment("line1\r\nline2\tx", null, out var body, out var kind, out _));
+        Assert.Equal("Comment", kind);
+        Assert.Contains("line2", body);
+        Assert.False(AlertWorkflowRules.TryNormaliseComment("bad\u0000text", null, out _, out _, out _));
+        Assert.False(AlertWorkflowRules.TryNormaliseComment(new string('x', 2001), null, out _, out _, out var e));
+        Assert.Contains("2000", e);
+        Assert.True(AlertWorkflowRules.TryNormaliseComment(new string('x', 2000), null, out _, out _, out _));
+    }
+
+    [Theory]
+    [InlineData("comment", "Comment", true)]
+    [InlineData("RESOLUTIONNOTE", "ResolutionNote", true)]
+    [InlineData("Delete", null, false)]
+    public void Comment_kind_is_an_allow_list(string kind, string? expected, bool ok)
+    {
+        Assert.Equal(ok, AlertWorkflowRules.TryNormaliseComment("text", kind, out _, out var k, out _));
+        if (ok)
+        {
+            Assert.Equal(expected, k);
+        }
+    }
+
+    [Theory]
+    [InlineData("alice", null, "alice", false, true)]        // assign to myself
+    [InlineData("alice", "ALICE", null, false, true)]        // clear my own (case-insensitive)
+    [InlineData("alice", null, "bob", false, false)]         // assign to someone else: Supervisor only
+    [InlineData("alice", "bob", "alice", false, false)]      // take over someone else's alert: Supervisor only
+    [InlineData("alice", "bob", null, false, false)]         // clear someone else's: Supervisor only
+    [InlineData("sam", "bob", "alice", true, true)]          // Supervisor may do all of it
+    public void Only_a_supervisor_touches_somebody_elses_assignment(string actor, string? current, string? target, bool supervisor, bool allowed) =>
+        Assert.Equal(allowed, AlertWorkflowRules.MayChange(actor, current, target, supervisor));
+
+    [Fact]
+    public void Missing_schema_is_recognised_through_inner_exceptions()
+    {
+        Assert.False(AlertWorkflowRules.IsSchemaMissing(new InvalidOperationException("x")));
+        Assert.False(AlertWorkflowRules.IsSchemaMissing(new DbUpdateException("x", new InvalidOperationException("y"))));
+    }
+
+    [Fact]
+    public void Age_is_measured_to_now_while_live_and_to_resolution_when_resolved()
+    {
+        var now = new DateTime(2026, 12, 18, 12, 0, 0, DateTimeKind.Utc);
+        var live = new Alert { Atm = new Atm { TerminalId = "T1" }, FirstSeenUtc = now.AddMinutes(-90), RowVer = new byte[8] };
+        var done = new Alert { Atm = new Atm { TerminalId = "T1" }, FirstSeenUtc = now.AddMinutes(-90), ResolvedUtc = now.AddMinutes(-30), RowVer = new byte[8] };
+        Assert.Equal(90, AlertMapper.ToDto(live, now).AgeMinutes);
+        Assert.Equal(60, AlertMapper.ToDto(done, now).AgeMinutes);
+        Assert.Null(AlertMapper.ToDto(live).AgeMinutes);
+    }
+
+    [Fact]
+    public void Assignee_lookup_translates_to_sql_without_a_database()
+    {
+        var options = new DbContextOptionsBuilder<Atm360DbContext>().UseSqlServer("Server=nowhere;Database=none;Trusted_Connection=True;TrustServerCertificate=True").Options;
+        using var db = new Atm360DbContext(options);
+        var uids = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
+        var sql = db.Database.SqlQuery<AssigneeRow>($"SELECT AlertUid, AssignedTo, AssignedUtc FROM alr.Alerts").Where(r => uids.Contains(r.AlertUid)).ToQueryString();
+        Assert.Contains("AssignedTo", sql);
+        Assert.Contains("IN (", sql);
+    }
+}
+
+/// <summary>Needs ATM360_TEST_SQL with db/33_AlertWorkflow.sql applied. Skipped, not passed, without it.</summary>
+public class AlertWorkflowEndpointTests(ApiFactory f) : IClassFixture<ApiFactory>
+{
+    private static Task<HttpResponseMessage> Put(HttpClient c, string url, object body, string? ifMatch = null)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(body, options: Http.Json) };
+        if (ifMatch is not null)
+        {
+            req.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return c.SendAsync(req);
+    }
+
+    [SqlFact]
+    public async Task Operator_assigns_to_self_with_history_and_audit_and_a_stale_etag_is_refused()
+    {
+        var atm = Db.SeedAtm(Db.Unique("R"));
+        var id = Db.SeedAlert(atm);
+        var op = f.ClientFor("olivia", ["Operator"], regions: [atm.Region]);
+        var before = await (await op.GetAsync($"/api/v1/alerts/{id}")).ReadAsync<AlertDetailDto>();
+
+        var ok = await Put(op, $"/api/v1/alerts/{id}/assignee", new { assignee = "olivia" }, $"\"{before.Alert.ETag}\"");
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var a = await ok.ReadAsync<AlertDto>();
+        Assert.Equal("olivia", a.AssignedTo);
+        Assert.NotNull(a.AssignedUtc);
+        Assert.NotEqual(before.Alert.ETag, a.ETag);
+        Assert.Equal("Open", a.State);
+
+        var stale = await Put(op, $"/api/v1/alerts/{id}/assignee", new { assignee = (string?)null }, $"\"{before.Alert.ETag}\"");
+        Assert.Equal(HttpStatusCode.PreconditionFailed, stale.StatusCode);
+
+        var detail = await (await op.GetAsync($"/api/v1/alerts/{id}")).ReadAsync<AlertDetailDto>();
+        Assert.Equal("olivia", detail.Alert.AssignedTo);
+        Assert.Contains(detail.History, h => h.Action == "Assigned" && h.Actor == "olivia");
+        Assert.Equal("AlertAssigned", Db.Scalar<string>("SELECT TOP 1 Action FROM aud.AuditLog WHERE EntityId = @id ORDER BY 1 DESC", ("@id", id.ToString())));
+    }
+
+    [SqlFact]
+    public async Task Assigning_to_somebody_else_needs_a_supervisor()
+    {
+        var atm = Db.SeedAtm(Db.Unique("R"));
+        var id = Db.SeedAlert(atm);
+        var op = f.ClientFor("olivia", ["Operator"], regions: [atm.Region]);
+        var sup = f.ClientFor("sam", ["Supervisor"], regions: [atm.Region]);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Put(op, $"/api/v1/alerts/{id}/assignee", new { assignee = "bob" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Put(sup, $"/api/v1/alerts/{id}/assignee", new { assignee = "bob" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Put(op, $"/api/v1/alerts/{id}/assignee", new { assignee = (string?)null })).StatusCode);
+    }
+
+    [SqlFact]
+    public async Task Resolved_alerts_cannot_be_assigned_and_other_scopes_see_not_found()
+    {
+        var atm = Db.SeedAtm(Db.Unique("R"));
+        var done = Db.SeedAlert(atm, state: 4);
+        var live = Db.SeedAlert(atm);
+        var op = f.ClientFor("olivia", ["Operator"], regions: [atm.Region]);
+        var other = f.ClientFor("oscar", ["Operator"], regions: [Db.Unique("OTHER")]);
+        Assert.Equal(HttpStatusCode.Conflict, (await Put(op, $"/api/v1/alerts/{done}/assignee", new { assignee = "olivia" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Put(other, $"/api/v1/alerts/{live}/assignee", new { assignee = "oscar" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/v1/alerts/{live}/comments")).StatusCode);
+    }
+
+    [SqlFact]
+    public async Task Comments_are_stored_listed_audited_and_kept_out_of_the_history_text()
+    {
+        var atm = Db.SeedAtm(Db.Unique("R"));
+        var id = Db.SeedAlert(atm);
+        var op = f.ClientFor("olivia", ["Operator"], regions: [atm.Region]);
+        var viewer = f.ClientFor("vic", ["Viewer"], regions: [atm.Region]);
+        var secret = "customer phone 555-0100 called";
+        var created = await op.PostJsonAsync($"/api/v1/alerts/{id}/comments", new { body = secret });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostJsonAsync($"/api/v1/alerts/{id}/comments", new { body = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await op.PostJsonAsync($"/api/v1/alerts/{id}/comments", new { body = "  " })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await op.PostJsonAsync($"/api/v1/alerts/{id}/comments", new { body = "n", kind = "ResolutionNote" })).StatusCode);
+
+        var list = await (await viewer.GetAsync($"/api/v1/alerts/{id}/comments")).ReadAsync<List<AlertCommentDto>>();
+        var c = Assert.Single(list);
+        Assert.Equal((secret, "olivia", "Comment"), (c.Body, c.Author, c.Kind));
+        var detail = await (await op.GetAsync($"/api/v1/alerts/{id}")).ReadAsync<AlertDetailDto>();
+        Assert.DoesNotContain(detail.History, h => h.Notes?.Contains("555") == true);
+        Assert.Equal(0, Db.Scalar<int>("SELECT COUNT(*) FROM aud.AuditLog WHERE EntityId = @id AND Details LIKE '%555%'", ("@id", id.ToString())));
+        Assert.Equal("Open", detail.Alert.State);
     }
 }

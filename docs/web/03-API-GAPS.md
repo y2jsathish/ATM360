@@ -8,7 +8,7 @@ Status words: **Implemented** = code written, builds, pure-logic tests executed;
 | G-02 | No fleet hardware-fault trend | **Implemented** | new `GET /analytics/fault-trend` |
 | G-03 | `/atms` sorts by terminal only; no active-alert count or last event | **Implemented** | `sort`, `dir`, `include=activity`; `activeAlerts`, `lastEventUtc` on `AtmSummaryDto` |
 | G-04 | Events per ATM only | **Implemented** | new `GET /events` |
-| G-05 | Alert assignment, comments, aging, escalation | **Design only, approval required** | 08-ALERT-WORKFLOW-DESIGN.md |
+| G-05 | Alert assignment, comments, aging, escalation | **Implemented in 0.3.0-dev, not yet applied to the lab database** | 08-ALERT-WORKFLOW-DESIGN.md (section "As built") |
 | G-06 | Quarantined ingest events unreadable | **Implemented, needs a database permission that is not granted** | new `GET /ingest/quarantine`; `db/optional/Grant-QuarantineRead.sql` (not applied) |
 | G-07 | Reliability only trailing days | **Implemented** | `from`, `to`, `vendor` on `/analytics/reliability` |
 | G-08 | Cash snapshots carry no provenance | **Design only, approval required** (schema) | 09-CIM-AND-CASH-PROVENANCE-PLAN.md |
@@ -41,7 +41,7 @@ Columns follow the eight points you asked for. "Compat" is backward compatibilit
 ### G-04 events
 - `GET /events?terminal&vendor&region&device&type&minSeverity&origin=live|replayed|all&from&to&limit&cursor`. Time range required by default (24 h) and capped at the existing maximum window. The cursor carries `(occurredUtc, atmId, sequence)`: the per-ATM cursor was not unique across ATMs. Replayed events are flagged and filterable and are never re-sent. No new event records.
 
-### G-05 alert workflow: see design document. **Stopped for approval.**
+### G-05 alert workflow: implemented (0.3.0-dev). Needs `db/33_AlertWorkflow.sql` applied first; see the design document, section "As built".
 
 ### G-06 quarantine
 - Table `evt.QuarantinedEvents` exists and holds **metadata only by design** (reason, details text, hash, length). The portal therefore cannot show the original device name, event type or event time and says so; it does not invent them.

@@ -26,7 +26,7 @@
         <MudPagination Count="Math.Max(1, (int)Math.Ceiling(_total / (double)PageSize))" Selected="_page" SelectedChanged="async p => { _page = p; await ReloadAsync(); }" />
     </MudStack>
 </MudPaper>
-<MudText Typo="Typo.caption">Assignment to an operator and free-text comments are not supported by the alert API (gap G-05); acknowledge and resolve notes are kept in the audit history.</MudText>
+<MudText Typo="Typo.caption">Assignment and comments are kept with the alert; every change is also written to the audit history.</MudText>
 
 <MudDialog @bind-Visible="_dialog" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }">
     <TitleContent>Alert @_sel?.Alert.AlertType</TitleContent>
@@ -38,6 +38,35 @@
             @if (s.Alert.AcknowledgedBy is not null) { <MudText Typo="Typo.body2">Acknowledged by @s.Alert.AcknowledgedBy at @s.Alert.AcknowledgedUtc?.ToLocalTime().ToString("MM-dd HH:mm")</MudText> }
             @if (s.Alert.SuppressedUntilUtc is not null) { <MudText Typo="Typo.body2">Suppressed until @s.Alert.SuppressedUntilUtc?.ToLocalTime().ToString("MM-dd HH:mm")</MudText> }
             @if (s.Alert.ResolutionReason is not null) { <MudText Typo="Typo.body2">Resolution: @s.Alert.ResolutionReason</MudText> }
+            <MudText Typo="Typo.body2">Assigned to: <b>@(s.Alert.AssignedTo ?? "nobody")</b>@(s.Alert.AssignedUtc is { } au ? $" since {au.ToLocalTime():MM-dd HH:mm}" : "") · age @(AlertTable.AgeText(s.Alert.AgeMinutes) is { Length: > 0 } age ? age : "n/a")</MudText>
+            <AuthorizeView Policy="@PortalPolicies.Operator" Context="opAuth">
+                @if (s.Alert.State is "Open" or "Acknowledged" or "Suppressed")
+                {
+                    <MudStack Row="true" Spacing="2" Class="mt-1" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="_busy" OnClick="AssignToMeAsync">Assign to me</MudButton>
+                        @if (s.Alert.AssignedTo is not null) { <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="_busy" OnClick="() => AssignAsync(null)">Unassign</MudButton> }
+                        <AuthorizeView Policy="@PortalPolicies.Supervisor" Context="supAuth">
+                            <MudTextField T="string" Label="Assign to user" @bind-Value="_assignee" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="256" Style="max-width:240px" />
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="_busy || string.IsNullOrWhiteSpace(_assignee)" OnClick="() => AssignAsync(_assignee)">Assign</MudButton>
+                        </AuthorizeView>
+                    </MudStack>
+                }
+            </AuthorizeView>
+            <MudText Typo="Typo.subtitle2" Class="mt-3">Comments</MudText>
+            @if (_commentsError is not null) { <MudAlert Severity="Severity.Warning" Dense="true">@_commentsError</MudAlert> }
+            else if (_comments.Count == 0) { <MudText Typo="Typo.body2">No comments yet.</MudText> }
+            @foreach (var c in _comments)
+            {
+                <MudPaper Outlined="true" Class="pa-2 mb-1">
+                    <MudText Typo="Typo.caption">@c.Author · @c.CreatedUtc.ToLocalTime().ToString("MM-dd HH:mm")@(c.Kind == "ResolutionNote" ? " · resolution note" : "")</MudText>
+                    @* Plain text only: Razor encodes it, and pre-wrap keeps the author's line breaks. *@
+                    <MudText Typo="Typo.body2" Style="white-space:pre-wrap">@c.Body</MudText>
+                </MudPaper>
+            }
+            <AuthorizeView Policy="@PortalPolicies.Operator" Context="commentAuth">
+                <MudTextField T="string" Label="Add a comment" @bind-Value="_comment" Lines="2" MaxLength="2000" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-1" />
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="mt-1" Disabled="_busy || string.IsNullOrWhiteSpace(_comment)" OnClick="CommentAsync">@(s.Alert.State is "Resolved" or "Closed" ? "Add resolution note" : "Add comment")</MudButton>
+            </AuthorizeView>
             <MudText Typo="Typo.subtitle2" Class="mt-3">Audit history</MudText>
             <MudTable Items="s.History" Dense="true" Breakpoint="Breakpoint.None"><HeaderContent><MudTh>When</MudTh><MudTh>Action</MudTh><MudTh>By</MudTh><MudTh>Change</MudTh><MudTh>Notes</MudTh></HeaderContent>
                 <RowTemplate><MudTd>@context.AtUtc.ToLocalTime().ToString("MM-dd HH:mm:ss")</MudTd><MudTd>@context.Action</MudTd><MudTd>@context.Actor</MudTd><MudTd>@context.FromState → @context.ToState</MudTd><MudTd>@context.Notes</MudTd></RowTemplate></MudTable>
@@ -68,7 +97,8 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
     private const int PageSize = 50;
     private string _state = "Live";
-    private string? _minSeverity, _terminal, _device, _note, _actionError;
+    private string? _minSeverity, _terminal, _device, _note, _actionError, _assignee, _comment, _commentsError;
+    private List<AlertCommentDto> _comments = [];
     private List<AlertDto> _alerts = [];
     private int _total, _page = 1;
     private bool _dialog, _busy;
@@ -106,8 +136,44 @@
     {
         var r = await Api.GetAlertAsync(id, CancellationToken.None);
         if (!r.Ok) { Snackbar.Add(r.Message, Severity.Error); return; }
-        _sel = r.Value; _note = null; _actionError = null; _dialog = true;
+        _sel = r.Value; _note = null; _actionError = null; _assignee = null; _comment = null; _dialog = true;
+        await LoadCommentsAsync(id);
         await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadCommentsAsync(Guid id)
+    {
+        var c = await Api.ListAlertCommentsAsync(id, CancellationToken.None);
+        _comments = c.Ok ? [.. c.Value!] : [];
+        _commentsError = c.Ok ? null : (c.Detail ?? c.Message);
+    }
+
+    private Task AssignToMeAsync() => AssignAsync("@me");
+
+    private async Task AssignAsync(string? assignee)
+    {
+        if (_sel is null) { return; }
+        _busy = true; _actionError = null;
+        var r = await Api.AssignAlertAsync(_sel.Alert.AlertId, assignee, _sel.Alert.ETag, CancellationToken.None);
+        if (r.Ok) { await OpenByIdAsync(_sel.Alert.AlertId); await ReloadAsync(); Snackbar.Add(assignee is null ? "Assignment cleared." : "Alert assigned.", Severity.Success); }
+        else
+        {
+            _actionError = r.Failure == ApiFailure.Conflict ? "The alert changed since you opened it. Reloaded; try again." : (r.Detail ?? r.Message);
+            if (r.Failure == ApiFailure.Conflict) { await OpenByIdAsync(_sel.Alert.AlertId); }
+        }
+
+        _busy = false;
+    }
+
+    private async Task CommentAsync()
+    {
+        if (_sel is null || string.IsNullOrWhiteSpace(_comment)) { return; }
+        _busy = true; _actionError = null;
+        var kind = _sel.Alert.State is "Resolved" or "Closed" ? "ResolutionNote" : "Comment";
+        var r = await Api.AddAlertCommentAsync(_sel.Alert.AlertId, _comment, kind, CancellationToken.None);
+        if (r.Ok) { _comment = null; await LoadCommentsAsync(_sel.Alert.AlertId); }
+        else { _actionError = r.Detail ?? r.Message; }
+        _busy = false;
     }
 
     private async Task ActAsync(string action)

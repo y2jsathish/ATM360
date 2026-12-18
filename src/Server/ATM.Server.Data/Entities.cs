@@ -10,7 +10,7 @@ public static class Ref
 
     public static class AlertAction
     {
-        public const byte Raised = 1, OccurrenceAdded = 2, Escalated = 3, Acknowledged = 4, Suppressed = 5, Unsuppressed = 6, Resolved = 7, Closed = 8, AutoResolved = 9, Reopened = 10;
+        public const byte Raised = 1, OccurrenceAdded = 2, Escalated = 3, Acknowledged = 4, Suppressed = 5, Unsuppressed = 6, Resolved = 7, Closed = 8, AutoResolved = 9, Reopened = 10, Assigned = 11, Unassigned = 12, Commented = 13;
     }
 
     public static class Severity
@@ -384,6 +384,22 @@ public sealed class Alert
     public AtmDevice? Device { get; set; }
 
     public List<AlertHistoryEntry> History { get; set; } = [];
+}
+
+/// <summary>An investigation comment or resolution note on an alert (alr.AlertComments, db/33_AlertWorkflow.sql). Not linked to <see cref="Alert"/> by a foreign key on purpose.</summary>
+public sealed class AlertComment
+{
+    public long CommentId { get; set; }
+
+    public long AlertId { get; set; }
+
+    public DateTime CreatedUtc { get; set; }
+
+    public string Author { get; set; } = string.Empty;
+
+    public string Kind { get; set; } = "Comment";
+
+    public string Body { get; set; } = string.Empty;
 }
 
 public sealed class AlertHistoryEntry

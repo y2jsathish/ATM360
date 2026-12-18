@@ -6,7 +6,10 @@ using Atm360.Web.Services.Api;
 using Atm360.Web.Services.Auth;
 using Atm360.Web.Services.Live;
 using Atm360.Web.Tests.Support;
+using Atm360.Web.Components.Shared;
 using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Atm360.Web.Tests;
@@ -113,6 +116,22 @@ public class MonitoringApiClientTests
         Assert.Contains("cursor=abc", h.Seen[1].RequestUri!.Query);
         Assert.Equal("/api/v1/ingest/quarantine", h.Seen[2].RequestUri!.AbsolutePath);
         Assert.Contains("reason=UnknownDevice", h.Seen[2].RequestUri!.Query);
+    }
+
+    [Fact]
+    public async Task The_client_sends_at_me_and_the_etag_and_reads_the_api_message_on_failure()
+    {
+        var (c, h) = Make(req => req.Method == HttpMethod.Put
+            ? Json("""{"detail":"Assigning an alert to someone else needs the Supervisor role."}""", HttpStatusCode.Forbidden)
+            : Json("""[{"commentId":1,"createdUtc":"2026-12-18T08:00:00Z","author":"sam","kind":"Comment","body":"hi"}]"""));
+        var id = Guid.NewGuid();
+        var r = await c.AssignAlertAsync(id, "@me", "etag-9", CancellationToken.None);
+        Assert.Equal(ApiFailure.Forbidden, r.Failure);
+        Assert.Contains("Supervisor", r.Detail);
+        Assert.Equal($"/api/v1/alerts/{id}/assignee", h.Seen[0].RequestUri!.AbsolutePath);
+        Assert.Equal("etag-9", h.Seen[0].Headers.GetValues("If-Match").Single());
+        var list = await c.ListAlertCommentsAsync(id, CancellationToken.None);
+        Assert.Equal("hi", Assert.Single(list.Value!).Body);
     }
 
     [Fact]
@@ -295,5 +314,85 @@ public class OlderApiTests : PortalTestBase
         var page = RenderPage<Devices>();
         page.WaitForAssertion(() => Assert.Contains("probably older than the portal", page.Markup));
         Assert.DoesNotContain("No devices match", page.Markup);
+    }
+}
+
+public class AlertWorkflowPageTests : PortalTestBase
+{
+    private static AlertDto Alert(Guid id, string? assignee = null, int? age = 135) => new(id, "DN200V-LAB01", "DN200V-CDM", "CashLow", "Cash low", "Major", "Open", null, 2,
+        FakeApi.T0.AddHours(-3), FakeApi.T0.AddMinutes(-5), null, null, null, null, null, "etag-1", assignee, assignee is null ? null : FakeApi.T0, age);
+
+    private IRenderedComponent<MudBlazor.MudDialogProvider>? _dialogs;
+
+    private void OpenWith(Guid id)
+    {
+        var auth = AddAuthorization();
+        auth.SetAuthorized("olivia");
+        auth.SetPolicies(PortalPolicies.Operator);
+        _dialogs = Render<MudBlazor.MudDialogProvider>();   // an inline MudDialog is drawn by the dialog provider
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/alerts?id={id}");
+    }
+
+    [Fact]
+    public void The_alert_list_shows_who_it_is_assigned_to_and_how_old_it_is()
+    {
+        Api.Alerts = [Alert(Guid.NewGuid(), "olivia"), Alert(Guid.NewGuid(), null, null)];
+        var page = RenderPage<Alerts>();
+        page.WaitForAssertion(() => Assert.Contains("olivia", page.Markup));
+        Assert.Contains("2 h 15 min", page.Markup);
+        Assert.Equal("", AlertTable.AgeText(null));
+        Assert.Equal("45 min", AlertTable.AgeText(45));
+        Assert.Equal("3 d 2 h", AlertTable.AgeText(3 * 1440 + 125));
+    }
+
+    [Fact]
+    public void An_older_api_without_assignment_still_lists_alerts_with_empty_columns()
+    {
+        Api.Alerts = [Alert(Guid.NewGuid(), null, null)];
+        var page = RenderPage<Alerts>();
+        page.WaitForAssertion(() => Assert.Contains("Cash low", page.Markup));
+        Assert.Contains("Assigned to", page.Markup);
+    }
+
+    [Fact]
+    public void Comments_are_shown_as_plain_text_never_as_markup()
+    {
+        var id = Guid.NewGuid();
+        Api.Alerts = [Alert(id, "olivia")];
+        Api.Comments = [new(1, FakeApi.T0, "sam", "Comment", "<script>alert('x')</script>\nsecond line"), new(2, FakeApi.T0, "olivia", "ResolutionNote", "cassette replaced")];
+        OpenWith(id);
+        var page = RenderPage<Alerts>();
+        page.WaitForAssertion(() => Assert.Contains("second line", _dialogs!.Markup));
+        Assert.DoesNotContain("<script>", _dialogs!.Markup);
+        Assert.Contains("&lt;script&gt;", _dialogs!.Markup);
+        Assert.Contains("resolution note", _dialogs!.Markup);
+        Assert.Contains("Assigned to:", _dialogs!.Markup);
+        Assert.Contains("Assign to me", _dialogs.Markup);
+    }
+
+    [Fact]
+    public void Assign_to_me_sends_at_me_with_the_alerts_etag_and_the_dialog_shows_the_new_owner()
+    {
+        var id = Guid.NewGuid();
+        Api.Alerts = [Alert(id)];
+        OpenWith(id);
+        var page = RenderPage<Alerts>();
+        page.WaitForAssertion(() => Assert.Contains("Assign to me", _dialogs!.Markup));
+        _dialogs!.FindAll("button").First(b => b.TextContent.Contains("Assign to me")).Click();
+        page.WaitForAssertion(() => Assert.Equal((id, "@me", "etag-1"), Assert.Single(Api.AssignCalls)));
+        page.WaitForAssertion(() => Assert.Contains("olivia", _dialogs!.Markup));
+    }
+
+    [Fact]
+    public void When_the_database_change_is_missing_the_dialog_says_so_and_the_rest_still_works()
+    {
+        var id = Guid.NewGuid();
+        Api.Alerts = [Alert(id)];
+        Api.CommentsFailureDetail = "Alert assignment and comments need db/33_AlertWorkflow.sql, which has not been applied to this database.";
+        OpenWith(id);
+        var page = RenderPage<Alerts>();
+        page.WaitForAssertion(() => Assert.Contains("db/33_AlertWorkflow.sql", _dialogs!.Markup));
+        Assert.Contains("Cash low", page.Markup);
+        Assert.Contains("nobody", _dialogs!.Markup);
     }
 }

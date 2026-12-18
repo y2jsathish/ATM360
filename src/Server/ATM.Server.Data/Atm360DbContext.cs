@@ -40,6 +40,8 @@ public sealed class Atm360DbContext(DbContextOptions<Atm360DbContext> options) :
 
     public DbSet<AlertHistoryEntry> AlertHistory => Set<AlertHistoryEntry>();
 
+    public DbSet<AlertComment> AlertComments => Set<AlertComment>();
+
     public DbSet<AtmCurrentState> AtmCurrentStates => Set<AtmCurrentState>();
 
     public DbSet<CashAttentionRow> CashAttention => Set<CashAttentionRow>();
@@ -179,6 +181,15 @@ public sealed class Atm360DbContext(DbContextOptions<Atm360DbContext> options) :
             e.HasKey(x => new { x.AlertId, x.HistoryId });
             e.Property(x => x.HistoryId).ValueGeneratedOnAdd();
             e.Property(x => x.AtUtc).HasDefaultValueSql("SYSUTCDATETIME()");
+        });
+
+        b.Entity<AlertComment>(e =>
+        {
+            e.ToTable("AlertComments", "alr");
+            e.HasKey(x => x.CommentId);
+            e.Property(x => x.CommentId).ValueGeneratedOnAdd();
+            e.Property(x => x.CreatedUtc).HasDefaultValueSql("SYSUTCDATETIME()");
+            e.Property(x => x.Kind).HasColumnType("varchar(16)");
         });
 
         b.Entity<AtmCurrentState>(e =>

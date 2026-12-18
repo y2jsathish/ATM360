@@ -53,6 +53,30 @@ public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProv
 
     public Task<ApiResult<AlertDetailDto>> GetAlertAsync(Guid id, CancellationToken ct) => Get<AlertDetailDto>($"api/v1/alerts/{id}", ct);
 
+    public async Task<ApiResult<AlertDto>> AssignAlertAsync(Guid id, string? assignee, string? etag, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Put, $"api/v1/alerts/{id}/assignee") { Content = JsonContent.Create(new AssignRequest(assignee), options: Json) };
+        if (!string.IsNullOrEmpty(etag))
+        {
+            req.Headers.TryAddWithoutValidation("If-Match", etag);
+        }
+
+        return await Send<AlertDto>(req, ct);
+    }
+
+    public async Task<ApiResult<IReadOnlyList<AlertCommentDto>>> ListAlertCommentsAsync(Guid id, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"api/v1/alerts/{id}/comments");
+        var r = await Send<List<AlertCommentDto>>(req, ct);
+        return r.Ok ? ApiResult<IReadOnlyList<AlertCommentDto>>.Success(r.Value!, r.RetrievedUtc) : ApiResult<IReadOnlyList<AlertCommentDto>>.Fail(r.Failure, r.Detail, r.RetrievedUtc);
+    }
+
+    public async Task<ApiResult<AlertCommentDto>> AddAlertCommentAsync(Guid id, string body, string? kind, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"api/v1/alerts/{id}/comments") { Content = JsonContent.Create(new AddCommentRequest(body, kind), options: Json) };
+        return await Send<AlertCommentDto>(req, ct);
+    }
+
     public async Task<ApiResult<AlertDto>> ChangeAlertAsync(Guid id, string action, string? etag, string? note, CancellationToken ct)
     {
         if (action is not ("acknowledge" or "resolve" or "reopen" or "unsuppress"))
