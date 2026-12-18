@@ -25,9 +25,84 @@ public static class FleetMonitoringEndpoints
 
     private static ScopeContext Scope(HttpContext http, IOptions<ApiOptions> o) => ScopeContext.From(http.User, o.Value.Auth);
 
-    private sealed record DeviceProjection(
-        int DeviceId, string TerminalId, byte VendorType, string Region, string? Branch, string? City, string LogicalName, byte DeviceClass,
-        byte? State, byte? Alarm, string? VendorDetail, int? RawXfsStatusCode, DateTime? ObservedUtc, DateTime? ReceivedUtc, int ActiveAlerts, byte? TopSeverity);
+    /// <summary>
+    /// Member-initialised on purpose: EF Core cannot filter or order over a projection built with a positional constructor (it cannot map constructor arguments back to members),
+    /// which made /devices answer 500 on the lab.
+    /// </summary>
+    internal sealed class DeviceProjection
+    {
+        public int DeviceId { get; init; }
+        public string TerminalId { get; init; } = "";
+        public byte VendorType { get; init; }
+        public string Region { get; init; } = "";
+        public string? Branch { get; init; }
+        public string? City { get; init; }
+        public string LogicalName { get; init; } = "";
+        public byte DeviceClass { get; init; }
+        public byte? State { get; init; }
+        public byte? Alarm { get; init; }
+        public string? VendorDetail { get; init; }
+        public int? RawXfsStatusCode { get; init; }
+        public DateTime? ObservedUtc { get; init; }
+        public DateTime? ReceivedUtc { get; init; }
+        public int ActiveAlerts { get; init; }
+        public byte? TopSeverity { get; init; }
+    }
+
+    /// <summary>
+    /// The device grid query. Open alerts per device come from ONE grouped sub-query that is left-joined, not from correlated sub-queries inside the projection:
+    /// the correlated form could not be translated by EF Core once the result was ordered (found on the lab, 500 on /devices).
+    /// </summary>
+    internal static IQueryable<DeviceProjection> DeviceQuery(Atm360DbContext db, IQueryable<int> visible)
+    {
+        var openAlerts = db.Alerts.AsNoTracking()
+            .Where(a => a.DeviceId != null && a.State <= Ref.AlertState.Suppressed)
+            .GroupBy(a => a.DeviceId!.Value)
+            .Select(g => new { DeviceId = g.Key, Count = g.Count(), Top = g.Max(a => a.Severity) });
+        return
+            from d in db.Devices.AsNoTracking()
+            where d.IsActive && visible.Contains(d.AtmId)
+            join s in db.AtmCurrentStates.AsNoTracking() on d.AtmId equals s.AtmId
+            join st in db.DeviceStatuses.AsNoTracking() on d.DeviceId equals st.DeviceId into sts
+            from st in sts.DefaultIfEmpty()
+            join oa in openAlerts on d.DeviceId equals oa.DeviceId into oas
+            from oa in oas.DefaultIfEmpty()
+            select new DeviceProjection
+            {
+                DeviceId = d.DeviceId, TerminalId = s.TerminalId, VendorType = s.VendorType, Region = s.Region, Branch = s.Branch, City = s.City,
+                LogicalName = d.LogicalName, DeviceClass = d.DeviceClass,
+                State = st == null ? null : st.State, Alarm = st == null ? null : st.Alarm, VendorDetail = st == null ? null : st.VendorDetail,
+                RawXfsStatusCode = st == null ? null : st.RawXfsStatusCode, ObservedUtc = st == null ? null : st.ObservedUtc, ReceivedUtc = st == null ? null : st.ReceivedUtc,
+                ActiveAlerts = (int?)oa.Count ?? 0, TopSeverity = (byte?)oa.Top,
+            };
+    }
+
+    /// <summary>Every ordering ends in the same unique tie-break, so pages never overlap or skip rows while the data is unchanged.</summary>
+    internal static IOrderedQueryable<DeviceProjection> OrderDevices(IQueryable<DeviceProjection> q, string field, bool desc)
+    {
+        var ordered = (field, desc) switch
+        {
+            ("vendor", false) => q.OrderBy(x => x.VendorType),
+            ("vendor", true) => q.OrderByDescending(x => x.VendorType),
+            ("region", false) => q.OrderBy(x => x.Region),
+            ("region", true) => q.OrderByDescending(x => x.Region),
+            ("device", false) => q.OrderBy(x => x.LogicalName),
+            ("device", true) => q.OrderByDescending(x => x.LogicalName),
+            ("class", false) => q.OrderBy(x => x.DeviceClass),
+            ("class", true) => q.OrderByDescending(x => x.DeviceClass),
+            ("state", false) => q.OrderBy(x => x.State),
+            ("state", true) => q.OrderByDescending(x => x.State),
+            ("alarm", false) => q.OrderBy(x => x.Alarm),
+            ("alarm", true) => q.OrderByDescending(x => x.Alarm),
+            ("observed", false) => q.OrderBy(x => x.ObservedUtc),
+            ("observed", true) => q.OrderByDescending(x => x.ObservedUtc),
+            ("alerts", false) => q.OrderBy(x => x.ActiveAlerts),
+            ("alerts", true) => q.OrderByDescending(x => x.ActiveAlerts),
+            (_, true) => q.OrderByDescending(x => x.TerminalId),
+            _ => q.OrderBy(x => x.TerminalId),
+        };
+        return field == "terminal" ? ordered.ThenBy(x => x.LogicalName).ThenBy(x => x.DeviceId) : ordered.ThenBy(x => x.TerminalId).ThenBy(x => x.LogicalName).ThenBy(x => x.DeviceId);
+    }
 
     private static async Task<IResult> ListDevices(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, CancellationToken ct,
         string? terminal = null, string? vendor = null, string? region = null, string? deviceClass = null, string? state = null, string? alarm = null,
@@ -38,19 +113,7 @@ public static class FleetMonitoringEndpoints
             return ReadEndpoints.Problem(400, sortError!);
         }
 
-        var visible = Scope(http, o).VisibleAtmIds(db);
-        var q =
-            from d in db.Devices.AsNoTracking()
-            where d.IsActive && visible.Contains(d.AtmId)
-            join s in db.AtmCurrentStates.AsNoTracking() on d.AtmId equals s.AtmId
-            join st in db.DeviceStatuses.AsNoTracking() on d.DeviceId equals st.DeviceId into sts
-            from st in sts.DefaultIfEmpty()
-            select new DeviceProjection(
-                d.DeviceId, s.TerminalId, s.VendorType, s.Region, s.Branch, s.City, d.LogicalName, d.DeviceClass,
-                st == null ? null : st.State, st == null ? null : st.Alarm, st == null ? null : st.VendorDetail, st == null ? null : st.RawXfsStatusCode,
-                st == null ? null : st.ObservedUtc, st == null ? null : st.ReceivedUtc,
-                db.Alerts.Count(a => a.DeviceId == d.DeviceId && a.State <= Ref.AlertState.Suppressed),
-                db.Alerts.Where(a => a.DeviceId == d.DeviceId && a.State <= Ref.AlertState.Suppressed).Max(a => (byte?)a.Severity));
+        var q = DeviceQuery(db, Scope(http, o).VisibleAtmIds(db));
 
         if (!string.IsNullOrWhiteSpace(terminal))
         {
@@ -127,28 +190,7 @@ public static class FleetMonitoringEndpoints
         }
 
         // Every ordering ends in the same unique tie-break, so pages never overlap or skip rows while the data is unchanged.
-        IOrderedQueryable<DeviceProjection> ordered = (field, desc) switch
-        {
-            ("vendor", false) => q.OrderBy(x => x.VendorType),
-            ("vendor", true) => q.OrderByDescending(x => x.VendorType),
-            ("region", false) => q.OrderBy(x => x.Region),
-            ("region", true) => q.OrderByDescending(x => x.Region),
-            ("device", false) => q.OrderBy(x => x.LogicalName),
-            ("device", true) => q.OrderByDescending(x => x.LogicalName),
-            ("class", false) => q.OrderBy(x => x.DeviceClass),
-            ("class", true) => q.OrderByDescending(x => x.DeviceClass),
-            ("state", false) => q.OrderBy(x => x.State),
-            ("state", true) => q.OrderByDescending(x => x.State),
-            ("alarm", false) => q.OrderBy(x => x.Alarm),
-            ("alarm", true) => q.OrderByDescending(x => x.Alarm),
-            ("observed", false) => q.OrderBy(x => x.ObservedUtc),
-            ("observed", true) => q.OrderByDescending(x => x.ObservedUtc),
-            ("alerts", false) => q.OrderBy(x => x.ActiveAlerts),
-            ("alerts", true) => q.OrderByDescending(x => x.ActiveAlerts),
-            (_, true) => q.OrderByDescending(x => x.TerminalId),
-            _ => q.OrderBy(x => x.TerminalId),
-        };
-        ordered = field == "terminal" ? ordered.ThenBy(x => x.LogicalName).ThenBy(x => x.DeviceId) : ordered.ThenBy(x => x.TerminalId).ThenBy(x => x.LogicalName).ThenBy(x => x.DeviceId);
+        var ordered = OrderDevices(q, field, desc);
 
         var (p, size) = Mapping.Page(page, pageSize, o.Value.Paging);
         var total = await q.CountAsync(ct);
