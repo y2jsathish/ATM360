@@ -106,6 +106,11 @@ public sealed class CommandCatalogue
         new("diag.processes", "Process list", RiskLevel.Level1, TimeSpan.FromMinutes(1), true, []),
 
         // Level 3: needs two approvals. Writes one new, non-executable file into an approved folder on the ATM; never overwrites.
+        // Phase 20: simulation only. The agent runs this against a simulated adapter and says so in the result; no real adapter exists until the vendor specialist approves the procedure and a lab test passes.
+        new("device.reset", "Reset a device (SIMULATION ONLY, no hardware is touched)", RiskLevel.Level2, TimeSpan.FromMinutes(5), false,
+        [
+            new("deviceClass", ParamKind.Choice, true, ProhibitionGuard.ResetDeviceClasses),
+        ]),
         new("file.push", "Copy one approved file from the server library to the ATM", RiskLevel.Level3, TimeSpan.FromMinutes(30), false,
         [
             new("name", ParamKind.FileName, true),

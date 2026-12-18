@@ -56,3 +56,17 @@ public class DeviceResetTests
         Assert.Equal(ResetVerdict.Refused, (await DeviceReset.RunAsync(new("SIU", true, "x"), Safe, new NotApprovedResetAdapter("NCR"), default)).Verdict);
     }
 }
+
+public class DeviceResetCommandTests
+{
+    [Fact]
+    public void The_command_is_in_the_catalogue_as_a_high_risk_choice_of_the_five_classes_and_passes_the_guard()
+    {
+        var def = CommandCatalogue.Default.Find("device.reset");
+        Assert.NotNull(def);
+        Assert.Equal(RiskClass.High, RiskClassifier.For(def!));
+        Assert.Equal(ProhibitionGuard.ResetDeviceClasses, def.Parameters.Single().Allowed);
+        Assert.Contains("SIMULATION", def.Title);
+        foreach (var c in ProhibitionGuard.ResetDeviceClasses) { Assert.False(ProhibitionGuard.Check("device.reset", new Dictionary<string, string> { ["deviceClass"] = c }).Blocked); }
+    }
+}

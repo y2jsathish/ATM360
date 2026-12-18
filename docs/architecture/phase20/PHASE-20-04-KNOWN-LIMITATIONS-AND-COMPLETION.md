@@ -13,7 +13,7 @@ Written from the repository state at the time of writing. Nothing here claims re
 | 5 EJ collection | Agent service and core done and tested. No real vendor journal |
 | 6 EJ streaming | Ingest endpoint, encrypted store, SQL batch index done. Not run on SQL Server |
 | 7 Service restart | Maintenance windows and running-dependent refusal added on the ATM. Windows dependent lookup not run on Windows |
-| 8 Hardware reset | Preconditions and simulation done. Not wired, no real adapter |
+| 8 Hardware reset | Preconditions and simulation done. `device.reset` is in the catalogue as SIMULATION ONLY (High risk, class IDC, CDM, CIM, PTR or SIU, off until enabled on the server and `RemoteOperations:Agent:DeviceReset:Enabled` on the ATM). There is no real adapter and no real mode |
 | 9 Reboot | State machine and boot-id evidence done. Not wired, no real restart |
 | 10 Web portal | Remote Operations, Operation History, approval queue filter, EJ collection status. EJ content download done (API and a download panel on `/ej`, shown only to Supervisors who also hold `EjReader`). EJ search, explorer, configuration and retention pages not built |
 | 11 Security and performance testing | Unit-level and HTTP-level security tests exist (roles, scope, reason, audit failure, tampered content, traversal names). No penetration test, no load test |
@@ -38,7 +38,7 @@ Written from the repository state at the time of writing. Nothing here claims re
 - One key id is active at a time. Rotation is possible (old keys stay readable by id) but there is no rotation tool.
 - The EJ ingest serialises batches per API node; throughput under many ATMs was not measured.
 - Backpressure exists in the ingest (`SlowDown`) but nothing sets it from storage or database load yet.
-- Reboot and hardware reset are intentionally absent from the catalogue. `file.pull` and `file.push` are in it and are off until named in `RemoteOperations:EnabledCommandTypes`.
+- Reboot is intentionally absent from the catalogue. `file.pull`, `file.push` and `device.reset` are in it and are off until named in `RemoteOperations:EnabledCommandTypes`. `device.reset` only simulates: the agent has no way to read real device state, so device facts come from configuration (`RemoteOperations:Agent:DeviceReset`), every unset fact is unknown, and unknown refuses. A real reset needs the specialist-approved procedure, a real adapter and a source of real device state, and is not built.
 
 ## 4. Decisions still needed from you
 
@@ -52,4 +52,4 @@ Written from the repository state at the time of writing. Nothing here claims re
 
 1. Run the lab test pack in `lab-pack/PHASE-20-05-LAB-TEST-PACK.md` (it supersedes the verification section of `PHASE-20-03`) and record the results.
 2. A portal page for the EJ access-chain check (`GET /api/v1/ej/access-audit/verify` exists).
-3. Reboot and reset wiring, after decision 5.
+3. Reboot wiring, and any real reset adapter, after decision 5.
