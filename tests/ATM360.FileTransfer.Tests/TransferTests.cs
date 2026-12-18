@@ -17,7 +17,24 @@ public sealed class Fixture : IDisposable
         Directory.CreateDirectory(Server);
     }
 
-    public void Dispose() => Directory.Delete(Dir, true);
+    private readonly List<IDisposable> _owned = [];
+
+    public TransferHost Host(long max)
+    {
+        var h = new TransferHost(Server, max);
+        _owned.Add(h);
+        return h;
+    }
+
+    public void Dispose()
+    {
+        foreach (var o in _owned)
+        {
+            o.Dispose();   // open partial files would block the delete on Windows
+        }
+
+        Directory.Delete(Dir, true);
+    }
 
     public static byte[] Bytes(int n, int seed = 1)
     {
@@ -184,7 +201,7 @@ public class RunnerTests
     {
         data ??= Fixture.Bytes(5500);
         await File.WriteAllBytesAsync(Path.Combine(f.Atm, "a.log"), data);
-        var host = new TransferHost(f.Server, 1_000_000);
+        var host = f.Host(1_000_000);
         var id = Guid.NewGuid();
         var runner = new TransferRunner(f.Policy(), opt ?? Fixture.Options());
         var o = await runner.UploadAsync(id, "logs", "a.log", wrap ?? host, null, ct);
@@ -225,7 +242,7 @@ public class RunnerTests
     public async Task An_interrupted_upload_resumes_from_the_confirmed_offset_without_resending()
     {
         using var f = new Fixture();
-        var host = new TransferHost(f.Server, 1_000_000);
+        var host = f.Host(1_000_000);
         var flaky = new Flaky(host, failOnChunk: 4, times: 1);
         var (o, data, _, id) = await Upload(f, flaky);
         Assert.True(o.Ok, o.Error);
@@ -239,7 +256,7 @@ public class RunnerTests
         using var f = new Fixture();
         var delays = new List<TimeSpan>();
         var opt = new TransferOptions { ChunkSize = 1000, MaxAttempts = 3, RetryBase = TimeSpan.FromSeconds(2), Delay = (d, _) => { delays.Add(d); return Task.CompletedTask; } };
-        var host = new TransferHost(f.Server, 1_000_000);
+        var host = f.Host(1_000_000);
         var (o, _, _, _) = await Upload(f, new Flaky(host, 1, 99), opt);
         Assert.False(o.Ok);
         Assert.Contains("Gave up after 3", o.Error);
@@ -251,7 +268,7 @@ public class RunnerTests
     {
         using var f = new Fixture();
         using var cts = new CancellationTokenSource();
-        var host = new TransferHost(f.Server, 1_000_000);
+        var host = f.Host(1_000_000);
         var cancelling = new CancelAfter(host, cts, 2);
         var (o, _, _, _) = await Upload(f, cancelling, ct: cts.Token);
         Assert.True(o.Canceled);
@@ -298,9 +315,9 @@ public class RunnerTests
     {
         using var f = new Fixture();
         var runner = new TransferRunner(f.Policy(), Fixture.Options());
-        var o = await runner.UploadAsync(Guid.NewGuid(), "logs", "../server/secret", new TransferHost(f.Server, 1000), null, default);
+        var o = await runner.UploadAsync(Guid.NewGuid(), "logs", "../server/secret", f.Host(1000), null, default);
         Assert.False(o.Ok);
-        var missing = await runner.UploadAsync(Guid.NewGuid(), "logs", "nope.log", new TransferHost(f.Server, 1000), null, default);
+        var missing = await runner.UploadAsync(Guid.NewGuid(), "logs", "nope.log", f.Host(1000), null, default);
         Assert.False(missing.Ok);
     }
 
@@ -310,7 +327,7 @@ public class RunnerTests
         using var f = new Fixture();
         await File.WriteAllBytesAsync(Path.Combine(f.Atm, "big.log"), Fixture.Bytes(5000));
         var runner = new TransferRunner(f.Policy(), Fixture.Options(attempts: 1));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => runner.UploadAsync(Guid.NewGuid(), "logs", "big.log", new TransferHost(f.Server, 100), null, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => runner.UploadAsync(Guid.NewGuid(), "logs", "big.log", f.Host(100), null, default));
     }
 
     private sealed class MemoryDownload(byte[] data, bool corrupt = false, int failFirst = 0) : IDownloadChannel
@@ -386,7 +403,7 @@ public class RunnerTests
         {
             await File.WriteAllTextAsync(Path.Combine(outside, "s.txt"), "secret");
             Directory.CreateSymbolicLink(Path.Combine(f.Atm, "lnk"), outside);
-            var o = await new TransferRunner(f.Policy(), Fixture.Options()).UploadAsync(Guid.NewGuid(), "logs", "lnk/s.txt", new TransferHost(f.Server, 1000), null, default);
+            var o = await new TransferRunner(f.Policy(), Fixture.Options()).UploadAsync(Guid.NewGuid(), "logs", "lnk/s.txt", f.Host(1000), null, default);
             Assert.False(o.Ok);
         }
         finally
