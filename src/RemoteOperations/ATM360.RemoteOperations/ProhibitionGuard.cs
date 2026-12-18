@@ -41,6 +41,22 @@ public static class ProhibitionGuard
         new("AccountTransaction", "Account transactions"),
     ];
 
+    /// <summary>
+    /// The one reviewed exemption (Phase 20, approved by the project owner): the command type <c>device.reset</c> may carry the parameter
+    /// <c>deviceClass</c> with exactly one of five upper-case class codes. The codes would otherwise trip the card, cash and cassette rules.
+    /// Nothing else is relaxed: the type's other words, every other parameter name and value, and any lower-case or padded variant are still checked.
+    /// </summary>
+    public const string DeviceResetType = "device.reset";
+
+    public const string DeviceClassParameter = "deviceClass";
+
+    public static readonly IReadOnlyList<string> ResetDeviceClasses = ["IDC", "CDM", "CIM", "PTR", "SIU"];
+
+    public static bool IsExemptResetClass(string? commandType, string? parameterName, string? value) =>
+        string.Equals(commandType, DeviceResetType, StringComparison.Ordinal)
+        && string.Equals(parameterName, DeviceClassParameter, StringComparison.Ordinal)
+        && value is not null && ResetDeviceClasses.Contains(value, StringComparer.Ordinal);
+
     private static ProhibitedCapability Cap(string id) => Capabilities.First(c => c.Id == id);
 
     // A rule fires when every word in one of its word sets is present. A one-word set fires on that word alone.
@@ -133,13 +149,14 @@ public static class ProhibitionGuard
                     return a;
                 }
 
-                var b = CheckText(v);
+                var exempt = IsExemptResetClass(commandType, k, v);
+                var b = exempt ? GuardResult.Clear : CheckText(v);
                 if (b.Blocked)
                 {
                     return b;
                 }
 
-                all.Append(' ').Append(k).Append(' ').Append(v);
+                all.Append(' ').Append(k).Append(' ').Append(exempt ? string.Empty : v);
             }
         }
 
