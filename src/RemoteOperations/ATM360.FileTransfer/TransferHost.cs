@@ -7,7 +7,7 @@ namespace Atm360.FileTransfer;
 /// server from the transfer id, never from anything the agent sends, so an agent cannot pick where its bytes land. The HTTP endpoints and the SQL
 /// bookkeeping (ops.FileTransfer) wrap this class in a later change; it is also the test double for the agent.
 /// </summary>
-public sealed class TransferHost(string storageRoot, long maxBytes) : IUploadChannel
+public sealed class TransferHost(string storageRoot, long maxBytes) : IUploadChannel, IDisposable
 {
     private readonly ConcurrentDictionary<Guid, (ChunkWriter Writer, string Sha)> _active = new();
 
@@ -49,5 +49,16 @@ public sealed class TransferHost(string storageRoot, long maxBytes) : IUploadCha
         {
             e.Writer.Abort();
         }
+    }
+
+    /// <summary>Closes every open partial file. Partial files stay on disk so a transfer can resume after the host restarts.</summary>
+    public void Dispose()
+    {
+        foreach (var e in _active.Values)
+        {
+            e.Writer.Dispose();
+        }
+
+        _active.Clear();
     }
 }
