@@ -1,3 +1,4 @@
+using Atm360.Web.Services.Auth;
 using Atm360.Api.Contracts;
 using Atm360.Web.Components.Pages;
 using Atm360.Web.Services.Api;
@@ -71,7 +72,7 @@ public class EjStatusPageTests : PortalTestBase
         page.WaitForAssertion(() => Assert.Contains("DN200V-LAB01", page.Markup));
         Assert.Contains("2.0 MB", page.Markup);
         Assert.Contains("dropped", page.Markup);
-        Assert.Contains("not shown or downloadable", page.Markup);
+        Assert.Contains("never shown on this page", page.Markup);
     }
 
     [Fact]
@@ -81,6 +82,70 @@ public class EjStatusPageTests : PortalTestBase
         var page = RenderPage<EjStatus>();
         page.WaitForAssertion(() => Assert.Contains("not enabled", page.Markup));
         Assert.DoesNotContain("No journal has been collected yet", page.Markup);
+    }
+
+    private readonly Bunit.TestDoubles.BunitAuthorizationContext _auth;
+
+    public EjStatusPageTests()
+    {
+        _auth = AddAuthorization();
+        _auth.SetAuthorized("erin");
+    }
+
+    private static EjSourceDto Row() => new("DN200V-LAB01", "EJ1", "a.jrn", 12, 14, 2_097_152, 0, FakeApi.T0);
+
+    private IRenderedComponent<EjStatus> RenderAs(params string[] policies)
+    {
+        Api.EjSources = [Row()];
+        _auth.SetPolicies(policies);
+        return RenderPage<EjStatus>();
+    }
+
+    [Fact]
+    public void Without_the_ej_reader_grant_there_is_no_download_button()
+    {
+        var page = RenderAs(PortalPolicies.Supervisor);
+        page.WaitForAssertion(() => Assert.Contains("DN200V-LAB01", page.Markup));
+        Assert.DoesNotContain(page.FindAll("button"), b => b.TextContent.Trim() == "Download");
+    }
+
+    [Fact]
+    public void A_reader_must_give_a_reason_before_anything_is_requested()
+    {
+        var page = RenderAs(PortalPolicies.Supervisor, PortalPolicies.EjRead);
+        page.WaitForAssertion(() => Assert.Contains("DN200V-LAB01", page.Markup));
+        page.FindAll("button").First(b => b.TextContent.Trim() == "Download").Click();
+        page.WaitForAssertion(() => Assert.Contains("Download journal", page.Markup));
+        page.FindAll("button").Last(b => b.TextContent.Trim() == "Download").Click();
+        Assert.Contains("Give a reason", page.Markup);
+        Assert.Null(Api.LastEjDownload);
+    }
+
+    [Fact]
+    public void A_reader_with_a_reason_requests_the_range_and_is_told_it_was_recorded()
+    {
+        var page = RenderAs(PortalPolicies.Supervisor, PortalPolicies.EjRead);
+        page.WaitForAssertion(() => Assert.Contains("DN200V-LAB01", page.Markup));
+        page.FindAll("button").First(b => b.TextContent.Trim() == "Download").Click();
+        page.WaitForAssertion(() => Assert.Contains("Download journal", page.Markup));
+        page.FindAll("input[type=text]").Last().Change("Case 4471 disputed withdrawal");
+        page.FindAll("button").Last(b => b.TextContent.Trim() == "Download").Click();
+        page.WaitForAssertion(() => Assert.Contains("access has been recorded", page.Markup));
+        Assert.Equal(("DN200V-LAB01", "EJ1", "a.jrn", 1L, 14L, "Case 4471 disputed withdrawal"), (Api.LastEjDownload!.TerminalId, Api.LastEjDownload.RootId, Api.LastEjDownload.SourceFileName, Api.LastEjDownload.FromSequence, Api.LastEjDownload.ToSequence, Api.LastEjDownload.Reason));
+    }
+
+    [Fact]
+    public void A_refused_download_shows_the_servers_reason_and_no_success()
+    {
+        Api.EjDownloadFailure = ApiFailure.BadRequest;
+        var page = RenderAs(PortalPolicies.Supervisor, PortalPolicies.EjRead);
+        page.WaitForAssertion(() => Assert.Contains("DN200V-LAB01", page.Markup));
+        page.FindAll("button").First(b => b.TextContent.Trim() == "Download").Click();
+        page.WaitForAssertion(() => Assert.Contains("Download journal", page.Markup));
+        page.FindAll("input[type=text]").Last().Change("Case 4471 disputed withdrawal");
+        page.FindAll("button").Last(b => b.TextContent.Trim() == "Download").Click();
+        page.WaitForAssertion(() => Assert.Contains("over the 20 MB limit", page.Markup));
+        Assert.DoesNotContain("access has been recorded", page.Markup);
     }
 }
 

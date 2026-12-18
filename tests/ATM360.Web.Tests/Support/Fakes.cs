@@ -229,6 +229,18 @@ public sealed class FakeApi : IAtm360Api
     public Task<ApiResult<ReceivedFile>> DownloadTransferAsync(Guid transferId, CancellationToken ct) =>
         Task.FromResult(ReceivedBytes is null ? ApiResult<ReceivedFile>.Fail(ApiFailure.NotFound, null, T0) : R(new ReceivedFile("report.txt", new MemoryStream(ReceivedBytes), new string('b', 64), new MemoryStream())));
 
+    public EjDownloadRequest? LastEjDownload { get; private set; }
+
+    public ApiFailure EjDownloadFailure { get; set; }
+
+    public Task<ApiResult<ReceivedFile>> DownloadEjAsync(EjDownloadRequest request, CancellationToken ct)
+    {
+        LastEjDownload = request;
+        return Task.FromResult(EjDownloadFailure != ApiFailure.None
+            ? ApiResult<ReceivedFile>.Fail(EjDownloadFailure, "That range is over the 20 MB limit. Ask for a smaller range.", T0)
+            : R(new ReceivedFile("ej.txt", new MemoryStream("journal"u8.ToArray()), null, new MemoryStream())));
+    }
+
     public List<EjSourceDto> EjSources { get; set; } = [];
 
     public ApiFailure EjFailure { get; set; }

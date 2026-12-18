@@ -99,6 +99,7 @@ public static class AuthSetup
             .AddPolicy(PortalPolicies.Operator, p => p.RequireAuthenticatedUser().RequireAssertion(c => PortalRoles.BestRank(c.User) >= 2))
             .AddPolicy(PortalPolicies.Supervisor, p => p.RequireAuthenticatedUser().RequireAssertion(c => PortalRoles.BestRank(c.User) >= 3))
             .AddPolicy(PortalPolicies.Administrator, p => p.RequireAuthenticatedUser().RequireAssertion(c => PortalRoles.BestRank(c.User) >= 4))
+            .AddPolicy(PortalPolicies.EjRead, p => p.RequireAuthenticatedUser().RequireAssertion(c => PortalRoles.BestRank(c.User) >= 3 && PortalRoles.HoldsEjReader(c.User)))
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
     }
 

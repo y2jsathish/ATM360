@@ -82,6 +82,8 @@ public interface IAtm360Api
 
     Task<ApiResult<ReceivedFile>> DownloadTransferAsync(Guid transferId, CancellationToken ct);
 
+    Task<ApiResult<ReceivedFile>> DownloadEjAsync(EjDownloadRequest request, CancellationToken ct);
+
     /// <summary>Collected EJ sources: counts, last sequence, gaps and last received time. Metadata only. A 404 means EJ is off on the server.</summary>
     Task<ApiResult<IReadOnlyList<EjSourceDto>>> GetEjSourcesAsync(string? terminalId, CancellationToken ct);
 

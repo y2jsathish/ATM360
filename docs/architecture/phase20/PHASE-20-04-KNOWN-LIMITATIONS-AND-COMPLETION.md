@@ -15,7 +15,7 @@ Written from the repository state at the time of writing. Nothing here claims re
 | 7 Service restart | Maintenance windows and running-dependent refusal added on the ATM. Windows dependent lookup not run on Windows |
 | 8 Hardware reset | Preconditions and simulation done. Not wired, no real adapter |
 | 9 Reboot | State machine and boot-id evidence done. Not wired, no real restart |
-| 10 Web portal | Remote Operations, Operation History, approval queue filter, EJ collection status. EJ content download API done (no portal screen yet). EJ search, explorer, configuration and retention pages not built |
+| 10 Web portal | Remote Operations, Operation History, approval queue filter, EJ collection status. EJ content download done (API and a download panel on `/ej`, shown only to Supervisors who also hold `EjReader`). EJ search, explorer, configuration and retention pages not built |
 | 11 Security and performance testing | Unit-level security tests exist. No penetration test, no load test |
 | 12 Controlled DEV deployment | Guide written (`PHASE-20-03`). Not executed |
 
@@ -32,7 +32,7 @@ Written from the repository state at the time of writing. Nothing here claims re
 ## 3. Known limitations
 
 - File transfer: a read-only history page exists (`/remote-ops/transfers`), and a Supervisor can add files to the `file.push` library (no overwrite, no executables, size limit, audit `LibraryFileUploaded`) and download completed `file.pull` files in scope (audit `TransferDownloaded`). Neither is exercised against a real browser, large files or a real server in this session; the HTTP endpoints have no integration test, only the library class and the page. Abandoned transfers are marked Failed after `FileTransfer:AbandonedAfterMinutes` (default 90).
-- EJ content download: `POST /api/v1/ej/download` returns stored journal for one terminal and source over a range of batch sequences (at most 5000 batches and `Ej:MaxDownloadMegabytes`, default 20). It needs the Supervisor role and the separate `EjReader` role (Administrator does not include it), a terminal in the caller's scope, and a reason of 5 to 150 characters. The access is written to the `ej.AccessAudit` hash chain (key from `Ej:AccessAuditKeyFile`, 32+ bytes, required outside Development) before any content is decrypted; if it cannot be written, nothing is released. Every batch is checked against its ingest SHA-256 and one bad batch fails the whole read. The reason, actor, ATM and file range are recorded, never journal text. `ej.AccessAudit` is written through `ej.usp_AppendAccessAudit`; that SQL, and the head read, have not been run on SQL Server. Not built: a portal screen for it, search, a file explorer, configuration and retention pages, and an endpoint that verifies the access chain.
+- EJ content download: `POST /api/v1/ej/download` returns stored journal for one terminal and source over a range of batch sequences (at most 5000 batches and `Ej:MaxDownloadMegabytes`, default 20). It needs the Supervisor role and the separate `EjReader` role (Administrator does not include it), a terminal in the caller's scope, and a reason of 5 to 150 characters. The access is written to the `ej.AccessAudit` hash chain (key from `Ej:AccessAuditKeyFile`, 32+ bytes, required outside Development) before any content is decrypted; if it cannot be written, nothing is released. Every batch is checked against its ingest SHA-256 and one bad batch fails the whole read. The reason, actor, ATM and file range are recorded, never journal text. `ej.AccessAudit` is written through `ej.usp_AppendAccessAudit`; that SQL, and the head read, have not been run on SQL Server. Not built: search, a file explorer, configuration and retention pages, and an endpoint that verifies the access chain.
 - EJ retention, legal hold and purge are schema only. Nothing deletes anything.
 - Masking is a pattern-based PAN mask. It does not recognise other personal data in journals. A compliance review must decide before real customer data.
 - One key id is active at a time. Rotation is possible (old keys stay readable by id) but there is no rotation tool.
@@ -51,5 +51,5 @@ Written from the repository state at the time of writing. Nothing here claims re
 ## 5. Suggested next work, in order
 
 1. Run the diagnostics and EJ verification in `PHASE-20-03` on the lab and record the results.
-2. A portal screen for EJ download and an access-chain verify endpoint.
+2. An EJ access-chain verify endpoint and page.
 3. Reboot and reset wiring, after decision 5.

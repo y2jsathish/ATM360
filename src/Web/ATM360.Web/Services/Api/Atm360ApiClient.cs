@@ -134,9 +134,15 @@ public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProv
         return await Send<LibraryFileDto>(req, ct);
     }
 
-    public async Task<ApiResult<ReceivedFile>> DownloadTransferAsync(Guid transferId, CancellationToken ct)
+    public Task<ApiResult<ReceivedFile>> DownloadTransferAsync(Guid transferId, CancellationToken ct) =>
+        SendForFile(new HttpRequestMessage(HttpMethod.Get, $"api/v1/operations/transfers/{transferId}/download"), transferId.ToString("N"), ct);
+
+    public Task<ApiResult<ReceivedFile>> DownloadEjAsync(EjDownloadRequest request, CancellationToken ct) =>
+        SendForFile(new HttpRequestMessage(HttpMethod.Post, "api/v1/ej/download") { Content = JsonContent.Create(request, options: Json) }, "journal.txt", ct);
+
+    /// <summary>Sends the request and hands back the response body as a stream, without reading it into memory. Dispose the result to release the connection.</summary>
+    private async Task<ApiResult<ReceivedFile>> SendForFile(HttpRequestMessage req, string fallbackName, CancellationToken ct)
     {
-        var req = new HttpRequestMessage(HttpMethod.Get, $"api/v1/operations/transfers/{transferId}/download");
         try
         {
             if (tokens.HasToken) { req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken); }
@@ -144,12 +150,20 @@ public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProv
             var r = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!r.IsSuccessStatusCode)
             {
-                var failure = ApiResult<ReceivedFile>.Fail(ApiResult<ReceivedFile>.Classify(r.StatusCode), null, time.GetUtcNow());
+                string? detail = null;
+                try
+                {
+                    var p = await r.Content.ReadFromJsonAsync<JsonElement>(Json, ct);
+                    detail = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("detail", out var d) ? d.GetString() : null;
+                }
+                catch (Exception e) when (e is JsonException or NotSupportedException) { /* the status code is enough */ }
+
+                var failure = ApiResult<ReceivedFile>.Fail(ApiResult<ReceivedFile>.Classify(r.StatusCode), detail, time.GetUtcNow());
                 r.Dispose(); req.Dispose();
                 return failure;
             }
 
-            var name = r.Content.Headers.ContentDisposition?.FileNameStar ?? r.Content.Headers.ContentDisposition?.FileName?.Trim('"') ?? transferId.ToString("N");
+            var name = r.Content.Headers.ContentDisposition?.FileNameStar ?? r.Content.Headers.ContentDisposition?.FileName?.Trim('"') ?? fallbackName;
             var sha = r.Headers.TryGetValues("X-File-Sha256", out var v) ? v.FirstOrDefault() : null;
             var stream = await r.Content.ReadAsStreamAsync(ct);
             return ApiResult<ReceivedFile>.Success(new ReceivedFile(name, stream, sha, new Both(r, req)), time.GetUtcNow());

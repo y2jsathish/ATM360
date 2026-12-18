@@ -14,6 +14,11 @@ public static class PortalRoles
     public const string Administrator = "Administrator";
     public const string Auditor = "Auditor";
 
+    /// <summary>Separate grant to read journal content. Not part of the rank order and not included in any other role. Display only: the API enforces it.</summary>
+    public const string EjReader = "EjReader";
+
+    public static bool HoldsEjReader(ClaimsPrincipal user) => user.FindAll(RoleClaim).Any(c => string.Equals(c.Value, EjReader, StringComparison.Ordinal));
+
     public const string RoleClaim = "roles";
 
     public static int Rank(string role) => role switch
@@ -45,4 +50,5 @@ public static class PortalPolicies
     public const string Operator = "portal.operator";
     public const string Supervisor = "portal.supervisor";
     public const string Administrator = "portal.administrator";
+    public const string EjRead = "portal.ejread";
 }
