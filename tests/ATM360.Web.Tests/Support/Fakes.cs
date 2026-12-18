@@ -184,6 +184,40 @@ public sealed class FakeApi : IAtm360Api
     public Task<ApiResult<PresenceDto>> GetPresenceAsync(CancellationToken ct) => Task.FromResult(ApiResult<PresenceDto>.Fail(ApiFailure.Forbidden, null, T0));
 
     public Task<ApiResult<string>> GetReadinessAsync(CancellationToken ct) => Task.FromResult(R("Healthy"));
+
+    public List<CommandTypeDto> Catalogue { get; set; } =
+    [
+        new("health.snapshot", "ATM health snapshot", "Level1", 0, true, ["format"], "Low"),
+        new("logs.collect", "Collect logs", "Level1", 0, false, ["source", "sinceMinutes"], "Medium"),
+        new("services.restart", "Restart a managed service", "Level2", 1, true, ["service"], "High"),
+    ];
+
+    public List<CommandDto> Commands { get; set; } = [];
+
+    public SubmitCommandRequest? LastSubmit { get; private set; }
+
+    public (Guid Id, string? Comment)? LastApprove { get; private set; }
+
+    public Task<ApiResult<IReadOnlyList<CommandTypeDto>>> GetCommandCatalogueAsync(CancellationToken ct) => Task.FromResult(R<IReadOnlyList<CommandTypeDto>>(Catalogue));
+
+    public Task<ApiResult<IReadOnlyList<CommandDto>>> ListCommandsAsync(string? terminalId, string? state, int take, CancellationToken ct) =>
+        Task.FromResult(R<IReadOnlyList<CommandDto>>([.. Commands.Where(c => (terminalId is null || c.TerminalId == terminalId) && (state is null || c.State == state))]));
+
+    public Task<ApiResult<CommandDto>> SubmitCommandAsync(SubmitCommandRequest request, CancellationToken ct)
+    {
+        LastSubmit = request;
+        var dto = new CommandDto(Guid.NewGuid(), Guid.NewGuid(), request.TerminalId, request.Type, "Level1", "Pending", request.Parameters ?? [], request.Reason, request.ChangeTicket, "alice", T0, T0.AddHours(1), T0, 0, [], false, 0, null, null);
+        Commands.Add(dto);
+        return Task.FromResult(R(dto));
+    }
+
+    public Task<ApiResult<CommandDto>> ApproveCommandAsync(Guid id, string? comment, CancellationToken ct)
+    {
+        LastApprove = (id, comment);
+        return Task.FromResult(R(Commands.First(c => c.Id == id)));
+    }
+
+    public Task<ApiResult<CommandDto>> CancelCommandAsync(Guid id, string? reason, CancellationToken ct) => Task.FromResult(R(Commands.First(c => c.Id == id)));
 }
 
 public sealed class FakeLive : ILiveFeed

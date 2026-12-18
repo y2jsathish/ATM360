@@ -1,0 +1,134 @@
+@page "/remote-ops/history"
+@attribute [Authorize(Policy = PortalPolicies.Operator)]
+@inherits PageBase
+@inject ISnackbar Snackbar
+
+<PageTitle>Operation history · ATM360</PageTitle>
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2" Wrap="Wrap.Wrap">
+    <MudText Typo="Typo.h5">Operation history</MudText>
+    <MudSpacer />
+    <MudSwitch T="bool" Value="_awaiting" ValueChanged="v => { _awaiting = v; _ = ReloadAsync(); }" Label="Approval queue (waiting for approval)" Color="Color.Primary" />
+    <MudSelect T="string" Label="State" Value="_state" Clearable="true" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px" ValueChanged="v => { _state = v; _ = ReloadAsync(); }">
+        @foreach (var v in new[] { "Pending", "Accepted", "Executing", "Completed", "Failed", "Canceled", "TimedOut" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+    </MudSelect>
+    <MudTextField T="string" Label="ATM" Value="_terminal" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px" ValueChanged="v => { _terminal = v; _ = ReloadAsync(); }" />
+</MudStack>
+<ApiBanner Failure="Failure" Message="@(Failure == ApiFailure.NotFound ? "Remote operations are not enabled on the ATM360 server." : FailureMessage)" Last="LastGoodUtc" />
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+<MudTable Items="Shown" Dense="true" Hover="true" Breakpoint="Breakpoint.None" T="CommandDto" OnRowClick="e => { if (e.Item is { } it) Open(it); }" Class="@(Failure != ApiFailure.None ? "stale" : null)">
+    <HeaderContent><MudTh>Operation ID</MudTh><MudTh>ATM</MudTh><MudTh>Operation</MudTh><MudTh>Risk</MudTh><MudTh>State</MudTh><MudTh>Requested by</MudTh><MudTh>Requested</MudTh><MudTh>Approvals</MudTh></HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.Id.ToString("N")[..8]</MudTd>
+        <MudTd>@context.TerminalId</MudTd>
+        <MudTd>@context.Type</MudTd>
+        <MudTd>@context.Level</MudTd>
+        <MudTd><StatusChip Value="@context.State" /></MudTd>
+        <MudTd>@context.RequestedBy</MudTd>
+        <MudTd>@context.CreatedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd>
+        <MudTd>@context.Approvals.Count / @context.ApprovalsRequired</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>@(_awaiting ? "Nothing is waiting for approval." : "No operations match.")</NoRecordsContent>
+</MudTable>
+
+<MudDialog @bind-Visible="_dialog" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }">
+    <TitleContent>Operation @_sel?.Id.ToString("N")[..8]</TitleContent>
+    <DialogContent>
+        @if (_sel is { } s)
+        {
+            <MudSimpleTable Dense="true"><tbody>
+                <tr><td>ATM</td><td>@s.TerminalId</td></tr>
+                <tr><td>Operation</td><td>@s.Type (@s.Level)</td></tr>
+                <tr><td>Parameters</td><td>@(s.Parameters.Count == 0 ? "none" : string.Join(", ", s.Parameters.Select(p => $"{p.Key}={p.Value}")))</td></tr>
+                <tr><td>State</td><td>@s.State</td></tr>
+                <tr><td>Requested by</td><td>@s.RequestedBy at @s.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td></tr>
+                <tr><td>Reason</td><td>@s.Reason @(s.ChangeTicket is null ? "" : $"(ticket {s.ChangeTicket})")</td></tr>
+                <tr><td>Expires</td><td>@s.ExpiresUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td></tr>
+                <tr><td>Approvals</td><td>@s.Approvals.Count of @s.ApprovalsRequired@(s.Approvals.Count == 0 ? "" : ": " + string.Join(", ", s.Approvals.Select(a => $"{a.Approver} {a.AtUtc.ToLocalTime():HH:mm}")))</td></tr>
+                @if (s.EmergencyOverride) { <tr><td>Emergency override</td><td><b>Yes</b></td></tr> }
+                <tr><td>Delivery attempts</td><td>@s.DeliveryAttempts</td></tr>
+                <tr><td>Result</td><td>@(s.Result ?? "-")</td></tr>
+                <tr><td>Error</td><td>@(s.Error ?? "-")</td></tr>
+            </tbody></MudSimpleTable>
+            @if (s.State == "Pending" && IsOwn(s)) { <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">You requested this, so you cannot approve it.</MudAlert> }
+            <MudTextField T="string" Label="Comment or reason (optional)" @bind-Value="_comment" Class="mt-2" MaxLength="300" />
+            @if (_actionError is not null) { <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">@_actionError</MudAlert> }
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (_sel is { State: "Pending" } p)
+        {
+            @if (CanApprove && !IsOwn(p) && !p.Approvals.Any(a => string.Equals(a.Approver, _me, StringComparison.OrdinalIgnoreCase)))
+            {
+                <MudButton Color="Color.Success" Disabled="_busy" OnClick="ApproveAsync">Approve</MudButton>
+            }
+            <MudButton Color="Color.Error" Disabled="_busy" OnClick="CancelAsync">Cancel request</MudButton>
+        }
+        <MudButton OnClick="() => _dialog = false">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+    [SupplyParameterFromQuery(Name = "pending")] public bool? PendingQuery { get; set; }
+    private List<CommandDto> _items = [];
+    private string? _state, _terminal, _comment, _actionError, _me;
+    private bool _awaiting, _dialog, _busy, _canApprove;
+    private CommandDto? _sel;
+
+    private bool CanApprove => _canApprove;
+
+    private IEnumerable<CommandDto> Shown => _awaiting ? _items.Where(c => c.State == "Pending" && c.Approvals.Count < c.ApprovalsRequired) : _items;
+
+    private bool IsOwn(CommandDto c) => string.Equals(c.RequestedBy, _me, StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is not null)
+        {
+            var user = (await AuthState).User;
+            _me = user.Identity?.Name;
+            _canApprove = PortalRoles.BestRank(user) >= 3;
+        }
+
+        _awaiting = PendingQuery == true;
+        await base.OnInitializedAsync();
+    }
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var r = await Api.ListCommandsAsync(_terminal, _awaiting ? "Pending" : _state, 100, ct);
+        if (r.Ok) { _items = [.. r.Value!]; }
+        return r.Ok ? null : r;
+    }
+
+    private void Open(CommandDto c)
+    {
+        _sel = c;
+        _comment = null;
+        _actionError = null;
+        _dialog = true;
+    }
+
+    private async Task ApproveAsync() => await ActAsync(id => Api.ApproveCommandAsync(id, _comment, CancellationToken.None), "approved");
+
+    private async Task CancelAsync() => await ActAsync(id => Api.CancelCommandAsync(id, _comment, CancellationToken.None), "canceled");
+
+    private async Task ActAsync(Func<Guid, Task<ApiResult<CommandDto>>> call, string done)
+    {
+        if (_sel is null) { return; }
+        _busy = true;
+        _actionError = null;
+        var r = await call(_sel.Id);
+        _busy = false;
+        if (r.Ok)
+        {
+            _sel = r.Value;
+            Snackbar.Add($"Request {done}.", Severity.Success);
+            await ReloadAsync();
+        }
+        else
+        {
+            _actionError = r.Failure == ApiFailure.Forbidden ? "Not allowed: " + (r.Message ?? "you may not do this.") : r.Message ?? "The server refused the change.";
+        }
+    }
+}

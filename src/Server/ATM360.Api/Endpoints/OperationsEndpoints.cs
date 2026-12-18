@@ -52,7 +52,7 @@ public static class OperationsEndpoints
                 b.Reason, b.IdempotencyKey, Correlation(h), b.ChangeTicket), h, d, o, ct)).RequireAuthorization(Policies.Operator).WithName("CollectEvidence");
 
         g.MapGet("/catalogue", (CommandCatalogue c, RemoteOperationsOptions ro) =>
-            TypedResults.Ok(c.All.Select(t => new CommandTypeDto(t.Type, t.Title, t.Level.ToString(), ro.ApprovalsFor(t.Level), ro.EnabledCommandTypes.Contains(t.Type), [.. t.Parameters.Select(p => p.Name)])))).WithName("GetCommandCatalogue");
+            TypedResults.Ok(c.All.Select(t => new CommandTypeDto(t.Type, t.Title, t.Level.ToString(), ro.ApprovalsFor(t.Level), ro.EnabledCommandTypes.Contains(t.Type), [.. t.Parameters.Select(p => p.Name)], RiskClassifier.For(t).ToString())))).WithName("GetCommandCatalogue");
         g.MapGet("/commands", List).WithName("ListCommands");
         g.MapGet("/commands/{id:guid}", GetOne).WithName("GetCommand");
         g.MapPost("/commands/{id:guid}/approve", async (Guid id, ApproveRequest? b, HttpContext h, ICommandDispatcher d, IOptions<ApiOptions> o, CancellationToken ct) =>

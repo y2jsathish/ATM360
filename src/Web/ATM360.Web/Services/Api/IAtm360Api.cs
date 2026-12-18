@@ -70,6 +70,18 @@ public interface IAtm360Api
 
     Task<ApiResult<PresenceDto>> GetPresenceAsync(CancellationToken ct);
 
+    /// <summary>The allow-listed remote operations, with risk class, approvals needed and whether this site has switched each on. A 404 means remote operations are off on the server.</summary>
+    Task<ApiResult<IReadOnlyList<CommandTypeDto>>> GetCommandCatalogueAsync(CancellationToken ct);
+
+    Task<ApiResult<IReadOnlyList<CommandDto>>> ListCommandsAsync(string? terminalId, string? state, int take, CancellationToken ct);
+
+    /// <summary>The server applies the allow-list, the prohibited-capability guard, authorization, idempotency and limits. The portal adds no rules of its own.</summary>
+    Task<ApiResult<CommandDto>> SubmitCommandAsync(SubmitCommandRequest request, CancellationToken ct);
+
+    Task<ApiResult<CommandDto>> ApproveCommandAsync(Guid id, string? comment, CancellationToken ct);
+
+    Task<ApiResult<CommandDto>> CancelCommandAsync(Guid id, string? reason, CancellationToken ct);
+
     /// <summary>GET /health/ready on the API host. Anonymous. Not-ready means the API cannot reach its database.</summary>
     Task<ApiResult<string>> GetReadinessAsync(CancellationToken ct);
 }

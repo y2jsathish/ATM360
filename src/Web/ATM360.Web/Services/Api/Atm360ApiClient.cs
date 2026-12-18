@@ -119,6 +119,29 @@ public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProv
 
     public Task<ApiResult<PresenceDto>> GetPresenceAsync(CancellationToken ct) => Get<PresenceDto>("api/v1/live/presence", ct);
 
+    public Task<ApiResult<IReadOnlyList<CommandTypeDto>>> GetCommandCatalogueAsync(CancellationToken ct) => Get<IReadOnlyList<CommandTypeDto>>("api/v1/operations/catalogue", ct);
+
+    public Task<ApiResult<IReadOnlyList<CommandDto>>> ListCommandsAsync(string? terminalId, string? state, int take, CancellationToken ct) =>
+        Get<IReadOnlyList<CommandDto>>(Url("api/v1/operations/commands", ("terminalId", terminalId), ("state", state), ("take", take)), ct);
+
+    public async Task<ApiResult<CommandDto>> SubmitCommandAsync(SubmitCommandRequest request, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/operations/commands") { Content = JsonContent.Create(request, options: Json) };
+        return await Send<CommandDto>(req, ct);
+    }
+
+    public async Task<ApiResult<CommandDto>> ApproveCommandAsync(Guid id, string? comment, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"api/v1/operations/commands/{id}/approve") { Content = JsonContent.Create(new ApproveRequest(comment), options: Json) };
+        return await Send<CommandDto>(req, ct);
+    }
+
+    public async Task<ApiResult<CommandDto>> CancelCommandAsync(Guid id, string? reason, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"api/v1/operations/commands/{id}/cancel") { Content = JsonContent.Create(new CancelRequest(reason), options: Json) };
+        return await Send<CommandDto>(req, ct);
+    }
+
     public async Task<ApiResult<string>> GetReadinessAsync(CancellationToken ct)
     {
         try
