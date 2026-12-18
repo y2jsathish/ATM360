@@ -16,6 +16,12 @@ public interface IDashboardNotifier
 
     /// <summary>A remote operations command was created or changed state (Phase 17J). Implementations that do not push simply ignore it.</summary>
     Task CommandChangedAsync(string terminalId, string region, byte vendorType, CommandDto command, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>An agent heartbeat was accepted. Additive: implementations that do not push ignore it.</summary>
+    Task HeartbeatSeenAsync(string terminalId, string region, byte vendorType, HeartbeatSeenDto heartbeat, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>The server-side health scorer stored a different score or state for an ATM.</summary>
+    Task HealthChangedAsync(string terminalId, string region, byte vendorType, HealthChangedDto change, CancellationToken ct) => Task.CompletedTask;
 }
 
 public sealed class NullDashboardNotifier : IDashboardNotifier
@@ -51,6 +57,12 @@ public sealed class HubDashboardNotifier(IHubDelivery delivery) : IDashboardNoti
     public Task CommandChangedAsync(string terminalId, string region, byte vendorType, CommandDto command, CancellationToken ct) =>
         delivery.SendAsync(LiveGroups.ForAlert(terminalId, region, vendorType, false), LiveMethods.CommandChanged, command, ct);
 
+    public Task HeartbeatSeenAsync(string terminalId, string region, byte vendorType, HeartbeatSeenDto heartbeat, CancellationToken ct) =>
+        delivery.SendAsync(LiveGroups.ForEvent(terminalId, region, vendorType), LiveMethods.HeartbeatSeen, heartbeat, ct);
+
+    public Task HealthChangedAsync(string terminalId, string region, byte vendorType, HealthChangedDto change, CancellationToken ct) =>
+        delivery.SendAsync(LiveGroups.ForEvent(terminalId, region, vendorType), LiveMethods.HealthChanged, change, ct);
+
     public Task EventsAcceptedAsync(string terminalId, string region, byte vendorType, IReadOnlyList<EventDto> events, CancellationToken ct) =>
         events.Count == 0 ? Task.CompletedTask : delivery.SendAsync(LiveGroups.ForEvent(terminalId, region, vendorType), LiveMethods.EventsAccepted, events, ct);
 
@@ -64,4 +76,6 @@ public static class LiveMethods
     public const string EventsAccepted = "EventsAccepted";
     public const string AtmStatusChanged = "AtmStatusChanged";
     public const string CommandChanged = "CommandChanged";
+    public const string HeartbeatSeen = "HeartbeatSeen";
+    public const string HealthChanged = "HealthChanged";
 }

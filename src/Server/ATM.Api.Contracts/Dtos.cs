@@ -19,7 +19,9 @@ public sealed record AtmSummaryDto(
     int? HealthScore,
     string? HealthState,
     DateTimeOffset? LastSeenUtc,
-    int? BufferedEventCount);
+    int? BufferedEventCount,
+    int? ActiveAlerts = null,
+    DateTimeOffset? LastEventUtc = null);
 
 public sealed record DeviceStatusDto(string State, string Alarm, string? VendorDetail, int? RawXfsStatusCode, string? PaperState, bool? TamperActive, bool? AnyDoorOpen, bool? SafeOpen, DateTimeOffset ObservedUtc);
 

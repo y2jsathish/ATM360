@@ -26,6 +26,15 @@ public sealed record HealthSnapshot
     public string? LastError { get; init; }
 }
 
+/// <summary>A stored health score that differs from the previous one. The scorer is the only author of these values; consumers never recompute them.</summary>
+public sealed record HealthChange(int AtmId, int? Overall, HealthState State, HealthState? PreviousState, string AlgorithmVersion, DateTime CalculatedUtc);
+
+/// <summary>Optional hook for pushing committed health changes (the API registers one that feeds the dashboard hub).</summary>
+public interface IHealthChangeSink
+{
+    Task PublishAsync(IReadOnlyList<HealthChange> changes, CancellationToken ct);
+}
+
 public sealed class HealthStatus
 {
     private readonly object _gate = new();
@@ -49,8 +58,9 @@ public sealed class HealthStatus
 }
 
 /// <summary>One scoring cycle: read every active ATM a page at a time, score it, and write only what changed (or is due for confirmation).</summary>
-public sealed class HealthProcessor(HealthStore store, IOptions<HealthScoringOptions> options, TimeProvider time, HealthStatus status, ILogger<HealthProcessor> log)
+public sealed class HealthProcessor(HealthStore store, IOptions<HealthScoringOptions> options, TimeProvider time, HealthStatus status, ILogger<HealthProcessor> log, IEnumerable<IHealthChangeSink>? sinks = null)
 {
+    private readonly IReadOnlyList<IHealthChangeSink> _sinks = sinks?.ToList() ?? [];
     private readonly HealthScoringOptions _o = options.Value;
     private readonly HealthScorer _scorer = new(options.Value.Scoring);
     private readonly Dictionary<int, DateTime> _lastHistory = [];
@@ -100,6 +110,7 @@ public sealed class HealthProcessor(HealthStore store, IOptions<HealthScoringOpt
 
             await store.WriteAsync(writes, ct);
             written += writes.Count;
+            await PublishChangesAsync(page, writes, ct);
             foreach (var w in writes.Where(w => w.Item5))
             {
                 _lastHistory[w.Item1] = now;
@@ -115,6 +126,43 @@ public sealed class HealthProcessor(HealthStore store, IOptions<HealthScoringOpt
         var end = time.GetUtcNow().UtcDateTime;
         status.Update(s => s with { LastCycleUtc = end, LastCycleDuration = end - started, AtmsScored = scored, RowsWritten = written, Healthy = healthy, Degraded = degraded, Critical = critical, Unknown = unknown, LastError = null });
         return scored;
+    }
+
+    /// <summary>After the scores are stored: tell the sinks about ATMs whose score or state actually moved. A sink failure is logged and never fails the cycle.</summary>
+    private async Task PublishChangesAsync(IReadOnlyList<AtmRow> page, List<(int AtmId, HealthResult Result, string Algorithm, DateTime NowUtc, bool History)> writes, CancellationToken ct)
+    {
+        if (_sinks.Count == 0 || writes.Count == 0)
+        {
+            return;
+        }
+
+        var stored = page.ToDictionary(r => r.Input.AtmId, r => r.Stored);
+        var changes = new List<HealthChange>();
+        foreach (var w in writes)
+        {
+            stored.TryGetValue(w.AtmId, out var before);
+            if (before is null || before.Overall != w.Result.Overall || before.State != w.Result.State)
+            {
+                changes.Add(new HealthChange(w.AtmId, w.Result.Overall, w.Result.State, before?.State, w.Algorithm, w.NowUtc));
+            }
+        }
+
+        if (changes.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var sink in _sinks)
+        {
+            try
+            {
+                await sink.PublishAsync(changes, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogWarning(ex, "A health change sink failed; the stored scores are not affected.");
+            }
+        }
     }
 
     private bool Decide(AtmRow row, HealthResult r, DateTime now, out bool history)

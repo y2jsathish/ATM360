@@ -29,6 +29,8 @@ public static class ReadEndpoints
         atms.MapGet("/{terminalId}/cash-history", GetCashHistory).WithName("GetAtmCashHistory");
     }
 
+    public static readonly string[] AtmSorts = ["terminal", "vendor", "region", "connectivity", "health", "operational", "heartbeat"];
+
     private static ScopeContext Scope(HttpContext http, IOptions<ApiOptions> o) => ScopeContext.From(http.User, o.Value.Auth);
 
     private static async Task<FleetSummaryDto> FleetSummary(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, IMemoryCache cache, TimeProvider time, CancellationToken ct)
@@ -80,8 +82,13 @@ public static class ReadEndpoints
 
     private static async Task<IResult> ListAtms(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, CancellationToken ct,
         string? region = null, string? vendor = null, string? operational = null, string? connectivity = null, string? health = null, string? search = null,
-        int? page = null, int? pageSize = null)
+        int? page = null, int? pageSize = null, string? sort = null, string? dir = null, string? include = null)
     {
+        if (!QueryRules.TryParseSort(sort, dir, AtmSorts, "terminal", out var sortField, out var sortDesc, out var sortError))
+        {
+            return Problem(400, sortError!);
+        }
+
         var q = db.AtmCurrentStates.AsNoTracking().Where(s => Scope(http, o).VisibleAtmIds(db).Contains(s.AtmId));
         if (!string.IsNullOrWhiteSpace(region))
         {
@@ -141,8 +148,44 @@ public static class ReadEndpoints
 
         var (p, size) = Mapping.Page(page, pageSize, o.Value.Paging);
         var total = await q.CountAsync(ct);
-        var rows = await q.OrderBy(s => s.TerminalId).Skip((p - 1) * size).Take(size).ToListAsync(ct);
-        return TypedResults.Ok(new PagedResult<AtmSummaryDto>(rows.Select(Mapping.ToSummary).ToList(), total, p, size));
+        // The sort runs in SQL over the whole filtered set, never over the loaded page. TerminalId is the unique tie-break, so pages are stable.
+        IOrderedQueryable<AtmCurrentState> ordered = (sortField, sortDesc) switch
+        {
+            ("vendor", false) => q.OrderBy(s => s.VendorName),
+            ("vendor", true) => q.OrderByDescending(s => s.VendorName),
+            ("region", false) => q.OrderBy(s => s.Region),
+            ("region", true) => q.OrderByDescending(s => s.Region),
+            ("connectivity", false) => q.OrderBy(s => s.Connectivity),
+            ("connectivity", true) => q.OrderByDescending(s => s.Connectivity),
+            ("health", false) => q.OrderBy(s => s.OverallScore),
+            ("health", true) => q.OrderByDescending(s => s.OverallScore),
+            ("operational", false) => q.OrderBy(s => s.Operational),
+            ("operational", true) => q.OrderByDescending(s => s.Operational),
+            ("heartbeat", false) => q.OrderBy(s => s.LastSeenUtc),
+            ("heartbeat", true) => q.OrderByDescending(s => s.LastSeenUtc),
+            (_, true) => q.OrderByDescending(s => s.TerminalId),
+            _ => q.OrderBy(s => s.TerminalId),
+        };
+        var rows = await (sortField == "terminal" ? ordered : ordered.ThenBy(s => s.TerminalId)).Skip((p - 1) * size).Take(size).ToListAsync(ct);
+        var ids = rows.Select(r => r.AtmId).ToList();
+        var openAlerts = await db.Alerts.AsNoTracking().Where(a => ids.Contains(a.AtmId) && a.State <= Ref.AlertState.Suppressed)
+            .GroupBy(a => a.AtmId).Select(g => new { AtmId = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.AtmId, x => x.Count, ct);
+
+        // The last event time needs a scan of the event table for the page's ATMs, so it is opt-in (include=activity) and bounded to the default event window.
+        Dictionary<int, DateTime>? lastEvent = null;
+        if (string.Equals(include, "activity", StringComparison.OrdinalIgnoreCase) && rows.Count > 0)
+        {
+            var since = DateTime.UtcNow.AddHours(-o.Value.Paging.DefaultEventWindowHours);
+            lastEvent = await db.Events.AsNoTracking().Where(e => e.OccurredUtc >= since && ids.Contains(e.AtmId))
+                .GroupBy(e => e.AtmId).Select(g => new { AtmId = g.Key, Last = g.Max(e => e.OccurredUtc) }).ToDictionaryAsync(x => x.AtmId, x => x.Last, ct);
+        }
+
+        var items = rows.Select(r => Mapping.ToSummary(r) with
+        {
+            ActiveAlerts = openAlerts.GetValueOrDefault(r.AtmId, 0),
+            LastEventUtc = lastEvent is not null && lastEvent.TryGetValue(r.AtmId, out var le) ? Mapping.Utc(le) : null,
+        }).ToList();
+        return TypedResults.Ok(new PagedResult<AtmSummaryDto>(items, total, p, size));
     }
 
     private static async Task<IResult> GetAtm(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, CancellationToken ct)
