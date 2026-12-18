@@ -1,0 +1,5 @@
+ATM360 EJ test record 0001 power-up check OK
+ATM360 EJ test record 0002 test card 4111111111111111 inserted
+ATM360 EJ test record 0003 test card 4111 1111 1111 1111 again with spaces
+ATM360 EJ test record 0004 non-card number 1234567890123456 must stay unchanged
+ATM360 EJ test record 0005 end of first block

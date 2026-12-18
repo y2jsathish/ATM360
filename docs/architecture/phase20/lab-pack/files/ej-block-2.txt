@@ -1,0 +1,2 @@
+ATM360 EJ test record 0006 second block after restart
+ATM360 EJ test record 0007 second block line two
