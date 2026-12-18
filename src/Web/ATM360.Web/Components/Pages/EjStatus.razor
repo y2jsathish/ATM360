@@ -1,0 +1,47 @@
+@page "/ej"
+@attribute [Authorize(Policy = PortalPolicies.Supervisor)]
+@inherits PageBase
+
+<PageTitle>EJ collection · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-1">Electronic Journal collection</MudText>
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
+    Status only. This page shows how much journal has been collected per ATM and source, and whether batches are missing. Journal content is encrypted on the server and is not shown or downloadable here. Card numbers are masked on the ATM before they are sent.
+</MudAlert>
+<MudStack Row="true" Class="mb-2">
+    <MudTextField T="string" Label="Terminal ID" @bind-Value="_terminal" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ApplyAsync">Apply</MudButton>
+</MudStack>
+<ApiBanner Failure="Failure" Message="@(Failure == ApiFailure.NotFound ? "EJ collection is not enabled on the ATM360 server." : FailureMessage)" Last="LastGoodUtc" />
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+@if (Failure == ApiFailure.None || _rows.Count > 0)
+{
+<MudTable Items="_rows" Dense="true" Hover="true" Breakpoint="Breakpoint.None" T="EjSourceDto" Class="@(Failure != ApiFailure.None ? "stale" : null)">
+    <HeaderContent><MudTh>ATM</MudTh><MudTh>Source</MudTh><MudTh>Batches</MudTh><MudTh>Last sequence</MudTh><MudTh>Collected</MudTh><MudTh>Gaps</MudTh><MudTh>Last received</MudTh></HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.TerminalId</MudTd>
+        <MudTd>@context.RootId / @context.SourceFileName</MudTd>
+        <MudTd>@context.Batches.ToString("N0")</MudTd>
+        <MudTd>@context.LastSequence.ToString("N0")</MudTd>
+        <MudTd>@Size(context.Bytes)</MudTd>
+        <MudTd>@(context.GapBatches == 0 ? "none" : $"{context.GapBatches} (batches were dropped while the ATM was offline)")</MudTd>
+        <MudTd>@context.LastReceivedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>No journal has been collected yet.</NoRecordsContent>
+</MudTable>
+}
+
+@code {
+    private List<EjSourceDto> _rows = [];
+    private string? _terminal;
+
+    private static string Size(long b) => b >= 1_048_576 ? $"{b / 1_048_576.0:0.0} MB" : $"{b / 1024.0:0.0} KB";
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var r = await Api.GetEjSourcesAsync(_terminal, ct);
+        if (r.Ok) { _rows = [.. r.Value!]; }
+        return r.Ok ? null : r;
+    }
+
+    private Task ApplyAsync() => ReloadAsync();
+}

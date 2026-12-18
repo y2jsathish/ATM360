@@ -198,6 +198,13 @@ public sealed class FakeApi : IAtm360Api
 
     public (Guid Id, string? Comment)? LastApprove { get; private set; }
 
+    public List<EjSourceDto> EjSources { get; set; } = [];
+
+    public ApiFailure EjFailure { get; set; }
+
+    public Task<ApiResult<IReadOnlyList<EjSourceDto>>> GetEjSourcesAsync(string? terminalId, CancellationToken ct) =>
+        Task.FromResult(EjFailure != ApiFailure.None ? ApiResult<IReadOnlyList<EjSourceDto>>.Fail(EjFailure, null, T0) : R<IReadOnlyList<EjSourceDto>>([.. EjSources.Where(s => terminalId is null || s.TerminalId == terminalId)]));
+
     public Task<ApiResult<IReadOnlyList<CommandTypeDto>>> GetCommandCatalogueAsync(CancellationToken ct) => Task.FromResult(R<IReadOnlyList<CommandTypeDto>>(Catalogue));
 
     public Task<ApiResult<IReadOnlyList<CommandDto>>> ListCommandsAsync(string? terminalId, string? state, int take, CancellationToken ct) =>

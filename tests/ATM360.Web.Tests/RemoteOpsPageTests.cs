@@ -1,5 +1,6 @@
 using Atm360.Api.Contracts;
 using Atm360.Web.Components.Pages;
+using Atm360.Web.Services.Api;
 using Atm360.Web.Tests.Support;
 using Bunit;
 using Xunit;
@@ -57,5 +58,28 @@ public class RemoteOpsHistoryTests : PortalTestBase
     {
         var page = RenderPage<RemoteOpsHistory>();
         page.WaitForAssertion(() => Assert.Contains("No operations match", page.Markup));
+    }
+}
+
+public class EjStatusPageTests : PortalTestBase
+{
+    [Fact]
+    public void Collected_sources_show_counts_and_gaps_and_state_that_content_is_not_shown()
+    {
+        Api.EjSources = [new("DN200V-LAB01", "EJ1", "a.jrn", 12, 14, 2_097_152, 2, FakeApi.T0)];
+        var page = RenderPage<EjStatus>();
+        page.WaitForAssertion(() => Assert.Contains("DN200V-LAB01", page.Markup));
+        Assert.Contains("2.0 MB", page.Markup);
+        Assert.Contains("dropped", page.Markup);
+        Assert.Contains("not shown or downloadable", page.Markup);
+    }
+
+    [Fact]
+    public void A_server_without_ej_says_so_instead_of_showing_an_empty_list()
+    {
+        Api.EjFailure = ApiFailure.NotFound;
+        var page = RenderPage<EjStatus>();
+        page.WaitForAssertion(() => Assert.Contains("not enabled", page.Markup));
+        Assert.DoesNotContain("No journal has been collected yet", page.Markup);
     }
 }

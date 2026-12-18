@@ -261,6 +261,10 @@ if (apiOptions.Features.Api)
     {
         read.MapOperationsEndpoints();
         read.MapOperationsAnalyticsEndpoints();
+        if (ejEnabled)
+        {
+            read.MapEjReadEndpoints();
+        }
     }
 
     if (integrations)

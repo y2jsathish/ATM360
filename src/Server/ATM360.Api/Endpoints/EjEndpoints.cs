@@ -30,9 +30,27 @@ public static class EjEndpoints
         services.AddSingleton(o);
         services.AddSingleton<IEjKeyProvider>(_ => new ProtectedFileKeyProvider(Path.Combine(o.StorePath, "keys"), new DpapiKeyProtector(), o.KeyId));
         services.AddSingleton(sp => new EncryptedBlobStore(Path.Combine(o.StorePath, "blobs"), sp.GetRequiredService<IEjKeyProvider>()));
-        if (!string.IsNullOrWhiteSpace(connectionString)) { services.AddSingleton<IEjBatchIndex>(new SqlEjBatchIndex(connectionString)); }
+        if (!string.IsNullOrWhiteSpace(connectionString))
+        {
+            services.AddSingleton<IEjBatchIndex>(new SqlEjBatchIndex(connectionString));
+            services.AddSingleton<IEjCatalog>(new SqlEjCatalog(connectionString));
+        }
+
         services.AddSingleton(sp => new EjIngest(sp.GetRequiredService<EncryptedBlobStore>(), sp.GetRequiredService<TimeProvider>(), sp.GetService<IEjBatchIndex>()));
         return true;
+    }
+
+    /// <summary>Portal read side (<c>/api/v1/ej/sources</c>), Supervisor and above. Metadata only: counts, sequence and times. Journal content has no read endpoint here.</summary>
+    public static void MapEjReadEndpoints(this IEndpointRouteBuilder api)
+    {
+        var g = api.MapGroup("/ej").WithTags("EJ").RequireAuthorization(Policies.Supervisor);
+        g.MapGet("/sources", async (string? terminalId, int? take, IEjCatalog catalog, CancellationToken ct) =>
+        {
+            var t = string.IsNullOrWhiteSpace(terminalId) ? null : terminalId.Trim();
+            if (t is { Length: > 50 }) { return ReadEndpoints.Problem(400, "terminalId is too long."); }
+            var rows = await catalog.ListSourcesAsync(t, take ?? 100, ct);
+            return TypedResults.Ok(rows.Select(r => new Atm360.Api.Contracts.EjSourceDto(r.TerminalId, r.RootId, r.SourceFileName, r.Batches, r.LastSequence, r.Bytes, r.GapBatches, r.LastReceivedUtc)));
+        }).WithName("ListEjSources");
     }
 
     public static void MapEjAgentEndpoints(this IEndpointRouteBuilder api)

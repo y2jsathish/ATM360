@@ -61,3 +61,31 @@ public sealed class SqlEjBatchIndex(string connectionString) : IEjBatchIndex
         }
     }
 }
+
+/// <summary>Read side for the portal. NOT VERIFIED against a SQL Server in this repository's build environment.</summary>
+public sealed class SqlEjCatalog(string connectionString) : IEjCatalog
+{
+    public async Task<IReadOnlyList<EjSourceSummary>> ListSourcesAsync(string? terminalId, int take, CancellationToken ct)
+    {
+        await using var c = new SqlConnection(connectionString);
+        await c.OpenAsync(ct);
+        await using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT TOP (@take) b.TerminalId, b.RootId, b.SourceFileName, COUNT_BIG(*), MAX(b.Sequence), SUM(b.EndOffset - b.StartOffset), SUM(CASE WHEN b.GapBefore = 1 THEN 1 ELSE 0 END), MAX(b.ReceivedUtc)
+            FROM ej.Batch b
+            WHERE (@t IS NULL OR b.TerminalId = @t)
+            GROUP BY b.TerminalId, b.RootId, b.SourceFileName
+            ORDER BY MAX(b.ReceivedUtc) DESC
+            """;
+        cmd.Parameters.Add(new SqlParameter("@take", Math.Clamp(take, 1, 500)));
+        cmd.Parameters.Add(new SqlParameter("@t", (object?)terminalId ?? DBNull.Value));
+        var list = new List<EjSourceSummary>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            list.Add(new EjSourceSummary(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5), r.GetInt32(6), new DateTimeOffset(DateTime.SpecifyKind(r.GetDateTime(7), DateTimeKind.Utc))));
+        }
+
+        return list;
+    }
+}

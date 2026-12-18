@@ -73,6 +73,9 @@ public interface IAtm360Api
     /// <summary>The allow-listed remote operations, with risk class, approvals needed and whether this site has switched each on. A 404 means remote operations are off on the server.</summary>
     Task<ApiResult<IReadOnlyList<CommandTypeDto>>> GetCommandCatalogueAsync(CancellationToken ct);
 
+    /// <summary>Collected EJ sources: counts, last sequence, gaps and last received time. Metadata only. A 404 means EJ is off on the server.</summary>
+    Task<ApiResult<IReadOnlyList<EjSourceDto>>> GetEjSourcesAsync(string? terminalId, CancellationToken ct);
+
     Task<ApiResult<IReadOnlyList<CommandDto>>> ListCommandsAsync(string? terminalId, string? state, int take, CancellationToken ct);
 
     /// <summary>The server applies the allow-list, the prohibited-capability guard, authorization, idempotency and limits. The portal adds no rules of its own.</summary>

@@ -27,7 +27,7 @@
         <MudTd>@context.CreatedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd>
         <MudTd>@context.Approvals.Count / @context.ApprovalsRequired</MudTd>
     </RowTemplate>
-    <NoRecordsContent>@(_awaiting ? "Nothing is waiting for approval." : "No operations match.")</NoRecordsContent>
+    <NoRecordsContent>@(Failure != ApiFailure.None ? "The list could not be loaded." : _awaiting ? "Nothing is waiting for approval." : "No operations match.")</NoRecordsContent>
 </MudTable>
 
 <MudDialog @bind-Visible="_dialog" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }">
