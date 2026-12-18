@@ -5,11 +5,11 @@
 <MudText Typo="Typo.h5" Class="mb-2">Cash monitoring</MudText>
 <ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-    Read-only. Each block states its source: <b>live hardware report</b> (last snapshot from the agent), <b>historical</b> (stored history) or <b>calculated</b> (forecast). Where the agent never sent data the page says <b>Not available</b>; it shows no placeholder values. Replay and test data cannot be told apart from live data by the cash APIs (gap G-08).
+    Read-only. Each block states its source: <b>live hardware report</b> (last snapshot from the agent), <b>historical</b> (stored history) or <b>calculated</b> (forecast). Where the agent never sent data the page says <b>Not available</b>; it shows no placeholder values. Each row has a <b>Source</b> tag (Live hardware, Replay or Test data) when the cash provenance update is installed and the agent sends it; otherwise it reads <b>Source not recorded</b>, and replay or test data cannot be told apart from live data.
 </MudAlert>
 @if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
 
-<MudText Typo="Typo.h6">Cash units needing attention <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Live hardware report · dispensers and recyclers</MudChip></MudText>
+<MudText Typo="Typo.h6">Cash units needing attention <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Last agent report · dispensers and recyclers</MudChip></MudText>
 <MudGrid Class="my-1">
     <MudItem xs="6" md="3"><MudPaper Class="pa-2">Empty: <b>@_attention.Count(a => a.CashState == "Empty")</b></MudPaper></MudItem>
     <MudItem xs="6" md="3"><MudPaper Class="pa-2">Low: <b>@_attention.Count(a => a.CashState == "Low")</b></MudPaper></MudItem>
