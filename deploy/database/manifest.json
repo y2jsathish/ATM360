@@ -33,6 +33,7 @@
     { "file": "29_FleetReporting.sql", "mode": "Rerunnable" },
     { "file": "30_CashAcceptor_DeviceClass.sql", "mode": "Rerunnable" },
     { "file": "31_CashAcceptorUnits.sql", "mode": "Rerunnable" },
+    { "file": "32_RemoteOps_EJ.sql", "mode": "Rerunnable" },
     { "file": "99_Validate.sql", "mode": "Validate" }
   ],
   "devOnly": [
