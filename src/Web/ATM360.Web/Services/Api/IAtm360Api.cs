@@ -47,7 +47,12 @@ public interface IAtm360Api
     /// <summary>action is one of acknowledge, resolve, reopen, unsuppress. Suppress has its own call because it needs a window.</summary>
     Task<ApiResult<AlertDto>> ChangeAlertAsync(Guid id, string action, string? etag, string? note, CancellationToken ct);
 
-    Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct);
+    /// <summary>With from and to the window is [from, to) in UTC and days is ignored by the server. Without them it is the trailing days ending now.</summary>
+    Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct, DateTimeOffset? from = null, DateTimeOffset? to = null, string? vendor = null);
+
+    Task<ApiResult<FleetTrendDto>> GetFleetTrendsAsync(DateTimeOffset? from, DateTimeOffset? to, string bucket, string? region, string? vendor, CancellationToken ct);
+
+    Task<ApiResult<FaultTrendDto>> GetFaultTrendAsync(DateTimeOffset? from, DateTimeOffset? to, string bucket, string? region, string? vendor, CancellationToken ct);
 
     Task<ApiResult<RecurringFaultsDto>> GetRecurringFaultsAsync(int days, int min, string? region, int limit, CancellationToken ct);
 

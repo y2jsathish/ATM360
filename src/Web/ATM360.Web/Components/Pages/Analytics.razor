@@ -1,16 +1,28 @@
 @page "/analytics"
 @inherits PageBase
+@inject IJSRuntime Js
 
 <PageTitle>Analytics · ATM360</PageTitle>
 <MudText Typo="Typo.h5" Class="mb-2">Analytics</MudText>
 <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
     <MudSelect T="int" Label="Period" Value="_days" ValueChanged="async v => { _days = v; await ReloadAsync(); }" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px">
         @foreach (var d in new[] { 1, 7, 30, 90, 365 }) { <MudSelectItem T="int" Value="@d">Last @d day(s)</MudSelectItem> }
+        <MudSelectItem T="int" Value="0">Custom range</MudSelectItem>
     </MudSelect>
+    @if (_days == 0)
+    {
+        <MudDatePicker Label="From (UTC, inclusive)" Date="_from" DateChanged="async d => { _from = d; await ReloadAsync(); }" Editable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:190px" />
+        <MudDatePicker Label="To (UTC, exclusive)" Date="_to" DateChanged="async d => { _to = d; await ReloadAsync(); }" Editable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:190px" />
+    }
     <MudSelect T="string" Label="Group by" Value="_group" ValueChanged="async v => { _group = v; await ReloadAsync(); }" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px">
         @foreach (var g in new[] { "vendor", "region", "atm", "none" }) { <MudSelectItem T="string" Value="@g">@g</MudSelectItem> }
     </MudSelect>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ExportAsync" Disabled="_rel is null" StartIcon="@Icons.Material.Filled.Download">Export CSV</MudButton>
 </MudStack>
+@if (_days == 0 && !CustomValid)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">Choose a From date before the To date, at most 365 days apart, not in the future. Showing the last 30 days until then.</MudAlert>
+}
 <ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
 @if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
 @if (_rel is { } r)
@@ -33,6 +45,27 @@
             <RowTemplate><MudTd>@context.Group</MudTd><MudTd>@context.Atms</MudTd><MudTd>@(context.AvailabilityPercent?.ToString("0.00") ?? "n/a")</MudTd><MudTd>@context.Failures</MudTd><MudTd>@context.OpenFailures</MudTd><MudTd>@(context.MtbfHours?.ToString("0.0") ?? "n/a")</MudTd><MudTd>@(context.MttrMinutes?.ToString("0.0") ?? "n/a")</MudTd><MudTd>@(context.P90RepairMinutes?.ToString("0.0") ?? "n/a")</MudTd><MudTd>@context.DowntimeMinutes.ToString("N0")</MudTd></RowTemplate></MudTable>
     }
 }
+<MudText Typo="Typo.h6" Class="mt-4">Fleet connectivity trend</MudText>
+@if (_trend is { } tr && tr.Points.Count > 0)
+{
+    <MudPaper Class="pa-3 mb-3">
+        <LineChart Points="@(tr.Points.Select(p => (p.AtUtc, (double)p.Connected)).ToList())" YMin="0" YMax="@Math.Max(1, tr.Atms)" Title="Connected ATMs" />
+        <MudText Typo="Typo.caption">@tr.Atms ATMs in scope, one sample per @tr.Bucket. Latest sample: @tr.Points[^1].Connected connected, @tr.Points[^1].Silent silent, @tr.Points[^1].Disconnected disconnected, @tr.Points[^1].Unknown unknown, @tr.Points[^1].NoHistory without recorded history. @tr.Notes</MudText>
+    </MudPaper>
+}
+else { <MudAlert Severity="Severity.Info" Dense="true">Not available. @(_trendFailed ? "The API did not return a trend." : "No history in the period.")</MudAlert> }
+
+<MudText Typo="Typo.h6" Class="mt-4">Hardware fault trend (alerts raised per @(_fault?.Bucket ?? "bucket"))</MudText>
+@if (_fault is { } ft && ft.Points.Count > 0)
+{
+    <MudPaper Class="pa-3 mb-3">
+        <DistributionChart Items="@(ft.Points.Select(p => new FleetCount(p.BucketStartUtc.ToLocalTime().ToString(ft.Bucket == "day" ? "MM-dd" : "MM-dd HH:mm"), p.Total)).ToList())" Title="Alerts raised" />
+        <MudText Typo="Typo.caption">@ft.Total alerts in the period. @ft.Notes</MudText>
+        @if (ft.ByType.Count > 0) { <MudText Typo="Typo.caption">Most frequent: @string.Join(", ", ft.ByType.Take(5).Select(x => $"{x.Name} ({x.Count})"))</MudText> }
+    </MudPaper>
+}
+else { <MudAlert Severity="Severity.Info" Dense="true">Not available. @(_faultFailed ? "The API did not return a fault trend." : "No alerts in the period.")</MudAlert> }
+
 <MudText Typo="Typo.h6" Class="mt-4">Hardware fault frequency (recurring faults, 3 or more)</MudText>
 @if (_rec is { } f)
 {
@@ -42,22 +75,55 @@
     @if (f.Truncated) { <MudText Typo="Typo.caption">List truncated by the API.</MudText> }
 }
 <MudAlert Severity="Severity.Info" Dense="true" Class="mt-4">
-    Not yet available from the API: connectivity trend and alert trend time series, vendor-vs-region time comparison, cash-status trend (gaps G-01, G-02, G-07). Metric definitions: docs/web/METRICS.md. No SLA target is defined by this portal.
+    Cash-status trend and an SLA target are not provided: the API has no cash-status time series, and this portal defines no SLA. Metric definitions: docs/web/04-METRICS.md. Availability, MTBF, MTTR and health scores come from the existing server formulas and are not recalculated here.
 </MudAlert>
 
 @code {
     private int _days = 30;
+    private DateTime? _from, _to;
     private string _group = "vendor";
     private ReliabilityDto? _rel;
     private RecurringFaultsDto? _rec;
+    private FleetTrendDto? _trend;
+    private FaultTrendDto? _fault;
+    private bool _trendFailed, _faultFailed;
+
+    private bool CustomValid => _from is { } f && _to is { } t && f < t && (t - f).TotalDays <= 365 && t <= Time.GetUtcNow().UtcDateTime.AddDays(1).Date;
+
+    private (DateTimeOffset? From, DateTimeOffset? To, int Days) Period()
+    {
+        if (_days != 0) { return (null, null, _days); }
+        return CustomValid ? (new DateTimeOffset(_from!.Value.Date, TimeSpan.Zero), new DateTimeOffset(_to!.Value.Date, TimeSpan.Zero), 30) : (null, null, 30);
+    }
 
     protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
     {
-        var r = Api.GetReliabilityAsync(_days, _group, Ui.Region, ct);
-        var f = Api.GetRecurringFaultsAsync(_days, 3, Ui.Region, 50, ct);
-        await Task.WhenAll(r, f);
+        var (from, to, days) = Period();
+        var spanDays = from is { } f && to is { } t ? (t - f).TotalDays : days;
+        var bucket = spanDays <= 3 ? "hour" : "day";
+        var trendFrom = from ?? Time.GetUtcNow().AddDays(-days);
+        var r = Api.GetReliabilityAsync(days, _group, Ui.Region, ct, from, to, Ui.Vendor);
+        var f2 = Api.GetRecurringFaultsAsync(days, 3, Ui.Region, 50, ct);
+        var tr = Api.GetFleetTrendsAsync(trendFrom, to, bucket, Ui.Region, Ui.Vendor, ct);
+        var ft = Api.GetFaultTrendAsync(trendFrom, to, bucket, Ui.Region, Ui.Vendor, ct);
+        await Task.WhenAll(r, f2, tr, ft);
         if (r.Result.Ok) { _rel = r.Result.Value; }
-        if (f.Result.Ok) { _rec = f.Result.Value; }
-        return FirstFailure(r.Result, f.Result);
+        if (f2.Result.Ok) { _rec = f2.Result.Value; }
+        _trendFailed = !tr.Result.Ok;
+        _faultFailed = !ft.Result.Ok;
+        if (tr.Result.Ok) { _trend = tr.Result.Value; }
+        if (ft.Result.Ok) { _fault = ft.Result.Value; }
+        return FirstFailure(r.Result, f2.Result);
+    }
+
+    /// <summary>Exports exactly the groups on screen, plus the overall row, so the file matches the figures shown.</summary>
+    private async Task ExportAsync()
+    {
+        if (_rel is not { } r) { return; }
+        var rows = new List<ReliabilityGroupDto> { r.Overall };
+        rows.AddRange(r.Groups);
+        var csv = CsvWriter.Build(["FromUtc", "ToUtc", "GroupBy", "Group", "Atms", "AvailabilityPercent", "Failures", "OpenFailures", "MtbfHours", "MttrMinutes", "P90RepairMinutes", "DowntimeMinutes"],
+            rows.Select(g => new object?[] { r.FromUtc, r.ToUtc, r.GroupBy, g.Group, g.Atms, g.AvailabilityPercent, g.Failures, g.OpenFailures, g.MtbfHours, g.MttrMinutes, g.P90RepairMinutes, g.DowntimeMinutes }));
+        await Js.InvokeVoidAsync("atm360.download", $"atm360-reliability-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv", csv, "text/csv;charset=utf-8");
     }
 }

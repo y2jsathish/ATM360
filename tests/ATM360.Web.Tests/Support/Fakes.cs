@@ -121,7 +121,25 @@ public sealed class FakeApi : IAtm360Api
 
     public Task<ApiResult<AlertDto>> ChangeAlertAsync(Guid id, string action, string? etag, string? note, CancellationToken ct) => Task.FromResult(ApiResult<AlertDto>.Fail(ApiFailure.NotFound, null, T0));
 
-    public Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct) => Task.FromResult(ApiResult<ReliabilityDto>.Fail(ApiFailure.NotFound, null, T0));
+    public Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct, DateTimeOffset? from = null, DateTimeOffset? to = null, string? vendor = null)
+    {
+        LastReliability = (days, from, to, vendor);
+        return Task.FromResult(Reliability is null ? ApiResult<ReliabilityDto>.Fail(ApiFailure.NotFound, null, T0) : R(Reliability));
+    }
+
+    public (int Days, DateTimeOffset? From, DateTimeOffset? To, string? Vendor)? LastReliability { get; private set; }
+
+    public ReliabilityDto? Reliability { get; set; }
+
+    public FleetTrendDto? Trend { get; set; }
+
+    public FaultTrendDto? Fault { get; set; }
+
+    public Task<ApiResult<FleetTrendDto>> GetFleetTrendsAsync(DateTimeOffset? from, DateTimeOffset? to, string bucket, string? region, string? vendor, CancellationToken ct) =>
+        Task.FromResult(Trend is null ? ApiResult<FleetTrendDto>.Fail(ApiFailure.NotFound, null, T0) : R(Trend));
+
+    public Task<ApiResult<FaultTrendDto>> GetFaultTrendAsync(DateTimeOffset? from, DateTimeOffset? to, string bucket, string? region, string? vendor, CancellationToken ct) =>
+        Task.FromResult(Fault is null ? ApiResult<FaultTrendDto>.Fail(ApiFailure.NotFound, null, T0) : R(Fault));
 
     public Task<ApiResult<RecurringFaultsDto>> GetRecurringFaultsAsync(int days, int min, string? region, int limit, CancellationToken ct) => Task.FromResult(R(new RecurringFaultsDto(T0, days, min, false, [])));
 

@@ -76,8 +76,14 @@ public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProv
         return await Send<AlertDto>(req, ct);
     }
 
-    public Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct) =>
-        Get<ReliabilityDto>(Url("api/v1/analytics/reliability", ("days", days), ("groupBy", groupBy), ("region", region)), ct);
+    public Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct, DateTimeOffset? from = null, DateTimeOffset? to = null, string? vendor = null) =>
+        Get<ReliabilityDto>(Url("api/v1/analytics/reliability", ("days", days), ("groupBy", groupBy), ("region", region), ("from", from), ("to", to), ("vendor", vendor)), ct);
+
+    public Task<ApiResult<FleetTrendDto>> GetFleetTrendsAsync(DateTimeOffset? from, DateTimeOffset? to, string bucket, string? region, string? vendor, CancellationToken ct) =>
+        Get<FleetTrendDto>(Url("api/v1/fleet/trends", ("from", from), ("to", to), ("bucket", bucket), ("region", region), ("vendor", vendor)), ct);
+
+    public Task<ApiResult<FaultTrendDto>> GetFaultTrendAsync(DateTimeOffset? from, DateTimeOffset? to, string bucket, string? region, string? vendor, CancellationToken ct) =>
+        Get<FaultTrendDto>(Url("api/v1/analytics/fault-trend", ("from", from), ("to", to), ("bucket", bucket), ("region", region), ("vendor", vendor)), ct);
 
     public Task<ApiResult<RecurringFaultsDto>> GetRecurringFaultsAsync(int days, int min, string? region, int limit, CancellationToken ct) =>
         Get<RecurringFaultsDto>(Url("api/v1/analytics/recurring-faults", ("days", days), ("min", min), ("region", region), ("limit", limit)), ct);

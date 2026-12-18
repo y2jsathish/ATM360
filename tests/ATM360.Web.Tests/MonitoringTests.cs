@@ -251,3 +251,37 @@ public class QuarantinePageTests : PortalTestBase
         Assert.Contains("not an empty quarantine", page.Markup);
     }
 }
+
+public class AnalyticsPageTests : PortalTestBase
+{
+    private static FleetTrendDto Trend() => new(FakeApi.T0.AddHours(-3), FakeApi.T0, "hour", 3,
+        [new(FakeApi.T0.AddHours(-3), 3, 0, 0, 0, 0), new(FakeApi.T0.AddHours(-2), 2, 1, 0, 0, 0), new(FakeApi.T0.AddHours(-1), 1, 1, 1, 0, 0)], "Rebuilt from history.");
+
+    [Fact]
+    public void Trends_come_from_the_api_and_the_latest_sample_is_stated_in_words()
+    {
+        Api.Trend = Trend();
+        Api.Fault = new(FakeApi.T0.AddDays(-2), FakeApi.T0, "day", 5, [new(FakeApi.T0.AddDays(-2), 2, [new("Major", 2)]), new(FakeApi.T0.AddDays(-1), 3, [new("Minor", 3)])], [new("CashLow", 4)], "Counted by first-seen time.");
+        var page = RenderPage<Atm360.Web.Components.Pages.Analytics>();
+        page.WaitForAssertion(() => Assert.Contains("1 connected, 1 silent, 1 disconnected", page.Markup));
+        Assert.Contains("5 alerts in the period", page.Markup);
+        Assert.Contains("CashLow (4)", page.Markup);
+    }
+
+    [Fact]
+    public void An_api_without_trends_says_not_available_instead_of_drawing_anything()
+    {
+        var page = RenderPage<Atm360.Web.Components.Pages.Analytics>();
+        page.WaitForAssertion(() => Assert.Contains("The API did not return a trend", page.Markup));
+        Assert.Contains("The API did not return a fault trend", page.Markup);
+    }
+
+    [Fact]
+    public void Overview_prefers_the_servers_severity_counts_over_the_sample()
+    {
+        Api.Summary = Api.Summary with { AlertsBySeverity = [new("Critical", 7), new("Major", 3)] };
+        var page = RenderPage<Overview>();
+        page.WaitForAssertion(() => Assert.Contains("all open alerts", page.Markup));
+        Assert.DoesNotContain("latest 0", page.Markup);
+    }
+}
