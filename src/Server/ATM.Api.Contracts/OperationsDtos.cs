@@ -17,3 +17,5 @@ public sealed record CommandDto(
 public sealed record CommandTypeDto(string Type, string Title, string Level, int ApprovalsRequired, bool Enabled, IReadOnlyList<string> Parameters, string? RiskClass = null);
 
 public sealed record EjSourceDto(string TerminalId, string RootId, string SourceFileName, long Batches, long LastSequence, long Bytes, long GapBatches, DateTimeOffset LastReceivedUtc);
+
+public sealed record TransferDto(Guid TransferId, Guid CommandId, string TerminalId, string Direction, string RootId, string RelativeName, long SizeBytes, long ConfirmedOffset, string? Sha256, string State, int Attempts, DateTimeOffset StartedUtc, DateTimeOffset UpdatedUtc, DateTimeOffset? CompletedUtc, string? Error);
