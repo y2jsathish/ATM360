@@ -62,7 +62,8 @@ public static class ReadEndpoints
             alerts.Sum(a => a.Count),
             alerts.Where(a => a.Severity == Ref.Severity.Critical).Sum(a => a.Count),
             states.Count(s => s.InMaintenance),
-            time.GetUtcNow());
+            time.GetUtcNow(),
+            alerts.OrderByDescending(a => a.Severity).Select(a => new FleetCount(RefNames.SeverityLevel.Name(a.Severity), a.Count)).ToList());
         if (ttl > 0)
         {
             cache.Set(key, dto, TimeSpan.FromSeconds(ttl));

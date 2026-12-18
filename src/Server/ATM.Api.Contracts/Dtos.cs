@@ -84,7 +84,8 @@ public sealed record FleetSummaryDto(
     int OpenAlerts,
     int CriticalOpenAlerts,
     int InMaintenance,
-    DateTimeOffset GeneratedUtc);
+    DateTimeOffset GeneratedUtc,
+    IReadOnlyList<FleetCount>? AlertsBySeverity = null);
 
 public sealed record CashPointDto(DateTimeOffset ObservedUtc, int CassetteId, int NoteCount, int Capacity, string CashState, bool Replenished);
 

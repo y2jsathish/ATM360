@@ -194,3 +194,91 @@ public class FleetMonitoringEndpointTests(ApiFactory f) : IClassFixture<ApiFacto
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/v1/ingest/quarantine")).StatusCode);
     }
 }
+
+public class TrendCalculatorTests
+{
+    private static readonly DateTime From = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    [Theory]
+    [InlineData(null, 3600)]
+    [InlineData("hour", 3600)]
+    [InlineData("DAY", 86400)]
+    public void Bucket_names_map_to_steps(string? name, int seconds)
+    {
+        Assert.True(TrendCalculators.TryStep(name, out var step));
+        Assert.Equal(seconds, (int)step.TotalSeconds);
+    }
+
+    [Fact]
+    public void Unknown_bucket_is_rejected() => Assert.False(TrendCalculators.TryStep("week", out _));
+
+    [Fact]
+    public void State_at_an_instant_is_the_last_change_at_or_before_it()
+    {
+        var t = new ConnectivityTimeline(From, 1, [(From.AddHours(2), 3), (From.AddHours(4), 1)]);
+        var pts = TrendCalculators.Connectivity([t], From, From.AddHours(6), TimeSpan.FromHours(1));
+        Assert.Equal(6, pts.Count);
+        Assert.Equal([1, 1, 0, 0, 1, 1], pts.Select(p => p.Connected));
+        Assert.Equal([0, 0, 1, 1, 0, 0], pts.Select(p => p.Disconnected));   // the change instant itself already shows the new state
+    }
+
+    [Fact]
+    public void Before_the_known_start_an_atm_is_NoHistory_never_Connected()
+    {
+        var t = new ConnectivityTimeline(From.AddHours(3), 1, []);
+        var pts = TrendCalculators.Connectivity([t], From, From.AddHours(5), TimeSpan.FromHours(1));
+        Assert.Equal([1, 1, 1, 0, 0], pts.Select(p => p.NoHistory));
+        Assert.Equal([0, 0, 0, 1, 1], pts.Select(p => p.Connected));
+    }
+
+    [Fact]
+    public void The_end_instant_is_exclusive()
+    {
+        var pts = TrendCalculators.Connectivity([new ConnectivityTimeline(From, 1, [])], From, From.AddHours(3), TimeSpan.FromHours(1));
+        Assert.Equal(3, pts.Count);
+        Assert.Equal(3, TrendCalculators.PointCount(From, From.AddHours(3), TimeSpan.FromHours(1)));
+    }
+
+    [Fact]
+    public void Silent_disconnected_and_unknown_are_counted_separately()
+    {
+        var ts = new[] { new ConnectivityTimeline(From, 2, []), new ConnectivityTimeline(From, 3, []), new ConnectivityTimeline(From, 0, []), new ConnectivityTimeline(From, 1, []) };
+        var p = Assert.Single(TrendCalculators.Connectivity(ts, From, From.AddMinutes(30), TimeSpan.FromHours(1)));
+        Assert.Equal((1, 1, 1, 1, 0), (p.Connected, p.Silent, p.Disconnected, p.Unknown, p.NoHistory));
+    }
+
+    [Fact]
+    public void Bucket_start_snaps_to_the_period_origin()
+    {
+        Assert.Equal(From.AddDays(2), TrendCalculators.BucketStart(From.AddDays(2).AddHours(23), TimeSpan.FromDays(1), From));
+        Assert.Equal(From, TrendCalculators.BucketStart(From, TimeSpan.FromDays(1), From));
+    }
+}
+
+public class AnalyticsWindowTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 18, 8, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Without_from_and_to_the_window_is_the_trailing_days_ending_now_as_before()
+    {
+        var w = AnalyticsEndpoints.Window(null, null, Now, 30);
+        Assert.Equal((Now.AddDays(-30), Now, null), (w.From, w.To, w.Error));
+    }
+
+    [Fact]
+    public void A_custom_window_is_used_as_given()
+    {
+        var w = AnalyticsEndpoints.Window(Now.AddDays(-10), Now.AddDays(-3), Now, 30);
+        Assert.Null(w.Error);
+        Assert.Equal((Now.AddDays(-10), Now.AddDays(-3)), (w.From, w.To));
+    }
+
+    [Theory]
+    [InlineData(-1, -2)]   // reversed
+    [InlineData(-5, -5)]   // empty
+    [InlineData(-400, -1)] // too long
+    [InlineData(-1, 2)]    // future
+    public void Bad_windows_are_rejected(int fromDays, int toDays) =>
+        Assert.NotNull(AnalyticsEndpoints.Window(Now.AddDays(fromDays), Now.AddDays(toDays), Now, 30).Error);
+}
