@@ -3,6 +3,8 @@ using Atm360.Api.Contracts;
 using Atm360.Api.Endpoints;
 using Atm360.Api.Live;
 using Atm360.Api.Services;
+using Atm360.Server.Data;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Atm360.Api.Tests;
@@ -281,4 +283,26 @@ public class AnalyticsWindowTests
     [InlineData(-1, 2)]    // future
     public void Bad_windows_are_rejected(int fromDays, int toDays) =>
         Assert.NotNull(AnalyticsEndpoints.Window(Now.AddDays(fromDays), Now.AddDays(toDays), Now, 30).Error);
+}
+
+/// <summary>
+/// Translation check without a database: EF Core turns the device grid query into SQL for every sort. A query it cannot translate throws here, which is exactly
+/// the 500 the lab showed on /devices. This proves translation only, not results (those need ATM360_TEST_SQL).
+/// </summary>
+public class DeviceQueryTranslationTests
+{
+    public static IEnumerable<object[]> Sorts() =>
+        from f in FleetMonitoringEndpoints.DeviceSorts from d in new[] { false, true } select new object[] { f, d };
+
+    [Theory]
+    [MemberData(nameof(Sorts))]
+    public void Every_device_sort_translates_to_sql(string field, bool desc)
+    {
+        var options = new DbContextOptionsBuilder<Atm360DbContext>().UseSqlServer("Server=nowhere;Database=none;Trusted_Connection=True;TrustServerCertificate=True").Options;
+        using var db = new Atm360DbContext(options);
+        var q = FleetMonitoringEndpoints.DeviceQuery(db, db.Atms.Select(a => a.AtmId)).Where(x => x.Region == "R" && x.State == (byte)1 && x.TerminalId.Contains("T"));
+        var sql = FleetMonitoringEndpoints.OrderDevices(q, field, desc).Skip(10).Take(25).ToQueryString();
+        Assert.Contains("OFFSET", sql);
+        Assert.Contains("ORDER BY", sql);
+    }
 }

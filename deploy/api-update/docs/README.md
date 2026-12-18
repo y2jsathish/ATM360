@@ -1,8 +1,10 @@
-# ATM360.Api update package (0.2.0-dev)
+# ATM360.Api update package (0.2.1-dev)
 
-Updates the **ATM360.Api program files** on the DN200V lab server so the web portal 0.2.0-dev stops showing "API older than portal" (Devices, Events, Quarantine, fleet trends, fault trend, server-side fleet sorting, live heartbeat and health push).
+Updates the **ATM360.Api program files** on the DN200V lab server so the web portal 0.2.1-dev stops showing "API older than portal" (Devices, Events, Quarantine, fleet trends, fault trend, server-side fleet sorting, live heartbeat and health push).
 
 **Status: written on Linux, never run on Windows.** The API code and its tests were executed (see `docs/web/06-TEST-REPORT.md`); the 7 SQL-backed endpoint tests for the new routes were **skipped** (no SQL Server in the build environment). The three scripts here were only parse-checked. Run `-DryRun` first.
+
+**0.2.1-dev fixes a defect found on the lab with 0.2.0-dev:** `GET /api/v1/devices` answered 500 because EF Core could not translate the filtered/sorted query (the log said "The LINQ expression ... could not be translated"). The query was rewritten; a new offline test now makes EF translate it to SQL for all 9 sort fields in both directions (it failed on the old query shape and passes now). It proves translation, not result rows: the result-checking tests still need SQL Server. Apply this package over 0.2.0-dev with the same steps; the previous release stays for rollback.
 
 ## What it changes, and what it never touches
 | Changes | Never touched |
@@ -37,6 +39,6 @@ The portal then shows "API older than portal" again; nothing else changes. The d
 * **Live heartbeat push** is sent by the process that receives the heartbeat (the Agent site). It reaches portal users only if the lab's live backplane connects the two sites. If it does not, the portal still shows the latest heartbeat on each refresh; to be verified on the lab, not assumed.
 * Health-change push comes from the health scoring service, which runs in the User site (`HealthScoring:Enabled` is already true in the DEV template).
 * Updating the **Agent site** is optional and not needed for the portal. If you do it, do it in a quiet period: agents' uploads are refused briefly during the restart and retried by the agent.
-* A release folder is named by version. Running the update twice with the same package creates `0.2.0-dev-<yyyyMMddHHmm>`.
+* A release folder is named by version. Running the update twice with the same package creates `0.2.1-dev-<yyyyMMddHHmm>`.
 * Releases older than the newest three are not deleted by this package; remove them by hand if disk space matters.
 * Log of each run: `C:\ATM360\logs\api-update.jsonl` (no tokens or secrets are written).
