@@ -119,3 +119,16 @@ public sealed record CapacityItemDto(
 public sealed record CapacityGroupDto(string Region, string? Currency, int Cassettes, double NotesPerDay, double? DemandPerDay);
 
 public sealed record CapacityPlanDto(DateTimeOffset GeneratedUtc, double TargetCoverDays, int CassettesEvaluated, int CassettesWithoutForecast, IReadOnlyList<CapacityGroupDto> DemandByRegion, IReadOnlyList<CapacityItemDto> Undersized);
+
+/// <summary>
+/// One sampled instant of the fleet connectivity trend. Counts are ATMs in each connectivity state at <see cref="AtUtc"/>. NoHistory counts ATMs whose state at that
+/// instant cannot be known from stored history (for example, it was registered later); they are never counted as Connected.
+/// </summary>
+public sealed record FleetTrendPointDto(DateTimeOffset AtUtc, int Connected, int Silent, int Disconnected, int Unknown, int NoHistory);
+
+public sealed record FleetTrendDto(DateTimeOffset FromUtc, DateTimeOffset ToUtc, string Bucket, int Atms, IReadOnlyList<FleetTrendPointDto> Points, string Notes);
+
+/// <summary>Alerts that started in one bucket, by severity. Bucket start is inclusive, end exclusive, in UTC.</summary>
+public sealed record FaultTrendPointDto(DateTimeOffset BucketStartUtc, int Total, IReadOnlyList<FleetCount> BySeverity);
+
+public sealed record FaultTrendDto(DateTimeOffset FromUtc, DateTimeOffset ToUtc, string Bucket, int Total, IReadOnlyList<FaultTrendPointDto> Points, IReadOnlyList<FleetCount> ByType, string Notes);

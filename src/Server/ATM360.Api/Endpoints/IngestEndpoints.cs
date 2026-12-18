@@ -8,6 +8,9 @@ using Microsoft.Extensions.Options;
 
 namespace Atm360.Api.Endpoints;
 
+/// <summary>Category for log lines written by the heartbeat endpoint.</summary>
+public sealed class HeartbeatLog;
+
 public static class IngestEndpoints
 {
     public const string TerminalClaim = "atm360_terminal";
@@ -40,7 +43,7 @@ public static class IngestEndpoints
         return outcome.Found ? TypedResults.Ok(outcome.Result) : ReadEndpoints.NotFound();
     }
 
-    private static async Task<IResult> Heartbeat(HeartbeatRequest body, HttpContext http, Atm360DbContext db, TimeProvider time, CancellationToken ct)
+    private static async Task<IResult> Heartbeat(HeartbeatRequest body, HttpContext http, Atm360DbContext db, IDashboardNotifier notifier, ILogger<HeartbeatLog> log, TimeProvider time, CancellationToken ct)
     {
         var bad = Check(body.TerminalId, http.User);
         if (bad is not null)
@@ -48,12 +51,13 @@ public static class IngestEndpoints
             return bad;
         }
 
-        var id = await db.Atms.AsNoTracking().Where(a => a.TerminalId == body.TerminalId && a.IsActive).Select(a => (int?)a.AtmId).FirstOrDefaultAsync(ct);
-        if (id is null)
+        var atm = await db.Atms.AsNoTracking().Where(a => a.TerminalId == body.TerminalId && a.IsActive).Select(a => new { a.AtmId, a.Region, a.Vendor.VendorType }).FirstOrDefaultAsync(ct);
+        if (atm is null)
         {
             return ReadEndpoints.NotFound();
         }
 
+        var id = atm.AtmId;
         if (body.Sequence < 0 || body.BufferedEventCount < 0 || body.UptimeSeconds < 0)
         {
             return ReadEndpoints.Problem(400, "Counters cannot be negative.");
@@ -61,7 +65,17 @@ public static class IngestEndpoints
 
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"EXEC core.usp_UpsertHeartbeat @AtmId={id}, @AgentSequence={body.Sequence}, @SessionId={body.SessionId}, @AgentUptimeSeconds={body.UptimeSeconds}, @BufferedEventCount={body.BufferedEventCount}, @ClockOffsetMs={body.ClockOffsetMs}", ct);
-        return TypedResults.Ok(new HeartbeatResult(time.GetUtcNow()));
+        var now = time.GetUtcNow();
+        try
+        {
+            await notifier.HeartbeatSeenAsync(body.TerminalId, atm.Region, atm.VendorType, new HeartbeatSeenDto(body.TerminalId, atm.Region, now, body.Sequence), ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex, "Pushing a heartbeat to dashboards failed; the heartbeat itself was stored.");
+        }
+
+        return TypedResults.Ok(new HeartbeatResult(now));
     }
 
     /// <summary>An agent may only write for the terminal its certificate names.</summary>

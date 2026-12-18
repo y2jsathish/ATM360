@@ -30,3 +30,23 @@ Reviewer: the author of the code (Claude). This is a code-level self-review, **n
 4. **DEV token in the service environment (accepted for DEV).** Readable by local administrators. DEV mode must not exist on production hosts; the startup guard enforces the environment name, not the host.
 5. **Hub scope (info).** Scoped users cannot join `fleet`; the portal degrades to polling rather than widening anything.
 6. **Not tested:** real Entra login, Windows service account permissions, IIS hosting, TLS configuration of the real DEV certificate.
+
+
+## Addendum for 0.2.0-dev (self-review, not a penetration test)
+
+New surface and how it is held:
+
+| Item | Control | Verified how |
+|---|---|---|
+| `GET /devices`, `/events`, `/fleet/trends`, `/analytics/fault-trend` | `ScopeContext.VisibleAtmIds` on every query (region and vendor scope), Viewer policy like the rest of the read API | SQL tests written, **not executed**; code review |
+| `GET /ingest/quarantine` | Supervisor policy; rows with no ATM only for unrestricted scope; read-only (no write path exists); returns metadata only because the table holds nothing else | policy test written, not executed |
+| Database permission for quarantine | **Not granted.** The API's role has no SELECT on `evt.QuarantinedEvents`; endpoint returns 503. Script provided under `db/optional/`, needs approval | code review of `db/07_Security.sql` |
+| Sort / filter inputs | allow-list, unknown values are 400; no raw column names reach SQL (EF translates fixed expressions); search text capped at 64 characters | unit tests executed |
+| Hub `HeartbeatSeen`, `HealthChanged` | sent only to the existing status groups, so a scoped user cannot receive another scope's ATM; payload is terminal, region, time, sequence (heartbeat) and score/state (health); no hostnames, addresses or tokens | group-target test executed; scoped-user receipt **not tested end to end** |
+| Portal pages | Quarantine page behind the Supervisor policy in the portal and again at the API; CSV exports go through the formula-injection-safe writer | component tests; existing CSV tests |
+| Errors | an API failure is shown as a failure, never as an empty result | component tests |
+| IIS verify script | read-only; token only through an environment variable, never printed; scans logs for JWT-shaped strings | syntax-checked, **not executed** |
+
+Still open from the baseline review, unchanged: Entra sign-in not tested against a real tenant; access tokens are not renewed (session ends when the token expires); the session cache is in memory (one node; multi-node needs a distributed cache and persistent Data Protection keys); the DEV token mode gives every visitor the token's identity (Administrator in the lab), which is why the IP-address option and DEV mode are lab-only; rate limiting is per user at 600 requests/min and has not been load-tested.
+
+Evaluation for multi-node (not built): distributed session store (SQL or Redis) keyed by the same random session id, Data Protection keys persisted to a shared store, sticky sessions or the SignalR backplane the API already supports. Decision needed before any production design.

@@ -29,6 +29,8 @@ public static class AnalyticsEndpoints
         api.MapGet("/analytics/cash-outlook", CashOutlook).WithName("GetCashOutlook").WithTags("Analytics");
         api.MapGet("/analytics/reliability", Reliability).WithName("GetReliability").WithTags("Analytics");
         api.MapGet("/analytics/recurring-faults", RecurringFaults).WithName("GetRecurringFaults").WithTags("Analytics");
+        api.MapGet("/analytics/fault-trend", FaultTrend).WithName("GetFaultTrend").WithTags("Analytics");
+        api.MapGet("/fleet/trends", FleetTrends).WithName("GetFleetTrends").WithTags("Fleet");
         api.MapGet("/analytics/capacity", Capacity).WithName("GetCapacityPlan").WithTags("Analytics");
     }
 
@@ -306,21 +308,179 @@ public static class AnalyticsEndpoints
                select new AlertRow(a.AtmId, a.TerminalId, a.Branch, a.Region, v.VendorType, al.AlertType, al.Severity, al.State, al.DeviceId, d.LogicalName, al.FirstSeenUtc, al.ResolvedUtc);
     }
 
-    private static async Task<IResult> Reliability(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> api, IOptions<AnalyticsOptions> ao, TimeProvider time, CancellationToken ct, int days = 30, string groupBy = "none", string? region = null)
+    /// <summary>[from, to) in UTC. With neither given: the trailing <paramref name="days"/> ending now (the original behaviour). A window may not be empty, reversed, longer than 365 days or end in the future.</summary>
+    internal static (DateTimeOffset From, DateTimeOffset To, string? Error) Window(DateTimeOffset? from, DateTimeOffset? to, DateTimeOffset now, int days)
+    {
+        if (from is null && to is null)
+        {
+            return (now.AddDays(-days), now, null);
+        }
+
+        var end = to ?? now;
+        var start = from ?? end.AddDays(-days);
+        if (start >= end)
+        {
+            return (start, end, "'from' must be before 'to'.");
+        }
+
+        if (end - start > TimeSpan.FromDays(365))
+        {
+            return (start, end, "The period can be at most 365 days.");
+        }
+
+        return end > now.AddMinutes(5) ? (start, end, "'to' cannot be in the future.") : (start, end, null);
+    }
+
+    private static async Task<IResult> FleetTrends(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> api, TimeProvider time, CancellationToken ct,
+        [Microsoft.AspNetCore.Mvc.FromQuery(Name = "from")] DateTimeOffset? fromQ = null, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "to")] DateTimeOffset? toQ = null, string? bucket = null, string? region = null, string? vendor = null)
+    {
+        if (!TrendCalculators.TryStep(bucket, out var step))
+        {
+            return ReadEndpoints.Problem(400, "bucket must be hour or day.");
+        }
+
+        var now = time.GetUtcNow();
+        var window = Window(fromQ, toQ, now, step == TimeSpan.FromDays(1) ? 30 : 2);
+        if (window.Error is not null)
+        {
+            return ReadEndpoints.Problem(400, window.Error);
+        }
+
+        var (from, to) = (window.From.UtcDateTime, window.To.UtcDateTime);
+        if (TrendCalculators.PointCount(from, to, step) > TrendCalculators.MaxPoints)
+        {
+            return ReadEndpoints.Problem(400, $"That period needs more than {TrendCalculators.MaxPoints} points. Use bucket=day or a shorter period.");
+        }
+
+        byte? vendorType = null;
+        if (vendor is not null)
+        {
+            if (!RefNames.VendorType.TryParse(vendor, out var vt) && !ScopeContext.VendorNames.TryGetValue(vendor, out vt))
+            {
+                return ReadEndpoints.Problem(400, "Unknown vendor.");
+            }
+
+            vendorType = vt;
+        }
+
+        var visible = ScopeContext.From(http.User, api.Value.Auth).VisibleAtmIds(db);
+        var current = await db.AtmCurrentStates.AsNoTracking().Where(s => visible.Contains(s.AtmId) && (region == null || s.Region == region) && (vendorType == null || s.VendorType == vendorType))
+            .Select(s => new { s.AtmId, s.Connectivity, s.StatusSinceUtc }).ToListAsync(ct);
+        var ids = current.Select(c => c.AtmId).ToList();
+        var history = await db.StatusHistory.AsNoTracking().Where(h => ids.Contains(h.AtmId) && h.ChangedUtc >= from && h.ChangedUtc < to)
+            .OrderBy(h => h.ChangedUtc).Select(h => new { h.AtmId, h.ChangedUtc, h.PreviousConnectivity, h.Connectivity }).Take(MaxAlertRows + 1).ToListAsync(ct);
+        if (history.Count > MaxAlertRows)
+        {
+            return ReadEndpoints.Problem(400, "Too many status changes in this period for one request. Narrow it by region or vendor, or shorten the period.");
+        }
+
+        var byAtm = history.GroupBy(h => h.AtmId).ToDictionary(g => g.Key, g => g.ToList());
+        var timelines = current.Select(c =>
+        {
+            if (byAtm.TryGetValue(c.AtmId, out var ch))
+            {
+                // Before the first change in the window the ATM was in that change's previous state (set by an earlier change we did not load).
+                return new ConnectivityTimeline(from, ch[0].PreviousConnectivity, [.. ch.Select(x => (x.ChangedUtc, x.Connectivity))]);
+            }
+
+            // No change in the window: it has been in its current state since StatusSinceUtc, and nothing is known before that.
+            return new ConnectivityTimeline(c.StatusSinceUtc, c.Connectivity, []);
+        }).ToList();
+        var points = TrendCalculators.Connectivity(timelines, from, to, step)
+            .Select(p => new FleetTrendPointDto(new DateTimeOffset(DateTime.SpecifyKind(p.At, DateTimeKind.Utc)), p.Connected, p.Silent, p.Disconnected, p.Unknown, p.NoHistory)).ToList();
+        return TypedResults.Ok(new FleetTrendDto(window.From, window.To, step == TimeSpan.FromDays(1) ? "day" : "hour", timelines.Count, points,
+            "Each point is the connectivity of every ATM at that instant, rebuilt from core.ATMStatusHistory. NoHistory counts ATMs whose state at that instant is not recorded; they are never counted as Connected. Sample instants are from, from + bucket, ... strictly before to."));
+    }
+
+    private static async Task<IResult> FaultTrend(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> api, TimeProvider time, CancellationToken ct,
+        [Microsoft.AspNetCore.Mvc.FromQuery(Name = "from")] DateTimeOffset? fromQ = null, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "to")] DateTimeOffset? toQ = null, string? bucket = null, string? region = null, string? vendor = null)
+    {
+        if (!TrendCalculators.TryStep(bucket ?? "day", out var step))
+        {
+            return ReadEndpoints.Problem(400, "bucket must be hour or day.");
+        }
+
+        var now = time.GetUtcNow();
+        var window = Window(fromQ, toQ, now, 30);
+        if (window.Error is not null)
+        {
+            return ReadEndpoints.Problem(400, window.Error);
+        }
+
+        var (from, to) = (window.From.UtcDateTime, window.To.UtcDateTime);
+        if (TrendCalculators.PointCount(from, to, step) > TrendCalculators.MaxPoints)
+        {
+            return ReadEndpoints.Problem(400, $"That period needs more than {TrendCalculators.MaxPoints} buckets. Use bucket=day or a shorter period.");
+        }
+
+        byte? vendorType = null;
+        if (vendor is not null)
+        {
+            if (!RefNames.VendorType.TryParse(vendor, out var vt) && !ScopeContext.VendorNames.TryGetValue(vendor, out vt))
+            {
+                return ReadEndpoints.Problem(400, "Unknown vendor.");
+            }
+
+            vendorType = vt;
+        }
+
+        var visible = ScopeContext.From(http.User, api.Value.Auth).VisibleAtmIds(db);
+        var atmIds = db.AtmCurrentStates.AsNoTracking().Where(s => visible.Contains(s.AtmId) && (region == null || s.Region == region) && (vendorType == null || s.VendorType == vendorType)).Select(s => s.AtmId);
+        var rows = await db.Alerts.AsNoTracking().Where(a => a.FirstSeenUtc >= from && a.FirstSeenUtc < to && atmIds.Contains(a.AtmId))
+            .Select(a => new { a.FirstSeenUtc, a.Severity, a.AlertType }).Take(MaxAlertRows + 1).ToListAsync(ct);
+        if (rows.Count > MaxAlertRows)
+        {
+            return ReadEndpoints.Problem(400, "Too many alerts in this period for one request. Narrow it by region or vendor, or shorten the period.");
+        }
+
+        var buckets = rows.GroupBy(r => TrendCalculators.BucketStart(r.FirstSeenUtc, step, from)).ToDictionary(g => g.Key, g => g.ToList());
+        var points = new List<FaultTrendPointDto>();
+        for (var at = from; at < to; at += step)
+        {
+            var list = buckets.GetValueOrDefault(at) ?? [];
+            points.Add(new FaultTrendPointDto(new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Utc)), list.Count,
+                [.. list.GroupBy(r => r.Severity).OrderByDescending(g => g.Key).Select(g => new FleetCount(RefNames.SeverityLevel.Name(g.Key), g.Count()))]));
+        }
+
+        var byType = rows.GroupBy(r => r.AlertType).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Take(20).Select(g => new FleetCount(g.Key, g.Count())).ToList();
+        return TypedResults.Ok(new FaultTrendDto(window.From, window.To, step == TimeSpan.FromDays(1) ? "day" : "hour", rows.Count, points, byType,
+            "Counts alerts by the time they were first raised (FirstSeenUtc), bucket start inclusive and end exclusive, UTC. Alerts are the fault records of this system; resolved alerts still count in the bucket they started in."));
+    }
+
+    private static async Task<IResult> Reliability(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> api, IOptions<AnalyticsOptions> ao, TimeProvider time, CancellationToken ct, int days = 30, string groupBy = "none", string? region = null, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "from")] DateTimeOffset? fromQ = null, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "to")] DateTimeOffset? toQ = null, string? vendor = null)
     {
         if (days is < 1 or > 365 || groupBy is not ("none" or "region" or "vendor" or "atm"))
         {
             return ReadEndpoints.Problem(400, "days must be 1 to 365 and groupBy none, region, vendor or atm.");
         }
 
+        byte? vendorType = null;
+        if (vendor is not null)
+        {
+            if (!RefNames.VendorType.TryParse(vendor, out var vt) && !ScopeContext.VendorNames.TryGetValue(vendor, out vt))
+            {
+                return ReadEndpoints.Problem(400, "Unknown vendor.");
+            }
+
+            vendorType = vt;
+        }
+
         var o = ao.Value;
         var now = time.GetUtcNow();
-        var to = now;
-        var from = now.AddDays(-days);
+
+        // Without from/to the window is the trailing 'days' ending now, exactly as before. With them the window is [from, to): from inclusive, to exclusive, UTC.
+        var window = Window(fromQ, toQ, now, days);
+        if (window.Error is not null)
+        {
+            return ReadEndpoints.Problem(400, window.Error);
+        }
+
+        var from = window.From;
+        var to = window.To;
         var scope = ScopeContext.From(http.User, api.Value.Auth);
         var visible = scope.VisibleAtmIds(db);
         var atms = await (from a in db.Atms.AsNoTracking() join v in db.Vendors.AsNoTracking() on a.VendorId equals v.VendorId
-                          where visible.Contains(a.AtmId) && (region == null || a.Region == region) select new { a.AtmId, a.TerminalId, a.Region, v.VendorType }).ToListAsync(ct);
+                          where visible.Contains(a.AtmId) && (region == null || a.Region == region) && (vendorType == null || v.VendorType == vendorType) select new { a.AtmId, a.TerminalId, a.Region, v.VendorType }).ToListAsync(ct);
         var rows = await AlertRows(db, scope, region, from.UtcDateTime, to.UtcDateTime).Take(MaxAlertRows + 1).ToListAsync(ct);
         if (rows.Count > MaxAlertRows)
         {

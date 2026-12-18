@@ -63,9 +63,9 @@ public class OverviewTests : PortalTestBase
     public void Overview_says_trends_are_not_available_instead_of_drawing_them()
     {
         var page = RenderPage<Overview>();
-        page.WaitForAssertion(() => Assert.Contains("Connectivity and fault trends", page.Markup));
+        page.WaitForAssertion(() => Assert.Contains("Connected ATMs, last 24 hours", page.Markup));
         Assert.Contains("Not available", page.Markup);
-        Assert.Contains("does not compute one itself", page.Markup);
+        Assert.Contains("did not return a trend", page.Markup);   // the portal never builds a trend itself
     }
 
     [Fact]

@@ -26,12 +26,18 @@
         <MudItem xs="12" md="6" lg="3"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Connectivity</MudText><DistributionChart Items="s.ByConnectivity" Title="Connectivity" /></MudPaper></MudItem>
         <MudItem xs="12" md="6" lg="3"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Health</MudText><DistributionChart Items="s.ByHealth" Title="Health" /></MudPaper></MudItem>
         <MudItem xs="12" md="6" lg="3"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Vendor</MudText><DistributionChart Items="s.ByVendor" Title="Vendor" /></MudPaper></MudItem>
-        <MudItem xs="12" md="6" lg="3"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Alert severity (open alerts, latest @_alertSample)</MudText>
-            <DistributionChart Items="_severity" Title="Alert severity" /></MudPaper></MudItem>
+        <MudItem xs="12" md="6" lg="3"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Alert severity (@(s.AlertsBySeverity is null ? $"open alerts, latest {_alertSample} only" : "all open alerts"))</MudText>
+            <DistributionChart Items="s.AlertsBySeverity ?? _severity" Title="Alert severity" /></MudPaper></MudItem>
         <MudItem xs="12"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">ATMs by region</MudText>
             <DistributionChart Items="s.ByRegion" Title="ATMs by region" /></MudPaper></MudItem>
-        <MudItem xs="12" md="6"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Connectivity and fault trends</MudText>
-            <MudAlert Severity="Severity.Info" Dense="true">Not available. The API has no fleet-wide connectivity or hardware-fault time series, and the portal does not compute one itself. Proposed extension: see docs/web/API-GAPS.md (G-01, G-02).</MudAlert></MudPaper></MudItem>
+        <MudItem xs="12" md="6"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Connected ATMs, last 24 hours</MudText>
+            @if (_trend is { } t && t.Points.Count > 0)
+            {
+                <LineChart Points="@(t.Points.Select(p => (p.AtUtc, (double)p.Connected)).ToList())" YMin="0" YMax="@Math.Max(1, t.Atms)" Title="Connected ATMs" />
+                <MudText Typo="Typo.caption">Rebuilt from stored status history. @(t.Points.Any(p => p.NoHistory > 0) ? "Some ATMs have no recorded state for part of the period; they are not counted as connected. " : "")More on the Analytics page.</MudText>
+            }
+            else { <MudAlert Severity="Severity.Info" Dense="true">Not available. @(_trendFailed ? "The API did not return a trend (older API or not reachable)." : "No history in the period.")</MudAlert> }
+        </MudPaper></MudItem>
         <MudItem xs="12" md="6"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Top affected device categories (recurring faults, 30 days)</MudText>
             @if (_devices.Count == 0) { <MudText Typo="Typo.body2">No recurring faults in the period.</MudText> }
             else { <MudTable Items="_devices" Dense="true" Hover="true"><HeaderContent><MudTh>Device</MudTh><MudTh>Faults</MudTh></HeaderContent><RowTemplate><MudTd>@context.Name</MudTd><MudTd>@context.Count</MudTd></RowTemplate></MudTable> }</MudPaper></MudItem>
@@ -59,6 +65,8 @@
     private List<FleetCount> _devices = [];
     private List<FleetCount> _severity = [];
     private int _alertSample;
+    private FleetTrendDto? _trend;
+    private bool _trendFailed;
 
     private RenderFragment Kpi(string label, int value, Color color) => @<MudItem xs="6" sm="4" md="3" lg="2"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">@label</MudText><div class="kpi-value"><MudText Color="color" Class="kpi-value">@value.ToString("N0")</MudText></div></MudPaper></MudItem>;
     private static int Count(IReadOnlyList<FleetCount> l, string n) => l.FirstOrDefault(x => x.Name == n)?.Count ?? 0;
@@ -69,7 +77,10 @@
         var al = Api.ListAlertsAsync(new AlertQuery(PageSize: 200, Region: Ui.Region), ct);
         var disc = Api.ListAtmsAsync(new AtmQuery(Region: Ui.Region, Vendor: Ui.Vendor, Connectivity: "Disconnected", PageSize: 50), ct);
         var rec = Api.GetRecurringFaultsAsync(30, 3, Ui.Region, 25, ct);
-        await Task.WhenAll(sum, al, disc, rec);
+        var trend = Api.GetFleetTrendsAsync(Time.GetUtcNow().AddHours(-24), null, "hour", Ui.Region, Ui.Vendor, ct);
+        await Task.WhenAll(sum, al, disc, rec, trend);
+        _trendFailed = !trend.Result.Ok;
+        if (trend.Result.Ok) { _trend = trend.Result.Value; }
         var fail = FirstFailure(sum.Result, al.Result, disc.Result, rec.Result);
         if (sum.Result.Ok)
         {

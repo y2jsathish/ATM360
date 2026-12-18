@@ -16,7 +16,18 @@ public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProv
 
     public Task<ApiResult<PagedResult<AtmSummaryDto>>> ListAtmsAsync(AtmQuery q, CancellationToken ct) =>
         Get<PagedResult<AtmSummaryDto>>(Url("api/v1/atms", ("region", q.Region), ("vendor", q.Vendor), ("operational", q.Operational), ("connectivity", q.Connectivity),
-            ("health", q.Health), ("search", q.Search), ("page", q.Page), ("pageSize", q.PageSize)), ct);
+            ("health", q.Health), ("search", q.Search), ("page", q.Page), ("pageSize", q.PageSize), ("sort", q.Sort), ("dir", q.Dir), ("include", q.IncludeActivity ? "activity" : null)), ct);
+
+    public Task<ApiResult<PagedResult<DeviceRowDto>>> ListDevicesAsync(DeviceQuery q, CancellationToken ct) =>
+        Get<PagedResult<DeviceRowDto>>(Url("api/v1/devices", ("terminal", q.Terminal), ("vendor", q.Vendor), ("region", q.Region), ("deviceClass", q.DeviceClass), ("state", q.State), ("alarm", q.Alarm),
+            ("search", q.Search), ("sort", q.Sort), ("dir", q.Dir), ("page", q.Page), ("pageSize", q.PageSize)), ct);
+
+    public Task<ApiResult<CursorPage<EventDto>>> ListFleetEventsAsync(FleetEventQuery q, CancellationToken ct) =>
+        Get<CursorPage<EventDto>>(Url("api/v1/events", ("terminal", q.Terminal), ("vendor", q.Vendor), ("region", q.Region), ("device", q.Device), ("type", q.Type), ("minSeverity", q.MinSeverity),
+            ("origin", q.Origin), ("from", q.From), ("to", q.To), ("limit", q.Limit), ("cursor", q.Cursor)), ct);
+
+    public Task<ApiResult<QuarantinePageDto>> ListQuarantineAsync(QuarantineQuery q, CancellationToken ct) =>
+        Get<QuarantinePageDto>(Url("api/v1/ingest/quarantine", ("reason", q.Reason), ("terminal", q.Terminal), ("from", q.From), ("to", q.To), ("page", q.Page), ("pageSize", q.PageSize)), ct);
 
     public Task<ApiResult<AtmDetailDto>> GetAtmAsync(string terminalId, CancellationToken ct) => Get<AtmDetailDto>($"api/v1/atms/{Uri.EscapeDataString(terminalId)}", ct);
 
@@ -65,8 +76,14 @@ public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProv
         return await Send<AlertDto>(req, ct);
     }
 
-    public Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct) =>
-        Get<ReliabilityDto>(Url("api/v1/analytics/reliability", ("days", days), ("groupBy", groupBy), ("region", region)), ct);
+    public Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct, DateTimeOffset? from = null, DateTimeOffset? to = null, string? vendor = null) =>
+        Get<ReliabilityDto>(Url("api/v1/analytics/reliability", ("days", days), ("groupBy", groupBy), ("region", region), ("from", from), ("to", to), ("vendor", vendor)), ct);
+
+    public Task<ApiResult<FleetTrendDto>> GetFleetTrendsAsync(DateTimeOffset? from, DateTimeOffset? to, string bucket, string? region, string? vendor, CancellationToken ct) =>
+        Get<FleetTrendDto>(Url("api/v1/fleet/trends", ("from", from), ("to", to), ("bucket", bucket), ("region", region), ("vendor", vendor)), ct);
+
+    public Task<ApiResult<FaultTrendDto>> GetFaultTrendAsync(DateTimeOffset? from, DateTimeOffset? to, string bucket, string? region, string? vendor, CancellationToken ct) =>
+        Get<FaultTrendDto>(Url("api/v1/analytics/fault-trend", ("from", from), ("to", to), ("bucket", bucket), ("region", region), ("vendor", vendor)), ct);
 
     public Task<ApiResult<RecurringFaultsDto>> GetRecurringFaultsAsync(int days, int min, string? region, int limit, CancellationToken ct) =>
         Get<RecurringFaultsDto>(Url("api/v1/analytics/recurring-faults", ("days", days), ("min", min), ("region", region), ("limit", limit)), ct);

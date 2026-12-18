@@ -129,6 +129,7 @@ services.AddAtm360HealthScoring(builder.Configuration);
 services.AddAtm360StatusDerivation(builder.Configuration);
 // Phase 9C: the status projection engine replaces the Phase 16 sweep. Enabling both is refused at startup.
 services.AddSingleton<Atm360.StatusProjection.IStatusChangeSink, HubStatusSink>();
+services.AddSingleton<Atm360.Health.Engine.IHealthChangeSink, HubHealthSink>();
 Atm360.StatusProjection.ServiceCollectionExtensions.AddAtm360StatusProjection(services, builder.Configuration);
 
 // Phase 14 analytics settings (thresholds for forecasts, failures and capacity); invalid values stop the API at startup.
@@ -248,6 +249,7 @@ if (apiOptions.Features.Api)
 {
     var read = v1.MapGroup(string.Empty).RequireAuthorization(Policies.Viewer);
     read.MapReadEndpoints();
+    read.MapFleetMonitoringEndpoints();
     read.MapAlertEndpoints();
     read.MapHostReadEndpoints();
     read.MapAnalyticsReadEndpoints();

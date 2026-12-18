@@ -482,3 +482,21 @@ public sealed class CashAttentionRow
 
     public DateTime ObservedUtc { get; set; }
 }
+
+/// <summary>evt.QuarantinedEvents: events rejected by ingestion validation. Metadata only; the payload is never stored. Read-only for the API.</summary>
+public sealed class QuarantinedEvent
+{
+    public long QuarantineId { get; set; }
+
+    public DateTime ReceivedUtc { get; set; }
+
+    public int? AtmId { get; set; }
+
+    public Guid? EventId { get; set; }
+
+    public string ReasonCode { get; set; } = string.Empty;
+
+    public string? Details { get; set; }
+
+    public int? PayloadLength { get; set; }
+}

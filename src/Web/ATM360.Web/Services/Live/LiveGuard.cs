@@ -13,6 +13,8 @@ public sealed class LiveGuard(TimeProvider time, int capacity = 5000, int maxFut
     private readonly Queue<Guid> _order = new();
     private readonly Dictionary<string, DateTimeOffset> _status = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<Guid, (DateTimeOffset LastSeen, string ETag)> _alerts = [];
+    private readonly Dictionary<string, DateTimeOffset> _heartbeat = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTimeOffset> _health = new(StringComparer.OrdinalIgnoreCase);
 
     public int Rejected { get; private set; }
 
@@ -53,6 +55,27 @@ public sealed class LiveGuard(TimeProvider time, int capacity = 5000, int maxFut
         }
     }
 
+    /// <summary>A heartbeat is shown only if it is newer than the last one shown for that terminal and its time is plausible.</summary>
+    public bool AcceptHeartbeat(HeartbeatSeenDto h) => AcceptNewer(_heartbeat, h.TerminalId, h.SeenUtc);
+
+    /// <summary>The scorer's calculation time orders health pushes; an older or repeated calculation is dropped.</summary>
+    public bool AcceptHealth(HealthChangedDto h) => AcceptNewer(_health, h.TerminalId, h.CalculatedUtc);
+
+    private bool AcceptNewer(Dictionary<string, DateTimeOffset> map, string terminalId, DateTimeOffset at)
+    {
+        lock (_gate)
+        {
+            if (!Plausible(at) || (map.TryGetValue(terminalId, out var last) && at <= last))
+            {
+                Rejected++;
+                return false;
+            }
+
+            map[terminalId] = at;
+            return true;
+        }
+    }
+
     public bool AcceptAlert(AlertDto a)
     {
         lock (_gate)
@@ -81,6 +104,8 @@ public sealed class LiveGuard(TimeProvider time, int capacity = 5000, int maxFut
         {
             _status.Clear();
             _alerts.Clear();
+            _heartbeat.Clear();
+            _health.Clear();
         }
     }
 }

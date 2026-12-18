@@ -29,7 +29,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $stage 'docs\web') | Out-Nu
 Copy-Item (Join-Path $repo 'docs\web\*.md') (Join-Path $stage 'docs\web')
 Copy-Item (Join-Path $PSScriptRoot 'docs\README-INSTALL.md') $stage
 Copy-Item (Join-Path $PSScriptRoot 'VERSION') $stage
-Copy-Item (Join-Path $PSScriptRoot 'Run-ATM360Web.ps1'), (Join-Path $PSScriptRoot 'Run-ATM360Web.cmd') $stage
+Copy-Item (Join-Path $PSScriptRoot 'Run-ATM360Web.ps1'), (Join-Path $PSScriptRoot 'Run-ATM360Web.cmd'), (Join-Path $PSScriptRoot 'Setup-ATM360Web-IIS.cmd') $stage
 
 # Secret scan: no key, certificate, token or password file may be in the package.
 $bad = Get-ChildItem $stage -Recurse -File | Where-Object { $_.Extension -in '.pfx', '.key', '.pem', '.p12' -or ($_.Extension -ne '.dll' -and $_.Name -match '(?i)password|secret|token') }

@@ -34,6 +34,8 @@ public sealed class Atm360DbContext(DbContextOptions<Atm360DbContext> options) :
 
     public DbSet<HardwareEvent> Events => Set<HardwareEvent>();
 
+    public DbSet<QuarantinedEvent> QuarantinedEvents => Set<QuarantinedEvent>();
+
     public DbSet<Alert> Alerts => Set<Alert>();
 
     public DbSet<AlertHistoryEntry> AlertHistory => Set<AlertHistoryEntry>();
@@ -126,6 +128,14 @@ public sealed class Atm360DbContext(DbContextOptions<Atm360DbContext> options) :
         {
             e.ToTable("CashLevelHistory", "core");
             e.HasKey(x => new { x.ObservedUtc, x.CassetteId });
+        });
+
+        b.Entity<QuarantinedEvent>(e =>
+        {
+            e.ToTable("QuarantinedEvents", "evt");
+            e.HasKey(x => x.QuarantineId);
+            e.Property(x => x.ReasonCode).HasMaxLength(40).IsUnicode(false);
+            e.Property(x => x.Details).HasMaxLength(500);
         });
 
         b.Entity<Heartbeat>(e =>

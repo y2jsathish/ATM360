@@ -1,0 +1,17 @@
+<MudTh>
+    <button type="button" class="sort-header" aria-label="@($"Sort by {Label}")" @onclick="() => OnSort.InvokeAsync(Field)">
+        @Label
+        @if (string.Equals(Current, Field, StringComparison.OrdinalIgnoreCase))
+        {
+            <MudIcon Icon="@(Descending ? Icons.Material.Filled.ArrowDownward : Icons.Material.Filled.ArrowUpward)" Size="Size.Small" />
+        }
+    </button>
+</MudTh>
+
+@code {
+    [Parameter, EditorRequired] public string Field { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string? Current { get; set; }
+    [Parameter] public bool Descending { get; set; }
+    [Parameter] public EventCallback<string> OnSort { get; set; }
+}
