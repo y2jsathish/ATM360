@@ -10,13 +10,13 @@ Status of this guide: written from the code, not from a lab run. No step below h
 |---|---|---|---|
 | Allow-listed diagnostics (`diag.hostname`, `diag.ipconfig`, `diag.systeminfo`, `diag.sc.query`, `diag.wmi`, `diag.processes`) | Built and unit-tested | `RemoteOperations:Enabled` and the type in `RemoteOperations:EnabledCommandTypes` | Run once on the lab ATM (Windows executables never ran in CI) |
 | Remote Operations and Operation History pages | Built | Appear with `RemoteOperations:Enabled` | None |
-| File transfer engine (chunks, hash, resume, throttle, approved roots) | Library only | Not reachable | HTTPS endpoints, SQL store, `file.pull` and `file.push` commands |
+| `file.pull` and `file.push` | Built, unit-tested | Server: `FileTransfer:Enabled`, `FileTransfer:StorePath`, and for push `FileTransfer:OutboundPath`. ATM: `RemoteOperations:Agent:FileTransfer` roots, with `AllowWrite` on a root for push. Add the types to `RemoteOperations:EnabledCommandTypes` | Run on the lab ATM with a test file; apply script 32 |
 | EJ collection (agent) | Built | `RemoteOperations:Agent:Ej:Enabled` | Vendor folder, pattern and record marker; compliance review |
 | EJ ingest (server) | Built | `Ej:Enabled` (needs `RemoteOperations:Enabled`) | `Ej:StorePath`, DPAPI key file, script 35 |
 | EJ collection status page | Built | Appears with `Ej:Enabled` | Supervisor role |
 | Hardware reset | Framework and simulation only | Not in the catalogue | Specialist approval and lab test |
 | Reboot | State machine only | Not in the catalogue | Lab procedure approval, wiring |
-| Service restart | Phase 17 behaviour, unchanged | Existing service map | Dependency and window checks not added |
+| Service restart | Phase 17 behaviour plus window and dependent checks | Existing service map; optional `Services:MaintenanceWindows` | Windows dependent lookup unverified |
 
 ## 2. Install order
 
