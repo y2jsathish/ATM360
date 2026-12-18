@@ -36,6 +36,18 @@ public sealed class TransportOptions
     /// <summary>How often cash levels are reported (Phase 14). The server keeps one history point per cassette at most every 10 minutes whatever this is.</summary>
     public TimeSpan CashReportInterval { get; set; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// Publish the cash units of cash-in modules (CIM) to POST /api/v1/ingest/cash-units. Off by default: agent 0.3.x never published them, and the server, the lab database
+    /// and the portal should be updated first. Reads nothing new from the device (the CIM units are already read for status); sends no command.
+    /// </summary>
+    public bool PublishCashAcceptorUnits { get; set; }
+
+    /// <summary>
+    /// Label cash reports with source "Live" (the agent read them from the hardware). Off by default: a server without db/34_CashProvenance.sql answers 503 to a report that
+    /// carries a source. Turn it on after that script has been applied. Applies to both the dispenser/recycler levels and the CIM units.
+    /// </summary>
+    public bool SendCashSource { get; set; }
+
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     public TimeSpan BackoffInitial { get; set; } = TimeSpan.FromSeconds(1);

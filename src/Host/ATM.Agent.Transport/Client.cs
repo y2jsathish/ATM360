@@ -30,7 +30,7 @@ public interface IIngestClient
     Task<HeartbeatSendResult> SendHeartbeatAsync(HeartbeatRequest request, CancellationToken ct);
 }
 
-public sealed class HttpIngestClient(HttpClient http) : IIngestClient, IHostSnapshotClient, ICashLevelClient
+public sealed class HttpIngestClient(HttpClient http) : IIngestClient, IHostSnapshotClient, ICashLevelClient, ICashAcceptorClient
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -102,7 +102,25 @@ public sealed class HttpIngestClient(HttpClient http) : IIngestClient, IHostSnap
     {
         try
         {
-            using var res = await http.PostAsJsonAsync("api/v1/ingest/cash", new CashLevelReportRequest { TerminalId = terminalId, ObservedUtc = report.ObservedUtc, Units = [.. report.Units] }, Json, ct);
+            using var res = await http.PostAsJsonAsync("api/v1/ingest/cash", new CashLevelReportRequest { TerminalId = terminalId, ObservedUtc = report.ObservedUtc, Units = [.. report.Units], Source = report.Source }, Json, ct);
+            if (res.IsSuccessStatusCode)
+            {
+                return new HostSnapshotSendResult(true);
+            }
+
+            return new HostSnapshotSendResult(false, Permanent: res.StatusCode == HttpStatusCode.BadRequest, Message: $"{(int)res.StatusCode} {res.ReasonPhrase}");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or NotSupportedException && !ct.IsCancellationRequested)
+        {
+            return new HostSnapshotSendResult(false, Message: ex.GetBaseException().Message);
+        }
+    }
+
+    public async Task<HostSnapshotSendResult> SendCashAcceptorUnitsAsync(string terminalId, CashAcceptorReport report, CancellationToken ct)
+    {
+        try
+        {
+            using var res = await http.PostAsJsonAsync("api/v1/ingest/cash-units", new CashAcceptorSnapshotRequest { TerminalId = terminalId, ObservedUtc = report.ObservedUtc, Units = [.. report.Units], Source = report.Source }, Json, ct);
             if (res.IsSuccessStatusCode)
             {
                 return new HostSnapshotSendResult(true);

@@ -217,6 +217,7 @@ public static class AgentComposition
 
         // 3d. cash levels for the forecasts (Phase 14): offered to the transport, which sends them only when it is enabled.
         services.AddSingleton<Atm360.Agent.Transport.ICashLevelSource, CashLevelSource>();
+        services.AddSingleton<Atm360.Agent.Transport.ICashAcceptorSource, CashAcceptorSource>();
 
         // 3e. remote operations (Phase 17, off unless RemoteOperations:Agent:Enabled): read-only diagnostics commands from the server, verified and run here.
         services.AddSingleton<Atm360.Diagnostics.ISnapshotSource, AgentSnapshotSource>();
