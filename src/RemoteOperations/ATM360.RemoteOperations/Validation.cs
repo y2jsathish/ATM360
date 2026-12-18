@@ -92,6 +92,9 @@ public sealed class CommandValidator(CommandCatalogue catalogue, RemoteOperation
                 case ParamKind.Boolean when value is not ("true" or "false"):
                     yield return $"Parameter '{name}' must be true or false.";
                     break;
+                case ParamKind.Sha256 when value.Length != 64 || !value.All(Uri.IsHexDigit):
+                    yield return $"Parameter '{name}' must be a SHA-256 as 64 hexadecimal characters.";
+                    break;
                 case ParamKind.FileName when !PathPolicy.IsSafeTransferName(value, out _, out _):
                     yield return $"Parameter '{name}' must be RootId/relative/path inside an approved folder.";
                     break;

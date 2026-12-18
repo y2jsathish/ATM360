@@ -147,3 +147,122 @@ public class HttpUploadChannelTests
         Assert.False((await Chan(new H(_ => new HttpResponseMessage(HttpStatusCode.UnprocessableEntity))).CompleteAsync(id, default)).Ok);
     }
 }
+
+public class FilePushHandlerTests
+{
+    private sealed class Source(byte[] data, string? reportedHash = null) : IPushSource
+    {
+        public bool? Done { get; private set; }
+
+        public string? DoneError { get; private set; }
+
+        public Task<PushInfo> InfoAsync(Guid id, CancellationToken ct) => Task.FromResult(new PushInfo(data.Length, reportedHash ?? Hex.Sha256(data)));
+
+        public Task<ReadOnlyMemory<byte>> GetChunkAsync(Guid id, long offset, int length, CancellationToken ct) => Task.FromResult<ReadOnlyMemory<byte>>(data.AsMemory((int)offset, (int)Math.Min(length, data.Length - offset)));
+
+        public Task DoneAsync(Guid id, bool ok, string? error, CancellationToken ct)
+        {
+            Done = ok;
+            DoneError = error;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class Space : IDiskSpace
+    {
+        public long FreeBytes(string path) => long.MaxValue;
+    }
+
+    private static FilePushHandler Make(Fixture f, Source src, bool allowWrite = true, bool allowOverwriteRoot = false)
+    {
+        var policy = new TransferPolicy([new TransferRoot("Config", f.Atm, true, allowWrite, 5_000_000, allowOverwriteRoot)], 0, new Space());
+        return new FilePushHandler(new TransferRunner(policy, new TransferOptions { ChunkSize = 1024, MaxAttempts = 1, Delay = (_, _) => Task.CompletedTask }), src);
+    }
+
+    private static HandlerContext Ctx(string name, string sha) => new(Guid.NewGuid(), Guid.NewGuid(), "DN200V-LAB01", new Dictionary<string, string> { ["name"] = name, ["source"] = "Outbound/x", ["sha256"] = sha });
+
+    private static byte[] Data()
+    {
+        var d = new byte[3000];
+        Random.Shared.NextBytes(d);
+        return d;
+    }
+
+    [Fact]
+    public async Task A_new_file_with_the_approved_hash_is_written_and_reported_done()
+    {
+        using var f = new Fixture();
+        var d = Data();
+        var src = new Source(d);
+        var r = await Make(f, src).HandleAsync(Ctx("Config/new.json", Hex.Sha256(d)), default);
+        Assert.True(r.Success, r.Error);
+        Assert.Equal(d, await File.ReadAllBytesAsync(Path.Combine(f.Atm, "new.json")));
+        Assert.True(src.Done);
+    }
+
+    [Fact]
+    public async Task A_server_file_that_does_not_hash_to_the_approved_value_writes_nothing()
+    {
+        using var f = new Fixture();
+        var d = Data();
+        var src = new Source(d);
+        var r = await Make(f, src).HandleAsync(Ctx("Config/new.json", new string('0', 64)), default);
+        Assert.False(r.Success);
+        Assert.False(File.Exists(Path.Combine(f.Atm, "new.json")));
+        Assert.False(src.Done);
+    }
+
+    [Fact]
+    public async Task Bytes_that_differ_from_the_hash_the_server_claimed_are_discarded()
+    {
+        using var f = new Fixture();
+        var d = Data();
+        var claimed = Hex.Sha256(new byte[3000]);
+        var r = await Make(f, new Source(d, claimed)).HandleAsync(Ctx("Config/new.json", claimed), default);
+        Assert.False(r.Success);
+        Assert.False(File.Exists(Path.Combine(f.Atm, "new.json")));
+    }
+
+    [Fact]
+    public async Task An_existing_file_is_never_overwritten_even_when_the_root_allows_overwrite()
+    {
+        using var f = new Fixture();
+        var path = Path.Combine(f.Atm, "keep.json");
+        await File.WriteAllTextAsync(path, "original");
+        var d = Data();
+        var r = await Make(f, new Source(d), allowOverwriteRoot: true).HandleAsync(Ctx("Config/keep.json", Hex.Sha256(d)), default);
+        Assert.False(r.Success);
+        Assert.Equal("original", await File.ReadAllTextAsync(path));
+    }
+
+    [Theory]
+    [InlineData("Config/run.exe")]
+    [InlineData("Config/x.ps1")]
+    [InlineData("Config/x.bat")]
+    public async Task Executable_and_script_files_are_refused(string name)
+    {
+        using var f = new Fixture();
+        var d = Data();
+        Assert.False((await Make(f, new Source(d)).HandleAsync(Ctx(name, Hex.Sha256(d)), default)).Success);
+        Assert.Empty(Directory.GetFiles(f.Atm));
+    }
+
+    [Fact]
+    public async Task A_folder_that_does_not_allow_writing_refuses_the_push()
+    {
+        using var f = new Fixture();
+        var d = Data();
+        Assert.False((await Make(f, new Source(d), allowWrite: false).HandleAsync(Ctx("Config/new.json", Hex.Sha256(d)), default)).Success);
+        Assert.Empty(Directory.GetFiles(f.Atm));
+    }
+
+    [Fact]
+    public async Task An_unknown_folder_or_a_traversal_name_is_refused()
+    {
+        using var f = new Fixture();
+        var d = Data();
+        var h = Make(f, new Source(d));
+        Assert.False((await h.HandleAsync(Ctx("Other/new.json", Hex.Sha256(d)), default)).Success);
+        Assert.False((await h.HandleAsync(Ctx("Config/../new.json", Hex.Sha256(d)), default)).Success);
+    }
+}

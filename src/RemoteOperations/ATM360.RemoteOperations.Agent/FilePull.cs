@@ -16,9 +16,12 @@ public sealed class TransferRootOptions
     public string Path { get; set; } = string.Empty;
 
     public int MaxFileMegabytes { get; set; } = 50;
+
+    /// <summary>Lets <c>file.push</c> write new files here. Off unless the site turns it on for this folder. Overwriting and executable file types are never allowed by this agent.</summary>
+    public bool AllowWrite { get; set; }
 }
 
-/// <summary>Configuration section "RemoteOperations:Agent:FileTransfer". Off by default. Reading only: this agent has no setting that lets the server write files here.</summary>
+/// <summary>Configuration section "RemoteOperations:Agent:FileTransfer". Off by default. A folder is read-only unless the site sets AllowWrite on it, and even then <c>file.push</c> only creates new, non-executable files.</summary>
 public sealed class FileTransferAgentOptions
 {
     public const string SectionName = "RemoteOperations:Agent:FileTransfer";
@@ -113,6 +116,105 @@ public sealed class FilePullHandler(TransferRunner runner, IUploadChannel channe
     }
 }
 
+/// <summary>What the agent needs from the server for a push: the size and hash of the library file, and its bytes.</summary>
+public interface IPushSource : IDownloadChannel
+{
+    Task<PushInfo> InfoAsync(Guid transferId, CancellationToken ct);
+
+    Task DoneAsync(Guid transferId, bool ok, string? error, CancellationToken ct);
+}
+
+public sealed record PushInfo(long Size, string Sha256);
+
+public sealed class HttpPushSource(Func<HttpClient?> http) : IPushSource
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private HttpClient Client() => http() ?? throw new HttpRequestException("The server connection is not available.");
+
+    public async Task<PushInfo> InfoAsync(Guid transferId, CancellationToken ct)
+    {
+        using var res = await Client().GetAsync($"api/v1/ingest/transfers/{transferId}/info", ct);
+        Check(res);
+        return await res.Content.ReadFromJsonAsync<PushInfo>(Json, ct) ?? throw new HttpRequestException("The server sent no file information.");
+    }
+
+    public async Task<ReadOnlyMemory<byte>> GetChunkAsync(Guid transferId, long offset, int length, CancellationToken ct)
+    {
+        using var res = await Client().GetAsync($"api/v1/ingest/transfers/{transferId}/data?offset={offset}&length={length}", ct);
+        Check(res);
+        return await res.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    public async Task DoneAsync(Guid transferId, bool ok, string? error, CancellationToken ct)
+    {
+        using var res = await Client().PostAsJsonAsync($"api/v1/ingest/transfers/{transferId}/done", new { ok, error }, Json, ct);
+        Check(res);
+    }
+
+    private static void Check(HttpResponseMessage r)
+    {
+        if (r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.Conflict or HttpStatusCode.RequestEntityTooLarge) { throw new InvalidOperationException($"The server refused the transfer: {(int)r.StatusCode}."); }
+        if (!r.IsSuccessStatusCode) { throw new HttpRequestException($"The server answered {(int)r.StatusCode}."); }
+    }
+}
+
+/// <summary>
+/// <c>file.push</c>: writes one new file into an approved folder. The rules are fixed here and are not parameters: no overwrite, no executable or script file types, the folder must allow
+/// writing in this agent's own policy, and the content must hash to exactly the SHA-256 the approvers saw. The server's file is checked against that hash before the first byte is sent.
+/// </summary>
+public sealed class FilePushHandler(TransferRunner runner, IPushSource source) : ICommandHandler
+{
+    public string CommandType => "file.push";
+
+    public async Task<HandlerResult> HandleAsync(HandlerContext context, CancellationToken ct)
+    {
+        if (!PathPolicy.IsSafeTransferName(context.Parameters.GetValueOrDefault("name"), out var rootId, out var relative))
+        {
+            return new HandlerResult(false, Error: "The target file name is not acceptable.");
+        }
+
+        var approved = context.Parameters.GetValueOrDefault("sha256", string.Empty).ToLowerInvariant();
+        if (approved.Length != 64 || !approved.All(Uri.IsHexDigit))
+        {
+            return new HandlerResult(false, Error: "The approved hash is missing or not valid.");
+        }
+
+        PushInfo info;
+        try
+        {
+            info = await source.InfoAsync(context.CommandId, ct);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+        {
+            return new HandlerResult(false, Error: "The server could not provide the file: " + ex.Message);
+        }
+
+        if (!string.Equals(info.Sha256, approved, StringComparison.OrdinalIgnoreCase))
+        {
+            return await Fail(context.CommandId, "The server's file does not match the approved hash. Nothing was written.", ct);
+        }
+
+        var o = await runner.DownloadAsync(context.CommandId, rootId, relative, info.Size, approved, false, false, source, null, ct);
+        await Report(context.CommandId, o.Ok, o.Error, ct);
+        return o.Ok
+            ? new HandlerResult(true, $"Wrote {o.BytesSent:N0} bytes to {rootId}. Verified by SHA-256 against the approved hash.")
+            : new HandlerResult(false, Error: o.Error ?? "The transfer failed.");
+    }
+
+    private async Task<HandlerResult> Fail(Guid id, string error, CancellationToken ct)
+    {
+        await Report(id, false, error, ct);
+        return new HandlerResult(false, Error: error);
+    }
+
+    private async Task Report(Guid id, bool ok, string? error, CancellationToken ct)
+    {
+        try { await source.DoneAsync(id, ok, error, ct); }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException) { /* the command result still reports the outcome */ }
+    }
+}
+
 public static class FilePullRegistration
 {
     internal static bool Add(IServiceCollection services, IConfiguration configuration)
@@ -123,10 +225,16 @@ public static class FilePullRegistration
         var errors = o.Validate();
         if (errors.Count > 0) { throw new InvalidOperationException("Invalid RemoteOperations:Agent:FileTransfer configuration: " + string.Join(" ", errors)); }
 
-        services.AddSingleton(new TransferPolicy(o.Roots.Select(r => new TransferRoot(r.RootId, r.Path, AllowRead: true, AllowWrite: false, r.MaxFileMegabytes * 1024L * 1024))));
+        services.AddSingleton(new TransferPolicy(o.Roots.Select(r => new TransferRoot(r.RootId, r.Path, AllowRead: true, AllowWrite: r.AllowWrite, r.MaxFileMegabytes * 1024L * 1024))));
         services.AddSingleton(sp => new TransferRunner(sp.GetRequiredService<TransferPolicy>(), new TransferOptions { ChunkSize = o.ChunkKilobytes * 1024, BytesPerSecond = o.BytesPerSecond, Time = sp.GetRequiredService<TimeProvider>() }));
         services.AddSingleton<IUploadChannel>(sp => new HttpUploadChannel(() => sp.GetRequiredService<AgentConnection>().Http));
         services.AddSingleton<ICommandHandler>(sp => new FilePullHandler(sp.GetRequiredService<TransferRunner>(), sp.GetRequiredService<IUploadChannel>()));
+        if (o.Roots.Any(r => r.AllowWrite))
+        {
+            services.AddSingleton<IPushSource>(sp => new HttpPushSource(() => sp.GetRequiredService<AgentConnection>().Http));
+            services.AddSingleton<ICommandHandler>(sp => new FilePushHandler(sp.GetRequiredService<TransferRunner>(), sp.GetRequiredService<IPushSource>()));
+        }
+
         return true;
     }
 }
