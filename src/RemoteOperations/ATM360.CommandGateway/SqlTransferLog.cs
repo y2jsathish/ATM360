@@ -70,7 +70,11 @@ public sealed class SqlTransferLog(string connectionString) : ITransferLog
             p.Add(new SqlParameter("@idle", idleSince.UtcDateTime));
         }, ct);
 
-    public async Task<IReadOnlyList<TransferRecord>> ListAsync(string? terminalId, int take, CancellationToken ct)
+    public Task<IReadOnlyList<TransferRecord>> ListAsync(string? terminalId, int take, CancellationToken ct) => QueryAsync(terminalId, null, take, ct);
+
+    public async Task<TransferRecord?> GetAsync(Guid transferId, CancellationToken ct) => (await QueryAsync(null, transferId, 1, ct)).FirstOrDefault();
+
+    private async Task<IReadOnlyList<TransferRecord>> QueryAsync(string? terminalId, Guid? transferId, int take, CancellationToken ct)
     {
         await using var c = new SqlConnection(connectionString);
         await c.OpenAsync(ct);
@@ -78,11 +82,12 @@ public sealed class SqlTransferLog(string connectionString) : ITransferLog
         cmd.CommandText = """
             SELECT TOP (@take) f.TransferId, f.CommandId, f.AtmId, a.TerminalId, f.Direction, f.RootId, f.RelativeName, f.SizeBytes, f.ChunkSize, f.ConfirmedOffset, f.Sha256, f.State, f.Attempts, f.StartedUtc, f.UpdatedUtc, f.CompletedUtc, f.Error
             FROM ops.FileTransfer f JOIN core.ATM a ON a.AtmId = f.AtmId
-            WHERE (@t IS NULL OR a.TerminalId = @t)
+            WHERE (@t IS NULL OR a.TerminalId = @t) AND (@id IS NULL OR f.TransferId = @id)
             ORDER BY f.StartedUtc DESC
             """;
         cmd.Parameters.Add(new SqlParameter("@take", Math.Clamp(take, 1, 500)));
         cmd.Parameters.Add(new SqlParameter("@t", (object?)terminalId ?? DBNull.Value));
+        cmd.Parameters.Add(new SqlParameter("@id", transferId is null ? DBNull.Value : transferId.Value));
         var list = new List<TransferRecord>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))

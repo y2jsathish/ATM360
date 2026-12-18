@@ -65,7 +65,7 @@ public static class TransferEndpoints
         api.MapGet("/operations/transfers/{id:guid}/download", async (Guid id, HttpContext h, ITransferLog log, TransferHost host, IDeviceDirectory devices, ICommandAuditService audit, IOptions<ApiOptions> opt, CancellationToken ct) =>
         {
             var who = OperationsEndpoints.Identity(h, opt.Value.Auth);
-            var t = (await log.ListAsync(null, 1000, ct)).FirstOrDefault(r => r.TransferId == id);
+            var t = await log.GetAsync(id, ct);
             var target = t is null ? null : await devices.FindByTerminalAsync(t.TerminalId, ct);
             if (t is null || t.Direction != TransferDirection.AtmToServer || t.State != TransferState.Completed || target is null || !who.InScope(target.Region, target.Vendor)) { return ReadEndpoints.NotFound(); }
             var path = host.PathFor(id);

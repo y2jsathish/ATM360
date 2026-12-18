@@ -18,7 +18,7 @@ public sealed class PushLibrary(string folder, long maxBytes)
 
     public static bool IsAcceptableName(string name) =>
         name.Length is > 0 and <= 150
-        && name.IndexOfAny(['/', '\\', ':']) < 0
+        && name.IndexOfAny(['/', '\\', ':', '%']) < 0
         && PathPolicy.IsSafeTransferName("Outbound/" + name, out _, out var rel) && rel == name
         && !PathPolicy.IsExecutable(name)
         && !name.EndsWith(".upload", StringComparison.OrdinalIgnoreCase);
