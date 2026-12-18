@@ -4,6 +4,19 @@ Package: `ATM360-Web-DEV.zip`, version in `VERSION`. Target: the same Windows Se
 
 **Status of these instructions:** the scripts were written and parsed but have **not been executed on Windows**. Treat the first run as a test on a throw-away VM, and always run `-DryRun` first.
 
+## Quick start (no install)
+
+To just try the portal: unzip, make sure the ASP.NET Core 10 runtime is installed, then double-click `Run-ATM360Web.cmd` (or run `Run-ATM360Web.ps1 -CaFile <dev-ca.crt>`). It asks for a DEV token (or reads `$env:ATM360_TOKEN` / `-TokenFile`), uses the server certificate already in the machine store, and serves `https://<host>:5003/` in that console until Ctrl+C. It installs nothing and changes no service, certificate, firewall or registry setting. Not executed on Windows by its author; read the script first.
+
+## Host in IIS instead of a Windows service
+
+`scripts\Install-ATM360WebIIS.ps1` creates its own application pool and site `ATM360-Web` (HTTPS on port 5003, in-process). Prerequisites: IIS with the WebSocket Protocol feature, the .NET 10 Hosting Bundle, a server certificate for the host name. It does not change other sites, the existing ATM360 services, the database or any certificate. Run `-DryRun` first.
+
+```powershell
+.\Install-ATM360WebIIS.ps1 -HostName desktop-8fpju0l -ApiBaseUrl https://desktop-8fpju0l:5002/ -CaFile C:\ATM360\certs\dev-ca.crt -DevTokenFile C:\ATM360\certs\dev-token.txt -DryRun
+```
+Then without `-DryRun`. Undo: `-Rollback` (previous release) or `-Remove` (site and pool; files kept). Use either the IIS script or the Windows-service installer, not both on the same port. Written but not executed on Windows.
+
 ## What gets installed
 
 | Item | Value |
