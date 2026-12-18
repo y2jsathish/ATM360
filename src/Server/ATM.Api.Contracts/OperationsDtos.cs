@@ -22,3 +22,6 @@ public sealed record TransferDto(Guid TransferId, Guid CommandId, string Termina
 
 /// <summary>A file in the push library: what <c>file.push</c> may send. The hash is what the approver signs off on.</summary>
 public sealed record LibraryFileDto(string Name, long SizeBytes, string Sha256, DateTimeOffset ModifiedUtc);
+
+/// <summary>Request for journal content. The reason is recorded in the access audit. A range is by batch sequence, at most 5000 batches.</summary>
+public sealed record EjDownloadRequest(string TerminalId, string RootId, string SourceFileName, long FromSequence, long ToSequence, string Reason);

@@ -27,6 +27,34 @@ public sealed class SqlEjBatchIndex(string connectionString) : IEjBatchIndex
         return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
     }
 
+    public async Task<IReadOnlyList<EjStoredBatch>> ListAsync(string terminalId, EjSource source, long fromSequence, long toSequence, int take, CancellationToken ct)
+    {
+        await using var c = new SqlConnection(connectionString);
+        await c.OpenAsync(ct);
+        await using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT TOP (@take) b.Epoch, b.Sequence, b.StartOffset, b.EndOffset, b.Sha256, b.Masked, b.BlobId, b.KeyId, b.ReceivedUtc
+            FROM ej.Batch b JOIN core.ATM a ON a.AtmId = b.AtmId
+            WHERE a.TerminalId = @t AND b.RootId = @r AND b.SourceFileName = @f AND b.Sequence BETWEEN @from AND @to
+            ORDER BY b.Sequence
+            """;
+        cmd.Parameters.Add(new SqlParameter("@take", Math.Clamp(take, 1, 10000)));
+        cmd.Parameters.Add(new SqlParameter("@t", terminalId));
+        cmd.Parameters.Add(new SqlParameter("@r", source.RootId));
+        cmd.Parameters.Add(new SqlParameter("@f", source.Name));
+        cmd.Parameters.Add(new SqlParameter("@from", fromSequence));
+        cmd.Parameters.Add(new SqlParameter("@to", toSequence));
+        var list = new List<EjStoredBatch>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            list.Add(new EjStoredBatch(terminalId, source, r.GetInt64(0), r.GetInt64(1), r.GetInt64(2), r.GetInt64(3), r.GetString(4).Trim(), r.GetBoolean(5), r.GetString(6), r.GetString(7),
+                new DateTimeOffset(DateTime.SpecifyKind(r.GetDateTime(8), DateTimeKind.Utc))));
+        }
+
+        return list;
+    }
+
     public async Task<bool> TryAddAsync(EjStoredBatch b, bool gapBefore, CancellationToken ct)
     {
         await using var c = new SqlConnection(connectionString);
@@ -87,5 +115,44 @@ public sealed class SqlEjCatalog(string connectionString) : IEjCatalog
         }
 
         return list;
+    }
+}
+
+/// <summary>
+/// ej.AccessAudit through ej.usp_AppendAccessAudit. NOT VERIFIED against a SQL Server in this repository's build environment. The procedure appends only when the
+/// sequence is the next one and the previous hash matches the head, so two writers cannot both take a sequence.
+/// </summary>
+public sealed class SqlEjAccessSink(string connectionString) : IEjAccessSink
+{
+    public async Task<(long Seq, string RowHash)?> HeadAsync(CancellationToken ct)
+    {
+        await using var c = new SqlConnection(connectionString);
+        await c.OpenAsync(ct);
+        await using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT TOP (1) Seq, RowHash FROM ej.AccessAudit ORDER BY Seq DESC";
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        return await r.ReadAsync(ct) ? (r.GetInt64(0), r.GetString(1).Trim()) : null;
+    }
+
+    public async Task<bool> TryAppendAsync(EjAccessRow row, CancellationToken ct)
+    {
+        await using var c = new SqlConnection(connectionString);
+        await c.OpenAsync(ct);
+        await using var cmd = c.CreateCommand();
+        cmd.CommandText = "ej.usp_AppendAccessAudit";
+        cmd.CommandType = System.Data.CommandType.StoredProcedure;
+        cmd.Parameters.Add(new SqlParameter("@Seq", row.Seq));
+        cmd.Parameters.Add(new SqlParameter("@AtUtc", row.AtUtc.UtcDateTime));
+        cmd.Parameters.Add(new SqlParameter("@Actor", row.Entry.Actor));
+        cmd.Parameters.Add(new SqlParameter("@Action", row.Entry.Action));
+        cmd.Parameters.Add(new SqlParameter("@AtmId", (object?)row.Entry.AtmId ?? DBNull.Value));
+        cmd.Parameters.Add(new SqlParameter("@Reason", (object?)row.Entry.Reason ?? DBNull.Value));
+        cmd.Parameters.Add(new SqlParameter("@SourceIp", (object?)row.Entry.SourceIp ?? DBNull.Value));
+        cmd.Parameters.Add(new SqlParameter("@PreviousHash", row.PreviousHash));
+        cmd.Parameters.Add(new SqlParameter("@RowHash", row.RowHash));
+        var appended = new SqlParameter("@Appended", System.Data.SqlDbType.Bit) { Direction = System.Data.ParameterDirection.Output };
+        cmd.Parameters.Add(appended);
+        await cmd.ExecuteNonQueryAsync(ct);
+        return appended.Value is true;
     }
 }

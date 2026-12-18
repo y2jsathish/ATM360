@@ -104,6 +104,9 @@ public interface IEjBatchIndex
 
     /// <summary>False when that sequence is already stored (a duplicate), true when it was added. Unknown terminals throw.</summary>
     Task<bool> TryAddAsync(EjStoredBatch batch, bool gapBefore, CancellationToken ct);
+
+    /// <summary>Batches of one source with <paramref name="fromSequence"/> &lt;= sequence &lt;= <paramref name="toSequence"/>, oldest first, at most <paramref name="take"/>.</summary>
+    Task<IReadOnlyList<EjStoredBatch>> ListAsync(string terminalId, EjSource source, long fromSequence, long toSequence, int take, CancellationToken ct);
 }
 
 /// <summary>One collected journal source as the portal sees it. Counts and times only; never content, never a path.</summary>
@@ -117,7 +120,16 @@ public interface IEjCatalog
 public sealed class InMemoryEjBatchIndex : IEjBatchIndex
 {
     private readonly Dictionary<string, long> _last = [];
+    private readonly List<EjStoredBatch> _batches = [];
     private readonly Lock _gate = new();
+
+    public Task<IReadOnlyList<EjStoredBatch>> ListAsync(string terminalId, EjSource source, long fromSequence, long toSequence, int take, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<EjStoredBatch>>([.. _batches.Where(b => b.TerminalId == terminalId && b.Source.Key == source.Key && b.Sequence >= fromSequence && b.Sequence <= toSequence).OrderBy(b => b.Sequence).Take(take)]);
+        }
+    }
 
     public Task<long> LastSequenceAsync(string terminalId, EjSource source, CancellationToken ct)
     {
@@ -131,6 +143,7 @@ public sealed class InMemoryEjBatchIndex : IEjBatchIndex
             var k = b.TerminalId + "|" + b.Source.Key;
             if (_last.GetValueOrDefault(k) >= b.Sequence) { return Task.FromResult(false); }
             _last[k] = b.Sequence;
+            _batches.Add(b);
             return Task.FromResult(true);
         }
     }
