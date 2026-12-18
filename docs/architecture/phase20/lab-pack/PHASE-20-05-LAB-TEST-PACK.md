@@ -19,7 +19,7 @@ Files in `files/`: `pull-test.log`, `push-test.txt`, `ej-block-1.txt`, `ej-block
 | 3 / 4 `ej-append --block 1` / `--block 2` | Appends the test EJ block to `EJ\TEST.jrn` | L14, L16 |
 | 5 `check-files --root C:\ATM360Lab` | Checks the pull source, the pushed file's content and hash, leftover `.part` files, the journal | L07, L11, L12, L17 |
 | 6 `scan-logs <folder>...` | Searches log folders for the test text and `4111`; any hit is a FAIL | L20 |
-| 7 `api --url https://<server>:<port>` (token in `ATM360_LAB_TOKEN`) | Reads the catalogue (no reset, reboot or shell type), both audit chains, the push library, transfers and EJ sources | L02, L05, L20 |
+| 7 `api --url https://<server>:<port>` (token in `ATM360_LAB_TOKEN`) | Reads the catalogue (no reset, reboot or shell type enabled), both audit chains, the push library, transfers and EJ sources | L02, L05, L20 |
 
 ## A. Before you start
 
@@ -45,7 +45,7 @@ Files in `files/`: `pull-test.log`, `push-test.txt`, `ej-block-1.txt`, `ej-block
 }
 ```
 
-Keep any other `RemoteOperations` settings you already have (audit key file, signing certificate). `EnabledCommandTypes` must not contain `device.reset`, `os.reboot` or anything not listed here.
+Keep any other `RemoteOperations` settings you already have (audit key file, signing certificate). `EnabledCommandTypes` must not contain `device.reset` (it only simulates and is out of scope for this pack), `os.reboot` or anything not listed here.
 
 ## C. Agent settings (DN200V-LAB01)
 
@@ -68,7 +68,7 @@ Record each in `lab-results-template.csv`. "Evidence" means a screenshot or a pa
 | Id | Do this | Expected |
 |---|---|---|
 | L01 | On the **copy** of the database apply `db/32_RemoteOps_EJ.sql`, then `db/35_EjBatch.sql`: `sqlcmd -S <server> -b -I -v DatabaseName=<copy> -i <file>`. Run each a second time. | Both finish with no error, also on the second run. Tables `ej.Batch`, `ej.AccessAudit`, `ops.FileTransfer` exist. Then point the API at the copy. |
-| L02 | Open `GET /api/v1/operations/catalogue`. | Only the eight types you enabled show `enabled: true`. No `device.reset`, no `os.reboot`, no shell or command type. |
+| L02 | Open `GET /api/v1/operations/catalogue`. | Only the eight types you enabled show `enabled: true`. `device.reset` is listed (it only simulates) but must show `enabled: false`. There is no `os.reboot` and no shell or command type. |
 | L03 | As Operator, request `diag.hostname` for DN200V-LAB01 with a reason. | Reaches Completed. An evidence bundle exists. Output is the ATM's host name. |
 | L04 | Repeat L03 for `diag.ipconfig`, `diag.systeminfo`, `diag.sc.query`, `diag.wmi`, `diag.processes`. Note each one that fails. | Each completes with readable output. These Windows commands have never run before, so note any that differ. |
 | L05 | Call `GET /api/v1/operations/audit/verify` as a Supervisor. | `valid` (ok true). |

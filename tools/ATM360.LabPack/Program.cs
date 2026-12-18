@@ -172,8 +172,8 @@ internal static class Program
             {
                 var enabled = c.EnumerateArray().Where(e => e.GetProperty("enabled").GetBoolean()).Select(e => e.GetProperty("type").GetString() ?? string.Empty).Order().ToList();
                 Say("INFO  Enabled types: " + string.Join(", ", enabled));
-                var bad = c.EnumerateArray().Select(e => e.GetProperty("type").GetString() ?? string.Empty).Where(t => Forbidden.Any(x => t.Contains(x, StringComparison.OrdinalIgnoreCase))).ToList();
-                Check("L02 catalogue has no reset, reboot or shell type", bad.Count == 0, bad.Count == 0 ? "none" : string.Join(", ", bad));
+                var bad = enabled.Where(t => Forbidden.Any(x => t.Contains(x, StringComparison.OrdinalIgnoreCase))).ToList();
+                Check("L02 no reset, reboot or shell type is enabled (device.reset may be listed but only simulates)", bad.Count == 0, bad.Count == 0 ? "none enabled" : string.Join(", ", bad));
             }
 
             var audit = await GetJson(http, "api/v1/operations/audit/verify");
