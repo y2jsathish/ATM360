@@ -50,6 +50,6 @@ Written from the repository state at the time of writing. Nothing here claims re
 
 ## 5. Suggested next work, in order
 
-1. Run the diagnostics and EJ verification in `PHASE-20-03` on the lab and record the results.
+1. Run the lab test pack in `lab-pack/PHASE-20-05-LAB-TEST-PACK.md` (it supersedes the verification section of `PHASE-20-03`) and record the results.
 2. A portal page for the EJ access-chain check (`GET /api/v1/ej/access-audit/verify` exists).
 3. Reboot and reset wiring, after decision 5.

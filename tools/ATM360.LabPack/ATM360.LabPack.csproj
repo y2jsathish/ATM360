@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ATM360-LabPack</AssemblyName>
+    <RootNamespace>Atm360.LabPack</RootNamespace>
+    <Description>Helper for the Phase 20 lab test pack. Creates test folders and test files, appends test EJ blocks, checks files and logs, and makes read-only calls to the ATM360 API. It never deletes or overwrites a file, never sends a command, and never changes anything on the server.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,3 @@
+ATM360 lab push test file
+This file contains no customer data.
+If you can read this on the ATM, push worked.
