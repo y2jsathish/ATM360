@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ATM360.FileTransfer</AssemblyName>
+    <RootNamespace>Atm360.FileTransfer</RootNamespace>
+    <Description>Phase 20: secure chunked file transfer core (path policy, resumable chunk writer, throttle, retry, agent runner). Transport-independent; the HTTPS endpoints and SQL store come in a later change.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ATM360.FileTransfer.Tests" />
+  </ItemGroup>
+</Project>
