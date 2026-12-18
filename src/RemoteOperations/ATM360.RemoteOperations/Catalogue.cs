@@ -56,6 +56,10 @@ public sealed class CommandCatalogue
     /// <summary>The services an operator may name for a restart or a configuration read. A service not on this list is refused whatever its name.</summary>
     public static readonly IReadOnlyList<string> OutputFormats = ["zip", "json", "html"];
 
+    public static readonly IReadOnlyList<string> ScStates = ["active", "inactive", "all"];
+
+    public static readonly IReadOnlyList<string> CimClassNames = ["Win32_OperatingSystem", "Win32_ComputerSystem", "Win32_LogicalDisk", "Win32_BIOS"];
+
     public static readonly IReadOnlyList<string> ManagedServices = ["Atm360Agent", "Atm360Worker", "Atm360Projection", "VynamicViewAgent", "XfsManager", "MonitoringAgent"];
 
     public static readonly IReadOnlyList<string> ManagedApplications = ["Atm360Agent", "Atm360Component", "VynamicViewComponent", "MonitoringService"];
@@ -88,6 +92,14 @@ public sealed class CommandCatalogue
         [
             new("application", ParamKind.Choice, true, ManagedApplications),
         ]),
+
+        // Level 1: fixed operating-system diagnostics (Phase 20). No shell, no operator text in any command line.
+        new("diag.hostname", "Host name", RiskLevel.Level1, TimeSpan.FromMinutes(1), true, []),
+        new("diag.ipconfig", "Network configuration (ipconfig /all)", RiskLevel.Level1, TimeSpan.FromMinutes(1), true, []),
+        new("diag.systeminfo", "System information (systeminfo)", RiskLevel.Level1, TimeSpan.FromMinutes(2), true, []),
+        new("diag.sc.query", "Service query (sc.exe query)", RiskLevel.Level1, TimeSpan.FromMinutes(1), true, [new("state", ParamKind.Choice, false, ScStates)]),
+        new("diag.wmi", "Windows management data (WMI query)", RiskLevel.Level1, TimeSpan.FromMinutes(1), true, [new("class", ParamKind.Choice, true, CimClassNames)]),
+        new("diag.processes", "Process list", RiskLevel.Level1, TimeSpan.FromMinutes(1), true, []),
 
         // Level 2: restart of ATM360 components and local monitoring applications.
         new("services.restart", "Restart a managed service", RiskLevel.Level2, TimeSpan.FromMinutes(5), false,
