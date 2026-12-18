@@ -8,6 +8,19 @@ Lab: server DESKTOP-8FPJU0L, ATM DN200V-LAB01, AgentSite 5001 (HTTPS), UserSite 
 
 Files in `files/`: `pull-test.log`, `push-test.txt`, `ej-block-1.txt`, `ej-block-2.txt`, and `SHA256SUMS.txt`. All contain test text only. The card number `4111111111111111` is a public test number, not a real card. Git may change line endings when you copy the files, so compute the hash on the machine where the file ends up (`Get-FileHash <file> -Algorithm SHA256`) and use that value, not the one in `SHA256SUMS.txt`.
 
+## Optional helper: ATM360-LabPack.exe
+
+`tools/ATM360.LabPack` builds a small console program that does the repetitive parts for you (double-click for a menu, or use the commands). It writes only inside the folders you give it, never deletes or overwrites a file, and its API checks are read-only GET requests with TLS validation left on. It is unsigned, so Windows SmartScreen may warn; if your policy does not allow running it, build it from source (`dotnet publish tools/ATM360.LabPack -c Release -r win-x64 --self-contained`) or do the steps by hand. Every run saves its output to a `lab-pack-results-*.txt` file in the current folder; attach those to your results.
+
+| Menu or command | What it does | Helps with |
+|---|---|---|
+| 1 `prepare-atm --root C:\ATM360Lab` | Creates `Logs`, `Inbox`, `EJ` and `Logs\pull-test.log` (run on the ATM) | A2 |
+| 2 `prepare-server --root D:\ATM360\lab --key-file D:\ATM360\ej-access.key` | Creates `outbound`, `transfers`, `upload-files\push-test.txt` and, if missing, the EJ audit key file (run on the server) | A3, L10 |
+| 3 / 4 `ej-append --block 1` / `--block 2` | Appends the test EJ block to `EJ\TEST.jrn` | L14, L16 |
+| 5 `check-files --root C:\ATM360Lab` | Checks the pull source, the pushed file's content and hash, leftover `.part` files, the journal | L07, L11, L12, L17 |
+| 6 `scan-logs <folder>...` | Searches log folders for the test text and `4111`; any hit is a FAIL | L20 |
+| 7 `api --url https://<server>:<port>` (token in `ATM360_LAB_TOKEN`) | Reads the catalogue (no reset, reboot or shell type), both audit chains, the push library, transfers and EJ sources | L02, L05, L20 |
+
 ## A. Before you start
 
 | # | Do this | Check |
