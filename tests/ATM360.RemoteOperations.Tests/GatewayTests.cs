@@ -210,6 +210,34 @@ public class AgentExecutorTests
     }
 
     [Fact]
+    public async Task A_replayed_command_is_refused_after_the_agent_process_restarts()
+    {
+        var rig = new Rig();
+        var dir = Directory.CreateTempSubdirectory("atm360-replay-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "replay.log");
+            var signed = rig.GatewayKeys.Sign(Env(rig));
+            var h1 = new EchoHandler("services.restart");
+            using (var store1 = new FileReplayStore(path, rig.Time))
+            {
+                var e1 = new AgentCommandExecutor("ATM001", rig.Catalogue, new CommandHandlerRegistry(rig.Catalogue, [h1]), SigningKeyRing.ForAgent([("k1", rig.GatewayKey)]), rig.Time, replay: store1);
+                Assert.Equal(ExecutionStatus.Completed, (await e1.ExecuteAsync(signed, default)).Status);
+            }
+
+            var h2 = new EchoHandler("services.restart");
+            using var store2 = new FileReplayStore(path, rig.Time);   // the agent started again
+            var e2 = new AgentCommandExecutor("ATM001", rig.Catalogue, new CommandHandlerRegistry(rig.Catalogue, [h2]), SigningKeyRing.ForAgent([("k1", rig.GatewayKey)]), rig.Time, replay: store2);
+            Assert.Equal(ExecutionStatus.Rejected, (await e2.ExecuteAsync(signed, default)).Status);
+            Assert.Equal(0, h2.Calls);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public async Task A_restart_is_never_repeated_but_a_read_only_collection_is_retried()
     {
         var (restart, rig, rh) = Make(_ => new HandlerResult(false, Error: "boom"));
