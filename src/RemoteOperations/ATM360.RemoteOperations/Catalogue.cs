@@ -74,6 +74,10 @@ public sealed class CommandCatalogue
             new("sinceMinutes", ParamKind.Integer, false, Min: 1, Max: 10080),
             new("maxMegabytes", ParamKind.Integer, false, Min: 1, Max: 500),
         ]),
+        new("file.pull", "Copy one approved file from the ATM to the server", RiskLevel.Level1, TimeSpan.FromMinutes(30), true,
+        [
+            new("name", ParamKind.FileName, true),
+        ]),
         new("health.snapshot", "ATM health snapshot", RiskLevel.Level1, TimeSpan.FromMinutes(2), true, [new("format", ParamKind.Choice, false, OutputFormats)]),
         new("hardware.status.snapshot", "Hardware status snapshot (read only)", RiskLevel.Level1, TimeSpan.FromMinutes(2), true, [new("format", ParamKind.Choice, false, OutputFormats)]),
         new("cash.status.snapshot", "Cash status snapshot (read only)", RiskLevel.Level1, TimeSpan.FromMinutes(2), true, [new("format", ParamKind.Choice, false, OutputFormats)]),

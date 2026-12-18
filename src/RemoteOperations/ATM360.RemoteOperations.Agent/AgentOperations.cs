@@ -397,6 +397,7 @@ public static class AgentOperationsRegistration
             .. DiagnosticsHandlers.Create(sp.GetRequiredService<DiagnosticsContext>()),
             .. ServiceHandlers.Create(sp.GetRequiredService<ServiceManager>()),
             .. AppHandlers.Create(sp.GetRequiredService<AppManager>()),
+            .. sp.GetServices<ICommandHandler>(),
         ]));
         services.AddSingleton<IReplayStore>(sp => o.StateDirectory.Length == 0
             ? new InMemoryReplayStore()
@@ -411,6 +412,7 @@ public static class AgentOperationsRegistration
             sp.GetRequiredService<SigningKeyRing>(), sp.GetRequiredService<TimeProvider>(), replay: sp.GetRequiredService<IReplayStore>()));
         services.AddSingleton<IHostedService, CommandPollerService>();
         EjAgentRegistration.Add(services, configuration, o);
+        FilePullRegistration.Add(services, configuration);
         return true;
     }
 

@@ -327,7 +327,10 @@ public class RunnerTests
         using var f = new Fixture();
         await File.WriteAllBytesAsync(Path.Combine(f.Atm, "big.log"), Fixture.Bytes(5000));
         var runner = new TransferRunner(f.Policy(), Fixture.Options(attempts: 1));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => runner.UploadAsync(Guid.NewGuid(), "logs", "big.log", f.Host(100), null, default));
+        var o = await runner.UploadAsync(Guid.NewGuid(), "logs", "big.log", f.Host(100), null, default);   // a server refusal is a final failed outcome, not an exception and not a retry
+        Assert.False(o.Ok);
+        Assert.Contains("refused", o.Error);
+        Assert.Equal(0, o.Retries);
     }
 
     private sealed class MemoryDownload(byte[] data, bool corrupt = false, int failFirst = 0) : IDownloadChannel

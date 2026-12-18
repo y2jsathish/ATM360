@@ -131,6 +131,10 @@ public sealed class TransferRunner(TransferPolicy policy, TransferOptions option
             {
                 return new TransferOutcome(false, "Canceled.", sent, retries, true);
             }
+            catch (InvalidOperationException ex)
+            {
+                return new TransferOutcome(false, "The server refused the transfer: " + ex.Message, sent, retries);   // a refusal is final; retrying cannot change it
+            }
             catch (Exception ex) when (ex is TransientTransferException or IOException or HttpRequestException)
             {
                 if (attempt >= options.MaxAttempts)

@@ -130,3 +130,51 @@ public sealed class PathPolicyTests : IDisposable
     [InlineData("a.log", false)]
     public void Executables_are_recognised(string name, bool expected) => Assert.Equal(expected, PathPolicy.IsExecutable(name));
 }
+
+public class TransferNameTests
+{
+    [Theory]
+    [InlineData("Logs/app/today.log")]
+    [InlineData("EJ_1/2026-01/a.jrn")]
+    public void Good_names_are_accepted_and_split_into_root_and_relative(string name)
+    {
+        Assert.True(PathPolicy.IsSafeTransferName(name, out var root, out var rel));
+        Assert.Equal(name[..name.IndexOf('/', StringComparison.Ordinal)], root);
+        Assert.Equal(name[(root.Length + 1)..], rel);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("noslash.txt")]
+    [InlineData("/Logs/a.log")]
+    [InlineData("Logs/")]
+    [InlineData("Logs/../secret.txt")]
+    [InlineData("Logs/a/../../b")]
+    [InlineData("C:/Windows/system.ini")]
+    [InlineData("Logs/C:/x")]
+    [InlineData("Logs\\a.log")]
+    [InlineData("\\\\server\\share/a")]
+    [InlineData("Logs/a*.log")]
+    [InlineData("Logs/con")]
+    [InlineData("Logs/a.log.")]
+    [InlineData("Lo gs/a.log")]
+    [InlineData("../a/b")]
+    public void Unsafe_names_are_refused(string name) => Assert.False(PathPolicy.IsSafeTransferName(name, out _, out _));
+
+    [Fact]
+    public void The_validator_applies_the_check_and_the_longer_name_limit_to_file_name_parameters()
+    {
+        var def = CommandCatalogue.Default.Find("file.pull")!;
+        Assert.Empty(CommandValidator.CheckParameters(def, new Dictionary<string, string> { ["name"] = "Logs/" + new string('a', 100) + ".log" }));
+        Assert.NotEmpty(CommandValidator.CheckParameters(def, new Dictionary<string, string> { ["name"] = "Logs/../x" }));
+        Assert.NotEmpty(CommandValidator.CheckParameters(def, new Dictionary<string, string>()));
+        Assert.NotEmpty(CommandValidator.CheckParameters(def, new Dictionary<string, string> { ["name"] = "Logs/" + new string('a', 300) }));
+    }
+
+    [Fact]
+    public void File_pull_is_classified_as_data_leaving_the_atm()
+    {
+        var def = CommandCatalogue.Default.Find("file.pull")!;
+        Assert.Equal(RiskClass.Medium, RiskClassifier.For(def));
+    }
+}

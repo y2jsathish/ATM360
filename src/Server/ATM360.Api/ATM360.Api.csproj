@@ -15,6 +15,7 @@
     <ProjectReference Include="..\..\Analytics\ATM.Analytics.Core\ATM.Analytics.Core.csproj" />
     <ProjectReference Include="..\..\RemoteOperations\ATM360.CommandGateway\ATM360.CommandGateway.csproj" />
     <ProjectReference Include="..\..\RemoteOperations\ATM360.Ej\ATM360.Ej.csproj" />
+    <ProjectReference Include="..\..\RemoteOperations\ATM360.FileTransfer\ATM360.FileTransfer.csproj" />
     <ProjectReference Include="..\..\RemoteOperations\ATM360.Integrations\ATM360.Integrations.csproj" />
     <ProjectReference Include="..\..\RemoteOperations\ATM360.OperationsAnalytics\ATM360.OperationsAnalytics.csproj" />
     <ProjectReference Include="..\..\Fleet\ATM360.Fleet.Sql\ATM360.Fleet.Sql.csproj" />

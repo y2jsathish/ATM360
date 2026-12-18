@@ -6,6 +6,7 @@ public sealed class CommandValidator(CommandCatalogue catalogue, RemoteOperation
 {
     public const int MaxParameters = 12;
     public const int MaxValueLength = 64;
+    public const int MaxFileNameLength = 260;
 
     public ValidationResult Validate(CommandRequest request, AtmTarget? target)
     {
@@ -74,7 +75,7 @@ public sealed class CommandValidator(CommandCatalogue catalogue, RemoteOperation
                 continue;
             }
 
-            if (value.Length > MaxValueLength)
+            if (value.Length > (spec.Kind == ParamKind.FileName ? MaxFileNameLength : MaxValueLength))
             {
                 yield return $"Parameter '{name}' is too long.";
                 continue;
@@ -90,6 +91,9 @@ public sealed class CommandValidator(CommandCatalogue catalogue, RemoteOperation
                     break;
                 case ParamKind.Boolean when value is not ("true" or "false"):
                     yield return $"Parameter '{name}' must be true or false.";
+                    break;
+                case ParamKind.FileName when !PathPolicy.IsSafeTransferName(value, out _, out _):
+                    yield return $"Parameter '{name}' must be RootId/relative/path inside an approved folder.";
                     break;
             }
         }

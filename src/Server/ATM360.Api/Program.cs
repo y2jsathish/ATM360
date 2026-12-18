@@ -58,6 +58,8 @@ if (remoteOps)
 
 var ejEnabled = remoteOps && services.AddAtm360Ej(builder.Configuration, builder.Configuration.GetConnectionString("Atm360"));   // Phase 20, off unless Ej:Enabled
 
+var transfersEnabled = remoteOps && services.AddAtm360FileTransfer(builder.Configuration);   // Phase 20, off unless FileTransfer:Enabled
+
 var fleet = services.AddAtm360Fleet(builder.Configuration,
     builder.Configuration.GetConnectionString("Atm360") ?? throw new InvalidOperationException("ConnectionStrings:Atm360 is not configured."));   // Phase 18, off unless FleetManagement:Enabled
 
@@ -317,6 +319,11 @@ if (apiOptions.Features.Ingest)
         if (ejEnabled)
         {
             v1.MapEjAgentEndpoints();
+        }
+
+        if (transfersEnabled)
+        {
+            v1.MapTransferAgentEndpoints();
         }
     }
 }
