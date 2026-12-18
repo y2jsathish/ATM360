@@ -56,11 +56,11 @@ public sealed class AgentCommandExecutor(
     CommandHandlerRegistry handlers,
     SigningKeyRing keys,
     TimeProvider time,
-    int maxRepeatAttempts = 3)
+    int maxRepeatAttempts = 3,
+    IReplayStore? replay = null)
 {
     private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(2);
-    private readonly HashSet<Guid> _seen = [];
-    private readonly Lock _gate = new();
+    private readonly IReplayStore _replay = replay ?? new InMemoryReplayStore();
 
     /// <param name="signed">The envelope as received.</param>
     /// <param name="ct">Cancels the run.</param>
@@ -110,21 +110,14 @@ public sealed class AgentCommandExecutor(
             return new ExecutionResult(ExecutionStatus.Rejected, Error: "Not supported on this agent.");
         }
 
-        lock (_gate)
+        if (!_replay.TryAdd(env.CommandId, env.ExpiresUtc + ClockSkew + TimeSpan.FromMinutes(5)))
         {
-            if (!_seen.Add(env.CommandId))
-            {
-                return new ExecutionResult(ExecutionStatus.Rejected, Error: "This command was already received.");
-            }
+            return new ExecutionResult(ExecutionStatus.Rejected, Error: "This command was already received.");
         }
 
         if (beforeRun is not null && !await beforeRun())
         {
-            lock (_gate)
-            {
-                _seen.Remove(env.CommandId);
-            }
-
+            _replay.Remove(env.CommandId);
             return new ExecutionResult(ExecutionStatus.Skipped, Error: "The server did not confirm the command.");
         }
 
