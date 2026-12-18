@@ -119,6 +119,9 @@ public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProv
 
     public Task<ApiResult<PresenceDto>> GetPresenceAsync(CancellationToken ct) => Get<PresenceDto>("api/v1/live/presence", ct);
 
+    public Task<ApiResult<IReadOnlyList<TransferDto>>> GetTransfersAsync(string? terminalId, CancellationToken ct) =>
+        Get<IReadOnlyList<TransferDto>>(string.IsNullOrWhiteSpace(terminalId) ? "api/v1/operations/transfers" : $"api/v1/operations/transfers?terminalId={Uri.EscapeDataString(terminalId.Trim())}", ct);
+
     public Task<ApiResult<IReadOnlyList<EjSourceDto>>> GetEjSourcesAsync(string? terminalId, CancellationToken ct) =>
         Get<IReadOnlyList<EjSourceDto>>(string.IsNullOrWhiteSpace(terminalId) ? "api/v1/ej/sources" : $"api/v1/ej/sources?terminalId={Uri.EscapeDataString(terminalId.Trim())}", ct);
 

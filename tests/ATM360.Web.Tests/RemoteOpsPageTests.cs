@@ -83,3 +83,26 @@ public class EjStatusPageTests : PortalTestBase
         Assert.DoesNotContain("No journal has been collected yet", page.Markup);
     }
 }
+
+public class FileTransfersPageTests : PortalTestBase
+{
+    [Fact]
+    public void Transfers_show_direction_progress_state_and_never_a_server_path()
+    {
+        Api.Transfers = [new(Guid.NewGuid(), Guid.NewGuid(), "DN200V-LAB01", "AtmToServer", "Logs", "app/a.log", 2048, 1024, new string('a', 64), "Running", 2, FakeApi.T0, FakeApi.T0, null, null)];
+        var page = RenderPage<FileTransfers>();
+        page.WaitForAssertion(() => Assert.Contains("Logs / app/a.log", page.Markup));
+        Assert.Contains("ATM to server", page.Markup);
+        Assert.Contains("50%", page.Markup);
+        Assert.Contains("never shown", page.Markup);
+    }
+
+    [Fact]
+    public void A_failed_load_is_reported_and_not_shown_as_no_transfers()
+    {
+        Api.TransferFailure = ApiFailure.NotFound;
+        var page = RenderPage<FileTransfers>();
+        page.WaitForAssertion(() => Assert.Contains("not enabled", page.Markup));
+        Assert.DoesNotContain("No file transfers yet", page.Markup);
+    }
+}

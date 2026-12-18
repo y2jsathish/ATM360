@@ -198,6 +198,13 @@ public sealed class FakeApi : IAtm360Api
 
     public (Guid Id, string? Comment)? LastApprove { get; private set; }
 
+    public List<TransferDto> Transfers { get; set; } = [];
+
+    public ApiFailure TransferFailure { get; set; }
+
+    public Task<ApiResult<IReadOnlyList<TransferDto>>> GetTransfersAsync(string? terminalId, CancellationToken ct) =>
+        Task.FromResult(TransferFailure != ApiFailure.None ? ApiResult<IReadOnlyList<TransferDto>>.Fail(TransferFailure, null, T0) : R<IReadOnlyList<TransferDto>>([.. Transfers.Where(t => terminalId is null || t.TerminalId == terminalId)]));
+
     public List<EjSourceDto> EjSources { get; set; } = [];
 
     public ApiFailure EjFailure { get; set; }
