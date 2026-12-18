@@ -8,6 +8,13 @@
     <AuthorizeView Policy="@PortalPolicies.Supervisor">
         <MudNavLink Href="/quarantine" Icon="@Icons.Material.Filled.GppMaybe">Quarantine</MudNavLink>
     </AuthorizeView>
+    <AuthorizeView Policy="@PortalPolicies.Operator">
+        <MudNavLink Href="/remote-ops" Icon="@Icons.Material.Filled.SettingsRemote">Remote Operations</MudNavLink>
+        <MudNavLink Href="/remote-ops/history" Icon="@Icons.Material.Filled.History">Operation History</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@PortalPolicies.Supervisor">
+        <MudNavLink Href="/remote-ops/history?pending=true" Icon="@Icons.Material.Filled.Approval">Approval Queue</MudNavLink>
+    </AuthorizeView>
     <MudNavLink Href="/analytics" Icon="@Icons.Material.Filled.Insights">Analytics</MudNavLink>
     <MudNavLink Href="/reports" Icon="@Icons.Material.Filled.Assessment">Reports</MudNavLink>
     <AuthorizeView Policy="@PortalPolicies.Administrator">
