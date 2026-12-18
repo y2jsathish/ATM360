@@ -77,6 +77,9 @@ public sealed class IngestOptions
     public int MaxFutureMinutes { get; set; } = 5;
 
     public int RequestsPerMinutePerTerminal { get; set; } = 600;
+
+    /// <summary>Terminal ids (certificate identities) that may label cash data as Test. Empty by default: nobody can.</summary>
+    public string[] CashTestSourceTerminals { get; set; } = [];
 }
 
 public sealed class AlertOptions

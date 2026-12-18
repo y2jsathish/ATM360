@@ -1,5 +1,6 @@
 using Atm360.Api.Contracts;
 using Atm360.Api.Security;
+using Atm360.Api.Services;
 using Atm360.Server.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -72,13 +73,15 @@ public static class ReadEndpoints
         return dto;
     }
 
-    private static async Task<IReadOnlyList<CashAttentionDto>> CashAttention(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, CancellationToken ct)
+    private static async Task<IReadOnlyList<CashAttentionDto>> CashAttention(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, ILogger<Atm360DbContext> log, CancellationToken ct)
     {
         var visible = Scope(http, o).VisibleAtmIds(db);
         var rows = await db.CashAttention.AsNoTracking().Where(r => visible.Contains(r.AtmId))
             .OrderBy(r => r.CashState).ThenBy(r => r.PercentFull).ThenBy(r => r.TerminalId).Take(500).ToListAsync(ct);
+        var sources = await CashProvenance.CassetteSourcesAsync(db, rows.Select(r => r.CassetteId).ToList(), log, ct);
         return rows.Select(r => new CashAttentionDto(r.TerminalId, r.Region, r.LogicalName, r.UnitNumber, RefNames.CassetteType.Name(r.CassetteType), r.CurrencyCode, r.FaceValue,
-            r.NoteCount, r.Capacity, r.PercentFull, RefNames.CashState.Name(r.CashState), r.DataQualityFlag, Mapping.Utc(r.ObservedUtc))).ToList();
+            r.NoteCount, r.Capacity, r.PercentFull, RefNames.CashState.Name(r.CashState), r.DataQualityFlag, Mapping.Utc(r.ObservedUtc),
+            sources.TryGetValue(r.CassetteId, out var src) ? CashProvenance.Name(src) : null)).ToList();
     }
 
     private static async Task<IResult> ListAtms(HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, CancellationToken ct,
@@ -332,7 +335,7 @@ public static class ReadEndpoints
             RefNames.OperationalState.Name(h.PreviousOperational), RefNames.OperationalState.Name(h.Operational), h.Reason)).ToList());
     }
 
-    private static async Task<IResult> GetCashHistory(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, TimeProvider time, CancellationToken ct,
+    private static async Task<IResult> GetCashHistory(string terminalId, HttpContext http, Atm360DbContext db, IOptions<ApiOptions> o, TimeProvider time, ILogger<Atm360DbContext> log, CancellationToken ct,
         DateTimeOffset? from = null, DateTimeOffset? to = null)
     {
         var atm = await db.Atms.AsNoTracking().Include(a => a.Vendor).FirstOrDefaultAsync(a => a.TerminalId == terminalId && a.IsActive, ct);
@@ -349,7 +352,9 @@ public static class ReadEndpoints
 
         var rows = await db.CashHistory.AsNoTracking().Where(h => h.AtmId == atm.AtmId && h.ObservedUtc >= start && h.ObservedUtc < end)
             .OrderBy(h => h.ObservedUtc).Take(5000).ToListAsync(ct);
-        return TypedResults.Ok(rows.Select(h => new CashPointDto(Mapping.Utc(h.ObservedUtc), h.CassetteId, h.NoteCount, h.Capacity, RefNames.CashState.Name(h.CashState), h.Replenished)).ToList());
+        var hist = await CashProvenance.HistorySourcesAsync(db, atm.AtmId, start, end, log, ct);
+        return TypedResults.Ok(rows.Select(h => new CashPointDto(Mapping.Utc(h.ObservedUtc), h.CassetteId, h.NoteCount, h.Capacity, RefNames.CashState.Name(h.CashState), h.Replenished,
+            hist.TryGetValue((h.CassetteId, h.ObservedUtc), out var src) ? CashProvenance.Name(src) : null)).ToList());
     }
 
     private static (DateTime Start, DateTime End, string? Error) Window(DateTimeOffset? from, DateTimeOffset? to, TimeProvider time, PagingOptions p, TimeSpan defaultSpan)

@@ -1724,6 +1724,13 @@
           "terminalId": {
             "type": "string"
           },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Live, Replay or Test (Test only for configured terminals). Missing means Unknown."
+          },
           "observedUtc": {
             "type": "string",
             "format": "date-time"
@@ -1915,6 +1922,12 @@
           "observedUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1923,6 +1936,13 @@
         "properties": {
           "terminalId": {
             "type": "string"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the values came from: Live, Replay or Test (Test only for terminals the server is configured to accept it from). Missing means Unknown."
           },
           "observedUtc": {
             "type": "string",

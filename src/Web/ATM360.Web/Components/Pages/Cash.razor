@@ -17,9 +17,9 @@
     <MudItem xs="6" md="3"><MudPaper Class="pa-2">Data-quality flagged: <b>@_attention.Count(a => a.DataQualityFlag)</b></MudPaper></MudItem>
 </MudGrid>
 <MudTable Items="Filtered" Dense="true" Hover="true" Breakpoint="Breakpoint.None" T="CashAttentionDto" Virtualize="true" Height="320px" FixedHeader="true">
-    <HeaderContent><MudTh>ATM</MudTh><MudTh>Region</MudTh><MudTh>Device</MudTh><MudTh>Unit</MudTh><MudTh>Type</MudTh><MudTh>Currency</MudTh><MudTh>Denomination</MudTh><MudTh>Count / capacity</MudTh><MudTh>Fill</MudTh><MudTh>State</MudTh><MudTh>Observed</MudTh></HeaderContent>
+    <HeaderContent><MudTh>ATM</MudTh><MudTh>Region</MudTh><MudTh>Device</MudTh><MudTh>Unit</MudTh><MudTh>Type</MudTh><MudTh>Currency</MudTh><MudTh>Denomination</MudTh><MudTh>Count / capacity</MudTh><MudTh>Fill</MudTh><MudTh>State</MudTh><MudTh>Observed</MudTh><MudTh>Source</MudTh></HeaderContent>
     <RowTemplate><MudTd><MudLink Href="@($"/atms/{context.TerminalId}")">@context.TerminalId</MudLink></MudTd><MudTd>@context.Region</MudTd><MudTd>@context.Device</MudTd><MudTd>@context.UnitNumber</MudTd><MudTd>@context.CassetteType</MudTd><MudTd>@(context.Currency ?? "n/a")</MudTd><MudTd>@(context.FaceValue?.ToString() ?? "n/a")</MudTd>
-        <MudTd>@context.NoteCount / @context.Capacity</MudTd><MudTd>@(context.PercentFull is { } p ? p.ToString("0") + "%" : "n/a")</MudTd><MudTd><StatusChip Value="@context.CashState" />@(context.DataQualityFlag ? " ⚑" : "")</MudTd><MudTd>@context.ObservedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd></RowTemplate>
+        <MudTd>@context.NoteCount / @context.Capacity</MudTd><MudTd>@(context.PercentFull is { } p ? p.ToString("0") + "%" : "n/a")</MudTd><MudTd><StatusChip Value="@context.CashState" />@(context.DataQualityFlag ? " ⚑" : "")</MudTd><MudTd>@context.ObservedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd><MudTd><SourceChip Source="@context.Source" /></MudTd></RowTemplate>
     <NoRecordsContent><MudText Class="pa-2">No cash unit needs attention, or none has reported. (The API lists up to 500, worst first.)</MudText></NoRecordsContent>
 </MudTable>
 

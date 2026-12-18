@@ -30,11 +30,18 @@ else if (Units is null or { Count: 0 })
 else
 {
     <MudTable Items="Units" Dense="true" Breakpoint="Breakpoint.None" T="CashAcceptorUnitView">
-        <HeaderContent><MudTh>Device</MudTh><MudTh>Unit</MudTh><MudTh>Physical id</MudTh><MudTh>Type</MudTh><MudTh>Currency</MudTh><MudTh>Denomination</MudTh><MudTh>Count</MudTh><MudTh>Capacity</MudTh><MudTh>State</MudTh><MudTh>Observed</MudTh></HeaderContent>
+        <HeaderContent><MudTh>Device</MudTh><MudTh>Unit</MudTh><MudTh>Physical id</MudTh><MudTh>Type</MudTh><MudTh>Currency</MudTh><MudTh>Denomination</MudTh><MudTh>Count</MudTh><MudTh>Capacity</MudTh><MudTh>State</MudTh><MudTh>Observed</MudTh><MudTh>Source</MudTh></HeaderContent>
         <RowTemplate><MudTd>@context.Device</MudTd><MudTd>@context.LogicalUnitNumber</MudTd><MudTd>@context.PhysicalUnitId</MudTd><MudTd>@context.UnitType</MudTd><MudTd>@(context.Currency ?? "n/a")</MudTd><MudTd>@(context.Denomination?.ToString() ?? "n/a")</MudTd>
-            <MudTd>@(context.Count?.ToString() ?? "n/a")</MudTd><MudTd>@(context.Capacity?.ToString() ?? "n/a")</MudTd><MudTd><StatusChip Value="@context.CashState" /></MudTd><MudTd>@context.ObservedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd></RowTemplate>
+            <MudTd>@(context.Count?.ToString() ?? "n/a")</MudTd><MudTd>@(context.Capacity?.ToString() ?? "n/a")</MudTd><MudTd><StatusChip Value="@context.CashState" /></MudTd><MudTd>@context.ObservedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd><MudTd><SourceChip Source="@context.Source" /></MudTd></RowTemplate>
     </MudTable>
-    <MudText Typo="Typo.caption">Source: agent snapshot via /ingest/cash-units. The API does not mark replay or test snapshots, so this view cannot tell them apart from live ones.</MudText>
+    @if (Units.Any(u => u.Source is not null))
+    {
+        <MudText Typo="Typo.caption">Source: agent snapshot via /ingest/cash-units. "Live hardware" is the agent's own statement that it read the device; the server cannot verify it. "Source not recorded" means the value was stored before provenance existed or sent by an agent that does not say.</MudText>
+    }
+    else
+    {
+        <MudText Typo="Typo.caption">Source: agent snapshot via /ingest/cash-units. This API does not say whether a snapshot is live, replayed or test data, so this view cannot tell them apart.</MudText>
+    }
 }
 
 @if (Forecast is { } f && f.Cassettes.Count > 0)
