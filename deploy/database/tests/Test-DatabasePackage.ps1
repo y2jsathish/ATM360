@@ -15,10 +15,10 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ("atm360-dbpkg-" + [guid]::NewGuid()
 New-Item -ItemType Directory -Path $tmp | Out-Null
 $d = @{ Server = 'SQLTEST'; DatabaseName = 'ATM360'; DryRun = $true; LogDirectory = $tmp }
 
-Test 'Create order matches db/README (00-09, 11-34, 99, users, verify)' {
+Test 'Create order matches db/README (00-09, 11-35, 99, users, verify)' {
     $out = & (Join-Path $root 'Deploy-Database.ps1') -Mode Create -Environment Lab @d -DataPath 'D:\d\' -LogPath 'L:\l\' -AgentSiteLogin a -UserSiteLogin b -WorkerLogin b *>&1 | ForEach-Object { "$_" }
     $f = @(Files $out)
-    $expected = @(0..9 | ForEach-Object { (Get-ChildItem (Join-Path $root '..\..\db') -Filter ('{0:00}_*.sql' -f $_) | Where-Object Name -notlike '10_*').Name }) + @(11..34 | ForEach-Object { (Get-ChildItem (Join-Path $root '..\..\db') -Filter ('{0:00}_*.sql' -f $_)).Name }) + '99_Validate.sql', 'Create-DatabaseUsers.sql', 'Verify-Deployment.sql'
+    $expected = @(0..9 | ForEach-Object { (Get-ChildItem (Join-Path $root '..\..\db') -Filter ('{0:00}_*.sql' -f $_) | Where-Object Name -notlike '10_*').Name }) + @(11..35 | ForEach-Object { (Get-ChildItem (Join-Path $root '..\..\db') -Filter ('{0:00}_*.sql' -f $_)).Name }) + '99_Validate.sql', 'Create-DatabaseUsers.sql', 'Verify-Deployment.sql'
     if (($f -join ',') -ne ($expected -join ',')) { throw "got: $($f -join ', ')" }
 }
 Test 'Upgrade backs up first, runs only the re-runnable scripts (12-32) then 99 and verify' {

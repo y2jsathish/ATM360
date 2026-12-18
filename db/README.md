@@ -40,6 +40,7 @@ sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 30_CashAcceptor_DeviceClass.s
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 32_RemoteOps_EJ.sql   # Phase 20: file transfer, execution steps, EJ metadata. Rollback: Rollback_32_RemoteOps_EJ.sql. Not yet run on a SQL Server
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 33_AlertWorkflow.sql   # G-05: alert assignment (alr.Alerts.AssignedTo/AssignedUtc) and alr.AlertComments. Rollback: Rollback_33_AlertWorkflow.sql. Not yet run on a SQL Server
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 34_CashProvenance.sql   # G-08: cash provenance (Source column on three cash tables, optional @Source on the two cash procedures). Rollback: Rollback_34_CashProvenance.sql. Not yet run on a SQL Server
+sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 35_EjBatch.sql   # Phase 20: ej.Batch, one row per stored EJ streaming batch. Rollback: Rollback_35_EjBatch.sql. Not yet run on a SQL Server
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 99_Validate.sql
 ```
 

@@ -503,3 +503,61 @@ public class KeyCustodyTests
         finally { Directory.Delete(d, true); }
     }
 }
+
+public class IndexedIngestTests
+{
+    private static EjBatch B(long seq, string text = "x")
+    {
+        var d = System.Text.Encoding.UTF8.GetBytes(text + seq);
+        return new EjBatch(new EjSource("EJ1", "j.txt"), 1, seq, 0, d.Length, d, Hashing.Sha256(d), true, false);
+    }
+
+    private static (EjIngest Ingest, InMemoryEjBatchIndex Index, string Dir) Make()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "eji-" + Guid.NewGuid().ToString("N"));
+        var idx = new InMemoryEjBatchIndex();
+        return (new EjIngest(new EncryptedBlobStore(dir, new StaticKeyProvider("k1", new byte[32])), TimeProvider.System, idx), idx, dir);
+    }
+
+    [Fact]
+    public async Task State_lives_in_the_index_so_a_new_ingest_instance_still_rejects_duplicates_and_flags_gaps()
+    {
+        var (a, idx, dir) = Make();
+        try
+        {
+            Assert.Equal(EjAckOutcome.Accepted, (await a.AcceptAsync("ATM1", B(1), default)).Outcome);
+            var b = new EjIngest(new EncryptedBlobStore(dir, new StaticKeyProvider("k1", new byte[32])), TimeProvider.System, idx);   // a restart
+            Assert.Equal(EjAckOutcome.Duplicate, (await b.AcceptAsync("ATM1", B(1), default)).Outcome);
+            var gap = await b.AcceptAsync("ATM1", B(4), default);
+            Assert.Equal(EjAckOutcome.Accepted, gap.Outcome);
+            Assert.True(gap.GapBefore);
+            Assert.Equal(EjAckOutcome.Duplicate, (await b.AcceptAsync("ATM1", B(3), default)).Outcome);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task A_damaged_batch_is_refused_before_anything_is_stored()
+    {
+        var (a, idx, dir) = Make();
+        try
+        {
+            var bad = B(1) with { Sha256 = new string('0', 64) };
+            Assert.Equal(EjAckOutcome.Corrupt, (await a.AcceptAsync("ATM1", bad, default)).Outcome);
+            Assert.Equal(0, await idx.LastSequenceAsync("ATM1", bad.Source, default));
+        }
+        finally { if (Directory.Exists(dir)) { Directory.Delete(dir, true); } }
+    }
+
+    [Fact]
+    public async Task Two_racing_senders_store_one_copy()
+    {
+        var (a, _, dir) = Make();
+        try
+        {
+            var r = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => a.AcceptAsync("ATM1", B(1), default)));
+            Assert.Equal(1, r.Count(x => x.Outcome == EjAckOutcome.Accepted));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}
