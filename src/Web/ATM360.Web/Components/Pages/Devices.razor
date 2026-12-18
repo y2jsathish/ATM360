@@ -21,6 +21,11 @@
     <MudButton Variant="Variant.Outlined" OnClick="ExportAsync" Disabled="_exporting || _total == 0" StartIcon="@Icons.Material.Filled.Download">Export CSV</MudButton>
 </MudStack>
 <ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (Failure == ApiFailure.NotFound)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">The ATM360 API answered "not found" for this page's endpoint. The API in front of this portal is probably older than the portal: update ATM360.Api to the version that provides GET /api/v1/devices (see README-INSTALL.md, "Portal and API versions").</MudAlert>
+}
+
 @if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
 @if (_exportNote is not null) { <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">@_exportNote</MudAlert> }
 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">State and alarm are separate values: a device can be Online and still have an alarm raised. The raw XFS code and vendor detail are shown exactly as the agent reported them. Region and vendor filters in the top bar apply here.</MudAlert>

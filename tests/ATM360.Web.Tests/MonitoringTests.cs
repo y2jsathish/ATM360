@@ -285,3 +285,15 @@ public class AnalyticsPageTests : PortalTestBase
         Assert.DoesNotContain("latest 0", page.Markup);
     }
 }
+
+public class OlderApiTests : PortalTestBase
+{
+    [Fact]
+    public void Devices_page_tells_the_operator_the_api_is_older_than_the_portal_when_the_route_is_missing()
+    {
+        Api.FailAll = ApiFailure.NotFound;
+        var page = RenderPage<Devices>();
+        page.WaitForAssertion(() => Assert.Contains("probably older than the portal", page.Markup));
+        Assert.DoesNotContain("No devices match", page.Markup);
+    }
+}

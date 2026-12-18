@@ -1,3 +1,37 @@
+# Test report: update for 0.2.0-dev (read this section first)
+
+Executed in a Linux container (.NET SDK 10.0.116, PowerShell 7.7.1), not on Windows, not against the real lab, not against SQL Server.
+
+| Suite | Result | Level |
+|---|---|---|
+| `tests/ATM360.Web.Tests` | **111 passed, 0 failed, 0 skipped** (89 before this phase) | unit, bUnit component, stub-API integration, real-host integration |
+| `tests/ATM.Api.Tests` | **226 passed, 0 failed, 127 skipped** | pure logic executed; every SQL-backed test **skipped** because `ATM360_TEST_SQL` is not set |
+| `tests/ATM.Health.Tests` | 59 passed, 0 failed, 20 skipped (SQL) | regression for the health engine change |
+| `tests/ATM.Analytics.Tests` | 29 passed, 0 failed | regression for the analytics endpoint change |
+| `tests/ATM360.StatusProjection.Tests` | 41 passed, 0 failed | regression |
+| `tests/ATM.Dashboard.Tests` | 52 passed, 0 failed | WPF dashboard's API client and view models against the changed contracts (the WPF UI itself was not run) |
+| Deploy scripts | all 8 `.ps1` files parse without errors (PowerShell 7 parser) | **syntax only**; no script was executed on Windows |
+| `Build-WebDevPackage.ps1` | executed once on Linux: Release build, 110 tests (at that time), publish, zip | build tooling only |
+
+## New tests in this phase
+- **Web (22 new):** heartbeat/health ordering and future-time rejection; API client routes and filters for devices, events, quarantine, trends; 503 on quarantine is a failure not an empty list; Devices page shows five DN200V devices with State and Alarm separately and the raw XFS code; header click requests server-side sort and flips direction; device with no reported state says "Not reported"; Fleet header sort goes to the server; pushed health and heartbeat update the visible row without a reload; fleet events load with no terminal and mark Replay; a live push is added once; Quarantine shows rows, says read-only, never presents a failure as an empty quarantine; Analytics shows API trends, says "Not available" without them; Overview prefers server severity counts; an older API gives a clear "API older than portal" message.
+- **API, pure (25 new, executed):** sort allow-list and direction, fleet cursor round trip and rejection of garbage and per-ATM cursors, origin filter, trend sampling rules (state at an instant, NoHistory never counted as Connected, end exclusive, bucket start), analytics window rules (default unchanged, custom, reversed, empty, too long, future), hub notifier sends `HeartbeatSeen`/`HealthChanged` to exactly the status-change groups and never to alert channels, heartbeat payload carries only four fields.
+- **API, SQL-backed (7, written, NOT executed):** devices paging and state/alarm columns, devices never cross region scope, bad sort/filter is 400, ATM sort across pages, active alert count, fleet event cursor/origin validation, quarantine role (401/403). They run when `ATM360_TEST_SQL` points at a database deployed from `db/*.sql`.
+- **OpenAPI contract snapshot** regenerated twice; the diff is additions only (no removed or changed line).
+
+## Test levels, stated plainly
+| Level | Covered in this phase |
+|---|---|
+| Unit-tested | yes |
+| Component-tested (bUnit) | yes |
+| Stub-integration-tested (HTTP, SignalR against a stub) | partly (existing suites; the new endpoints are only exercised by the API client over a fake handler) |
+| **Real API-tested** | **no** (needs SQL Server) |
+| **Windows-tested** | **no** |
+| **Real-hardware-tested** | **no** (the earlier lab screenshot showed the portal Overview with live data; that is one observation, not a test run) |
+| Accessibility | no audit; sort headers are real buttons with names and focus styles |
+| Performance | no (10-LOAD-TEST-PLAN.md) |
+| IIS deployment and rollback scripts | no (written and syntax-checked only) |
+
 # ATM360.Web test report
 
 Run on: Linux container (Ubuntu 24.04, .NET SDK 10.0.116 from the distribution package). Command: `dotnet test tests/ATM360.Web.Tests`. Result at the time of writing: **89 passed, 0 failed, 0 skipped**, run twice with the same result. Nothing below was run on Windows, against the real ATM360.Api, against SQL Server, against Entra ID or on real hardware.

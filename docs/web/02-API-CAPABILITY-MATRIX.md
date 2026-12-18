@@ -32,3 +32,16 @@ Source of truth: `docs/api/openapi.v1.json` and the endpoint files under `src/Se
 | Administration | none | n/a | Read-only | G-10. |
 
 Endpoints deliberately **not** used: all `/ingest/*`, `/operations/*` (remote commands), `/fleet/*` firmware, certificate, compliance, change and case endpoints.
+
+
+## Added in 0.2.0-dev
+
+| Portal page / feature | API used | New or existing |
+|---|---|---|
+| Hardware devices (fleet) | `GET /devices` (filters, sort, paging) | new |
+| Events (fleet, replay filter, live) | `GET /events` + hub `EventsAccepted` | new route, existing hub message |
+| Quarantine (Supervisor+) | `GET /ingest/quarantine` | new, needs a database permission (not granted) |
+| Fleet grid sort, active alerts, optional last event | `GET /atms?sort&dir&include=activity` | extended |
+| Live heartbeat and health on Fleet and ATM detail | hub `HeartbeatSeen`, `HealthChanged` | new messages |
+| Overview severity, 24 h connectivity trend | `GET /fleet/summary` (`alertsBySeverity`), `GET /fleet/trends` | extended and new |
+| Analytics trends, custom period, vendor | `GET /analytics/fault-trend`, `/analytics/reliability?from&to&vendor` | new and extended |

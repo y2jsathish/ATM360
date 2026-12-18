@@ -19,6 +19,10 @@
     <MudButton Variant="Variant.Outlined" OnClick="ExportAsync" Disabled="_exporting || _total == 0" StartIcon="@Icons.Material.Filled.Download">Export CSV</MudButton>
 </MudStack>
 <ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (Failure == ApiFailure.NotFound)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">The API does not provide GET /api/v1/ingest/quarantine. Update ATM360.Api to the version that does (see README-INSTALL.md, "Portal and API versions").</MudAlert>
+}
 @if (Failure == ApiFailure.Unavailable)
 {
     <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">If the other pages load, the API's database login probably cannot read evt.QuarantinedEvents yet. Granting it is a database permission change that needs approval (script: db/optional/Grant-QuarantineRead.sql).</MudAlert>

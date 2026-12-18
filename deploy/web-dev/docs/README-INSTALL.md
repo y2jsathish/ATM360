@@ -70,3 +70,31 @@ Rolling back or removing the portal does not affect the ATM360 server, database 
 * "No API access token": the DEV token expired or `ATM360_TOKEN` is missing from the service environment. Re-run the installer with a fresh token file.
 * Browser shows certificate warning: the certificate does not match the host name used in the URL.
 * Live indicator "Live (polling)": the signed-in user's scope is narrower than the whole fleet (expected for region-scoped users); "Offline": the hub is unreachable, data stays on screen marked stale.
+
+
+## Portal and API versions (read before installing 0.2.0-dev)
+
+Portal 0.2.0-dev uses endpoints that exist only in the matching build of `ATM360.Api`: `GET /devices`, `GET /events`, `GET /ingest/quarantine`, `GET /fleet/trends`, `GET /analytics/fault-trend`, the `sort`/`dir` parameters of `GET /atms`, and the hub messages `HeartbeatSeen` and `HealthChanged`. Against the API that is running in the lab today:
+
+- Overview, Fleet (unsorted by column), ATM detail, Alerts, Cash and the existing Analytics tables keep working.
+- Devices, Events, Quarantine and the trends say plainly that the API is older than the portal; they do not show empty results.
+- Live heartbeat and health updates start only after the API is updated.
+
+**This package does not update or restart the API.** Updating `ATM360.Api` (services ATM360-AgentSite / ATM360-UserSite, ports 5001 and 5002) is a separate step that you decide and schedule; nothing in these scripts touches those services. After the API update the Quarantine page additionally needs `db/optional/Grant-QuarantineRead.sql`, which is a database permission change that needs your approval.
+
+## Verify the IIS site (read-only)
+
+```powershell
+$env:ATM360_TOKEN = Get-Content C:\ATM360\certs\dev-token.txt -Raw   # lab only
+.\scripts\Verify-ATM360WebIIS.ps1 -HostName desktop-8fpju0l -ApiBaseUrl https://desktop-8fpju0l:5002/ `
+    -ApiToken $env:ATM360_TOKEN -Terminal DN200V-LAB01 -WatchHeartbeatSeconds 90
+```
+It checks the pool and site, HTTPS binding, certificate, WebSockets, Hosting Bundle, health and headers over HTTPS, the API, that ports 5001/5002 and the ATM360 services are still there (it only looks), that logs hold no token, and, with a token, the fleet summary, the live hub negotiation, the five devices and whether the heartbeat moved. It exits 1 on any FAIL. **It has been parse-checked on Linux but not yet run on Windows**; report its output if anything fails.
+
+## Manual validation list for the DEV machine (not yet done)
+1. Open the portal by host name; Overview shows DN200V-LAB01 and the live indicator reads Live.
+2. Devices lists five DN200V devices; the CDM shows state Online and alarm Raised as separate columns.
+3. Fleet: click the Health header; the order changes across all pages, not only the visible one.
+4. Watch Last heartbeat on Fleet for two minutes; it advances without a page reload (needs the updated API).
+5. API-unavailable and recovery behaviour is covered by automated stub tests (executed). To see it live, do **not** stop ATM360-AgentSite or ATM360-UserSite and do not block ports 5001 or 5002: that would also hit the agent and the WPF dashboard. Ask for a safe procedure first.
+6. Quarantine (Supervisor token): after the permission grant, the 1,679 historical lab rows appear, read-only, with reason codes.

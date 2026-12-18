@@ -1,62 +1,42 @@
-# ATM360 Web portal: implementation completion report
+# ATM360 Web portal: completion report, 0.2.0-dev (enhancement phase)
 
-Branch `claude/project-thread-vahkae`. Honest status: **the portal is built, builds clean, and passes 89 automated tests on Linux. It has not been run on Windows, against the real ATM360 API or database, against Entra ID, under load, or with real hardware.** Do not read "done" below as "validated in the lab".
+This is a controlled-DEV deliverable. It is **not** production-ready and nothing in it has been deployed to the lab.
 
-## Status against the brief
+## What was delivered
+| Area | Result | Evidence level |
+|---|---|---|
+| Fleet devices (G-09) | `GET /devices` + Devices page: filters, server sort and paging, CSV, state and alarm separate, raw XFS code, open alerts | API compiles; page component-tested; endpoint SQL tests written, **not run** |
+| Fleet events (G-04) | `GET /events` (stable cursor with ATM id, origin live/replayed, scope) + Events page, live push, CSV | same |
+| Quarantine (G-06) | `GET /ingest/quarantine` (Supervisor, read-only) + page | same; **blocked in the lab until a database permission is approved** |
+| Fleet grid (G-03) | server-side sort (allow-list), `activeAlerts`, optional `lastEventUtc`, header sort in the portal | sort/cursor rules unit-tested; SQL tests not run |
+| Heartbeat and health push (G-12) | hub `HeartbeatSeen`, `HealthChanged` via an optional sink on the health engine; portal updates Fleet and ATM detail rows, drops duplicates and stale messages | notifier and guard unit-tested; **not seen end to end against a real hub and database** |
+| Analytics (G-01, G-02, G-07) | `alertsBySeverity`, `/fleet/trends`, `/analytics/fault-trend`, reliability `from/to/vendor`, Analytics page with custom period and CSV, Overview 24 h trend | calculators and windows unit-tested; endpoints not run on SQL |
+| Alert workflow (G-05) | **design only**, schema change needs approval | 08-ALERT-WORKFLOW-DESIGN.md |
+| Cash provenance and real CIM (G-08) | **design only**, schema change needs approval; agent not touched | 09-CIM-AND-CASH-PROVENANCE-PLAN.md |
+| Load and scalability | plan only, **no test run, no capacity claim** | 10-LOAD-TEST-PLAN.md |
+| Security | review addendum; Entra, token renewal, multi-node not done | 05-SECURITY-REVIEW.md |
+| Deployment | `Verify-ATM360WebIIS.ps1` (read-only), updated installer with `-AdditionalHost`, package rebuilt | scripts parse-checked on Linux; **none executed on Windows** |
 
-| Brief item | Status |
-|---|---|
-| Separate project `ATM360.Web`; backend not rebuilt; WPF and agent untouched | Done. Only `ATM360.sln` (two project entries) and `Directory.Packages.props` (four package versions) changed outside new folders |
-| Layout, 11-item navigation, global search and filters, notification, user menu, last refresh, live indicator, light/dark | Done (breadcrumbs and per-user saved preferences not done) |
-| Fleet overview from API only; no fabricated data | Done; trend panels and exact severity split are "Not available" or labelled (G-01, G-02) |
-| Fleet grid: server paging, filters, search, column chooser, CSV, auto and manual refresh | Done; sort by terminal id is server-side, other columns sort the current page and say so; active-alert and last-event columns omitted (G-03) |
-| ATM detail with 9 sections and five DN200V device tiles | Done. Online is shown with alarm separately; classes the terminal did not report are flagged |
-| SignalR: reconnect with backoff, state indicator, stale marking, dedupe, ordering, timestamp validation, reload after reconnect | Done and integration-tested against a stub hub |
-| Hardware device page | Per-ATM only (G-09); vendor-neutral classes with XFS codes, vendor detail kept separate |
-| Cash: CDM and CIM, never synthetic, "Not available", source labels, contract ready for CIM publishing | Done; replay/test cannot be distinguished by the cash APIs (G-08) |
-| Alert console: list, filters, detail, audit history, acknowledge, resolve, reopen, unsuppress, live updates | Done; assignment and comments not available (G-05); suppress left to WPF |
-| Events viewer with filters, cursor paging, export, replay marker | Done per ATM (G-04); quarantine not exposed (G-06) |
-| Analytics and reports with documented formulas, CSV | Done for availability, MTBF, MTTR, recurring faults, cash outlook; arbitrary date ranges, alert/connectivity/cash trend series not available (G-01, G-07) |
-| Entra OIDC with PKCE, roles mapped to existing roles, DEV token isolated, no silent fallback | Implemented and guarded by tests; **Entra not exercised** |
-| Administration and RBAC | Read-only identity, role mapping, config (G-10) |
-| Performance and scalability evidence | **Not produced** |
-| DEV package with install, verify, rollback, README, checklist | Package built (`ATM360-Web-DEV.zip`, 4.2 MB, framework-dependent win-x64); **scripts never executed** |
+## What was not done (and why)
+- **Not run on Windows or on the DN200V lab.** No Windows validation, IIS recycle test, or live reconnect test was performed by me; the Verify script and the manual list in README-INSTALL.md are how you do it.
+- **No real-API or SQL tests.** The environment has no SQL Server (no Docker daemon). 127 API tests and the 7 new SQL tests are skipped, not passed.
+- **Entra sign-in, token renewal, penetration testing, accessibility audit, load tests:** not done.
+- **UI polish items not done:** breadcrumbs, saved filters, saved column preferences, configurable refresh interval controls, tablet-specific layout. Existing light/dark themes and navigation are preserved. These were left behind the monitoring-correctness work on purpose.
+- **G-10 (administration API) and G-11 (scoped users on the fleet hub group):** unchanged.
+- **Real CIM publishing** is a plan, not code.
 
-## Deliverables
+## Decisions and approvals needed from you
+1. **Quarantine permission:** `GRANT SELECT ON evt.QuarantinedEvents TO atm360_api` (script in `db/optional/`). Without it the page shows a clear 503 message.
+2. **Alert workflow schema (G-05)** and **cash provenance schema (G-08):** approve or amend the designs.
+3. **When to update ATM360.Api** in the lab. The portal degrades with explicit "API older than portal" messages until then.
 
-1. Architecture assessment: `docs/web/01-ARCHITECTURE-ASSESSMENT.md`
-2. API capability matrix: `02-API-CAPABILITY-MATRIX.md`; gaps `03-API-GAPS.md`; metrics `04-METRICS.md`
-3. Source: `src/Web/ATM360.Web`; reusable components in `Components/Shared` (`StatusChip`, `DeviceTiles`, `CashPanel`, `AlertTable`, `EventTable`, `DistributionChart`, `LineChart`, `ApiBanner`, `LiveIndicator`, `PageBase`)
-4. Tests: `tests/ATM360.Web.Tests`; report `06-TEST-REPORT.md`
-5. Security review: `05-SECURITY-REVIEW.md`
-6. Package and instructions: `deploy/web-dev`, `ATM360-Web-DEV.zip` in the project files
-
-## Decisions you may want to revisit
-
-* **BFF pattern.** Tokens live on the server; the browser holds only a session cookie. Cost: a restart signs everyone out, one node only.
-* **Reference of `ATM.Api.Contracts`** instead of generated clients: zero drift, but the portal must be rebuilt when contracts change.
-* **MudBlazor 9.16** for the component set; charts are hand-written SVG components.
-* **Roles:** no new roles. "Support Engineer" cannot be distinguished from "Monitoring Operator" until the API has a role for it.
-* **Port 5003** is used as proposed; the installer checks it is free and refuses 5001/5002.
+## Compatibility
+- Existing agent, SQL schema, ports 5001/5002, services, certificates: untouched.
+- API changes are additive. OpenAPI snapshot diff: additions only. The WPF client's 52 tests pass against the changed contracts; the WPF UI itself was not run.
+- Behavioural change worth knowing: `AtmSummaryDto` and `FleetSummaryDto` gained optional trailing properties; `HealthProcessor` gained an optional sink parameter (defaults to none).
 
 ## Known limitations
+Connectivity trend assumes an ATM that changed state in the window was in that change's previous state from the window start; ATMs without recorded state are counted as NoHistory. `lastEventUtc` is bounded to the default event window and opt-in. `HeartbeatSeen` fan-out at large fleet sizes is unmeasured. Access tokens are not renewed. Session cache is in memory (single node). DEV token mode gives every visitor the token's identity.
 
-1. Entra access tokens are not refreshed; users re-sign-in when the token expires.
-2. DEV tokens expire; the lab service needs a fresh token file (re-run the installer).
-3. Scoped (region or vendor) users get polling instead of live pushes (G-11).
-4. No heartbeat or health-change push exists in the API; those values refresh by poll or on status change (G-12).
-5. Real CIM snapshot publishing is still absent from Agent 0.3.x; CIM views stay "Not available".
-6. Windows replay testing remains pending, as before.
-7. Load and capacity numbers are unknown. 100, 1,000, 5,000 and 10,000 ATM scenarios must be run with `tools/ATM360.LiveLoad` against a populated database before any capacity statement is made.
-
-## Approvals requested or pending
-
-* None of the "stop and ask" items was triggered: no schema change, no authentication-architecture change on the API, no breaking API change, no production deployment, nothing destructive.
-* Needs your decision before follow-ups: G-05 (alert assignment and comments need schema and alert-engine review), G-03/G-04/G-07 (additive API read endpoints).
-
-## Next steps I recommend
-
-1. Run `-DryRun` then the install on a throw-away Windows VM, then on the lab server; fill the checklist.
-2. Mint a fresh DEV token and verify against the live lab (five devices, live indicator, silent/disconnect behaviour).
-3. Approve the additive endpoints G-01 to G-04 and G-07 to unlock real trend charts and fleet-wide events.
-4. Plan load runs for 100 to 10,000 ATMs.
+## Where everything is
+Source: `src/Server/ATM360.Api/Endpoints/FleetMonitoringEndpoints.cs`, `TrendCalculators.cs`, `QueryRules.cs`, `Services/HubHealthSink.cs`, `src/Web/ATM360.Web/Components/Pages/*`. Tests: `tests/ATM.Api.Tests/FleetMonitoringTests.cs`, `tests/ATM360.Web.Tests/MonitoringTests.cs`. Docs: `docs/web/`. Package: `ATM360-Web-DEV.zip`.

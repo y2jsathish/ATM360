@@ -22,6 +22,11 @@
     <MudButton Variant="Variant.Outlined" OnClick="ExportAsync" Disabled="_events.Count == 0" StartIcon="@Icons.Material.Filled.Download">Export CSV</MudButton>
 </MudStack>
 <ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (Failure == ApiFailure.NotFound)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">The ATM360 API answered "not found" for this page's endpoint. The API in front of this portal is probably older than the portal: update ATM360.Api to the version that provides GET /api/v1/events (see README-INSTALL.md, "Portal and API versions").</MudAlert>
+}
+
 <EventTable Events="_events" ShowTerminal="true" Height="calc(100vh - 340px)" />
 <MudStack Row="true" AlignItems="AlignItems.Center">
     <MudText Typo="Typo.caption">@_events.Count loaded from @(string.IsNullOrWhiteSpace(_terminal) ? "the whole fleet (within your scope)" : _terminal). Windows longer than 31 days are rejected by the API. Replayed events are marked and are never replayed by this page. Quarantined events are on the Quarantine page (Supervisor and above).</MudText>
