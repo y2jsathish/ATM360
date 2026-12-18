@@ -58,6 +58,11 @@ public sealed class DiagnosticsContext
     /// <summary>Targets for network diagnostics as "host" or "host:port", from the agent's configuration only.</summary>
     public IReadOnlyList<string> NetworkTargets { get; init; } = [];
 
+    /// <summary>Runs the fixed OS commands (hostname, ipconfig and so on). Replaced by a fake in tests.</summary>
+    public IProcessRunner Runner { get; init; } = new SystemProcessRunner();
+
+    public string SystemDirectory { get; init; } = Environment.SystemDirectory;
+
     public IReadOnlyList<ILogSource> LogSources { get; init; } = [];
 
     public ISnapshotSource Snapshots { get; init; } = new UnavailableSnapshotSource();
@@ -293,5 +298,11 @@ public static class DiagnosticsHandlers
         new NetworkDiagnosticsHandler(ctx),
         new DeviceInventoryHandler(ctx),
         new EvidenceCollectHandler(ctx),
+        new OsCommandHandler(ctx, "diag.hostname"),
+        new OsCommandHandler(ctx, "diag.ipconfig"),
+        new OsCommandHandler(ctx, "diag.systeminfo"),
+        new OsCommandHandler(ctx, "diag.sc.query"),
+        new OsCommandHandler(ctx, "diag.wmi"),
+        new ProcessListHandler(ctx),
     ];
 }

@@ -334,7 +334,7 @@ public class HandlerTests
     {
         var (ctx, _) = Make();
         var reg = new CommandHandlerRegistry(CommandCatalogue.Default, DiagnosticsHandlers.Create(ctx));
-        Assert.Equal(7, reg.Types.Count);
+        Assert.Equal(13, reg.Types.Count);
         Assert.All(reg.Types, t => Assert.Equal(RiskLevel.Level1, CommandCatalogue.Default.Find(t)!.Level));   // collection only
     }
 
