@@ -67,10 +67,17 @@ Step 'preflight'
 if (-not (Test-Path (Join-Path $PackagePath 'app\ATM360.Web.dll'))) { throw "Package app folder not found under $PackagePath." }
 if ($ApiBaseUrl -notmatch '^https://') { throw 'ApiBaseUrl must be https.' }
 if ($AuthMode -eq 'DevToken' -and -not $DevTokenFile -and -not $DryRun) { throw 'DevToken mode needs -DevTokenFile.' }
+if ($AuthMode -eq 'DevToken' -and $DevTokenFile -and -not $DryRun) {
+    $probe = ([string](Get-Content -LiteralPath $DevTokenFile -Raw -ErrorAction SilentlyContinue)).Trim()
+    if ($probe.Split('.').Count -ne 3) { throw "The DEV token file '$DevTokenFile' is empty or does not hold a JWT (three parts separated by dots). Nothing was changed." }
+}
 if ($AuthMode -eq 'Entra' -and -not ($EntraAuthority -and $EntraClientId -and $EntraApiScope)) { throw 'Entra mode needs -EntraAuthority, -EntraClientId and -EntraApiScope.' }
 if (-not $DryRun) {
     if (-not (Test-Path "$env:ProgramFiles\IIS\Asp.Net Core Module\V2\aspnetcorev2.dll")) { throw 'ASP.NET Core Hosting Bundle (ASP.NET Core Module V2) is not installed.' }
-    if (-not (Get-WindowsOptionalFeature -Online -FeatureName IIS-WebSockets -ErrorAction SilentlyContinue | Where-Object State -eq 'Enabled')) { throw 'Enable the IIS WebSocket Protocol feature (Blazor and SignalR need it).' }
+    $ws = $false
+    if (Get-Command Get-WindowsFeature -ErrorAction SilentlyContinue) { $ws = [bool](Get-WindowsFeature Web-WebSockets -ErrorAction SilentlyContinue | Where-Object Installed) }
+    if (-not $ws) { $ws = [bool](Get-WindowsOptionalFeature -Online -FeatureName IIS-WebSockets -ErrorAction SilentlyContinue | Where-Object State -eq 'Enabled') }
+    if (-not $ws) { throw 'Enable the IIS WebSocket Protocol feature (Blazor and SignalR need it). Windows Server: Install-WindowsFeature Web-WebSockets. Windows 10/11: Enable-WindowsOptionalFeature -Online -FeatureName IIS-WebSockets -All.' }
     $cert = Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.Subject -like "*$CertSubject*" -and $_.NotAfter -gt (Get-Date) } | Sort-Object NotAfter -Descending | Select-Object -First 1
     if (-not $cert) { throw "No valid certificate like '*$CertSubject*' in LocalMachine\My." }
     $taken = Get-WebBinding | Where-Object { $_.bindingInformation -match ":${Port}:" -and $_.ItemXPath -notmatch "name='$name'" }
@@ -105,7 +112,9 @@ Do-Step "application pool $name (No Managed Code, ApplicationPoolIdentity, Alway
     }
     if ($CaFile) { $pairs['Portal__Api__TrustedCaFile'] = (Resolve-Path $CaFile).Path }
     if ($AuthMode -eq 'DevToken') {
-        $tok = (Get-Content -LiteralPath $DevTokenFile -Raw).Trim()
+        $tok = [string](Get-Content -LiteralPath $DevTokenFile -Raw -ErrorAction SilentlyContinue)
+        $tok = $tok.Trim()
+        if (-not $tok) { throw "The DEV token file '$DevTokenFile' is empty or unreadable. Mint a token and save it there (see the README), then run again." }
         if ($tok.Split('.').Count -ne 3) { throw 'The DEV token file does not hold a JWT.' }
         $pairs['ATM360_TOKEN'] = $tok
     }
