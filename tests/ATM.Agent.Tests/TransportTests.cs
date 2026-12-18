@@ -555,6 +555,26 @@ public sealed class CertificateTests : IDisposable
         Assert.Contains("private key", Assert.Throws<CertificateProblem>(() => ClientCertificate.Load(Opts(keyless.Thumbprint), TimeProvider.System)).Message);
     }
 
+    [Theory]
+    [InlineData(null, X509RevocationMode.Online)]
+    [InlineData("Online", X509RevocationMode.Online)]
+    [InlineData("nocheck", X509RevocationMode.NoCheck)]
+    [InlineData("Offline", X509RevocationMode.Offline)]
+    [InlineData("nonsense", X509RevocationMode.Online)]
+    public void Revocation_mode_defaults_to_online_and_unknown_values_stay_strict(string? value, X509RevocationMode expected) =>
+        Assert.Equal(expected, ClientCertificate.ParseRevocationMode(value));
+
+    [Fact]
+    public void Revocation_check_is_validated_and_defaults_to_online()
+    {
+        var o = Opts("AB".PadRight(40, 'C'));
+        Assert.Equal("Online", o.RevocationCheck);
+        o.RevocationCheck = "NoCheck";
+        Assert.DoesNotContain(o.Validate(), e => e.Contains("RevocationCheck"));
+        o.RevocationCheck = "maybe";
+        Assert.Contains(o.Validate(), e => e.Contains("RevocationCheck"));
+    }
+
     [Fact]
     public void The_http_client_is_built_for_the_server_address_with_the_timeout()
     {
