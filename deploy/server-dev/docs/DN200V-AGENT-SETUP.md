@@ -53,7 +53,9 @@ Edit `C:\ProgramData\ATM360\appsettings.Local.json` (create it if missing; keep 
 ```
 Use the exact property names from `deploy\server-dev\configuration\Agent.Transport.dn200v.example.json` in the package if they differ from this sketch; that file is the reference.
 * `TerminalId` must equal the certificate CN and the id registered on the server (`DN200V-LAB01`).
-* The five logical device names the agent reports must be the ones registered on the server: `DN200V-LAB01-IDC`, `-CDM`, `-CIM`, `-PTR`, `-SIU`. A device the server does not know is rejected (the agent keeps running and logs it).
+* The server registers each device by a name that **must equal the agent's `Monitoring:Devices:DeviceId` for that device**. An event whose device name the server does not know is refused as `UnknownDevice` and quarantined; the agent keeps running and heartbeats still work, so this fails silently (found on the first real run: the ATM used `DN200V-IDC`, `-CDM`, `-CIM`, `-PTR`, `-SIU` while the server had `DN200V-LAB01-...`). Read the real names from the ATM (`DeviceId` in the agent's journal or in `Monitoring:Devices` of its settings) and make `devices.dn200v.csv` match before registering, or rename in the database:
+  `UPDATE core.ATMDevice SET LogicalName = CASE DeviceClass WHEN 1 THEN N'DN200V-IDC' WHEN 2 THEN N'DN200V-CDM' WHEN 8 THEN N'DN200V-CIM' WHEN 4 THEN N'DN200V-PTR' WHEN 6 THEN N'DN200V-SIU' END WHERE AtmId = 1 AND DeviceClass IN (1,2,4,6,8);`
+  Check for refused events with `SELECT COUNT(*) FROM evt.QuarantinedEvents`.
 
 Validate, then restart:
 ```powershell
