@@ -262,6 +262,17 @@ public sealed class MonitoringEventSource(
             }
         }
 
+        // The device's own state (first reading, offline, back online, ...). Conditions alone say nothing about a healthy device, and the server fills
+        // its per-device status only from events that carry a device and a state, so without this an idle ATM shows no device status at all.
+        if (change.Kinds.HasFlag(DeviceChangeKinds.State) && state is { } deviceState)
+        {
+            yield return Make(
+                EventTypes.DeviceStatusChanged,
+                deviceState is DeviceState.Offline or DeviceState.PoweredOff or DeviceState.NoDevice or DeviceState.HardwareError ? SeverityLevel.Warning : SeverityLevel.Info,
+                P("previous", change.Previous?.Status?.State.ToString() ?? "None"),
+                P("current", deviceState.ToString()));
+        }
+
         if (change.Kinds.HasFlag(DeviceChangeKinds.CashUnits))
         {
             foreach (var c in DeviceStateCache.CashUnitChanges(change.Previous, cur))

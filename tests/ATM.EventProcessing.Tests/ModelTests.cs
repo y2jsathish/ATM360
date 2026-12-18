@@ -275,6 +275,30 @@ public class MonitoringSourceTests
     }
 
     [Fact]
+    public void A_device_state_change_is_reported_with_the_device_and_its_new_state_so_an_idle_atm_still_shows_device_status()
+    {
+        var (src, _) = Make();
+        DeviceStateEntry WithState(DeviceState s) => Entry() with { Status = new CashDispenserStatus { DeviceClass = DeviceClass.CashDispenser, State = s, Vendor = VendorType.GenericXfs, ObservedUtc = Harness.T0 } };
+
+        var first = Assert.Single(src.Map(new DeviceStateChange(Entry(), WithState(DeviceState.Online), DeviceChangeKinds.State, [], [], Harness.T0)));
+        Assert.Equal(EventTypes.DeviceStatusChanged, first.EventType);
+        Assert.Equal(SeverityLevel.Info, first.Severity);
+        Assert.Equal(DeviceState.Online, first.DeviceState);
+        Assert.NotNull(first.DeviceId);
+        Assert.Equal("None", first.Attribute("previous"));
+        Assert.Equal("Online", first.Attribute("current"));
+
+        var down = Assert.Single(src.Map(new DeviceStateChange(WithState(DeviceState.Online), WithState(DeviceState.Offline), DeviceChangeKinds.State, [], [], Harness.T0)));
+        Assert.Equal(SeverityLevel.Warning, down.Severity);
+        Assert.Equal(DeviceState.Offline, down.DeviceState);
+        Assert.Equal("Online", down.Attribute("previous"));
+
+        // no state known yet, or a change that is not a state change: nothing is said
+        Assert.Empty(src.Map(new DeviceStateChange(Entry(), Entry(), DeviceChangeKinds.State, [], [], Harness.T0)));
+        Assert.Empty(src.Map(new DeviceStateChange(WithState(DeviceState.Online), WithState(DeviceState.Online), DeviceChangeKinds.Staleness, [], [], Harness.T0)));
+    }
+
+    [Fact]
     public void Atm_going_out_of_service_is_critical_and_an_unchanged_state_is_silent()
     {
         var (src, h) = Make();
