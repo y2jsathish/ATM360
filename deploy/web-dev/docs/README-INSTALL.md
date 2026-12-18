@@ -4,6 +4,10 @@ Package: `ATM360-Web-DEV.zip`, version in `VERSION`. Target: the same Windows Se
 
 **Status of these instructions:** the scripts were written and parsed but have **not been executed on Windows**. Treat the first run as a test on a throw-away VM, and always run `-DryRun` first.
 
+## Quick start (no install)
+
+To just try the portal: unzip, make sure the ASP.NET Core 10 runtime is installed, then double-click `Run-ATM360Web.cmd` (or run `Run-ATM360Web.ps1 -CaFile <dev-ca.crt>`). It asks for a DEV token (or reads `$env:ATM360_TOKEN` / `-TokenFile`), uses the server certificate already in the machine store, and serves `https://<host>:5003/` in that console until Ctrl+C. It installs nothing and changes no service, certificate, firewall or registry setting. Not executed on Windows by its author; read the script first.
+
 ## What gets installed
 
 | Item | Value |
