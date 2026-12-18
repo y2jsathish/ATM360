@@ -10,6 +10,7 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <ProjectReference Include="..\..\src\RemoteOperations\ATM360.Ej\ATM360.Ej.csproj" />
+    <ProjectReference Include="..\..\src\RemoteOperations\ATM360.RemoteOperations.Agent\ATM360.RemoteOperations.Agent.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

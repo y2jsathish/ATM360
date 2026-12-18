@@ -216,6 +216,8 @@ public sealed class AgentConnection(IOptions<TransportOptions> transport, TimePr
 
     public ICommandClient? Client => Ensure() ? _client : null;
 
+    public HttpClient? Http => Ensure() ? _http : null;
+
     public X509Certificate2? Certificate => Ensure() ? _cert : null;
 
     public void Reset()
@@ -408,6 +410,7 @@ public static class AgentOperationsRegistration
         services.AddSingleton(sp => new AgentCommandExecutor(transport.TerminalId, sp.GetRequiredService<CommandCatalogue>(), sp.GetRequiredService<CommandHandlerRegistry>(),
             sp.GetRequiredService<SigningKeyRing>(), sp.GetRequiredService<TimeProvider>(), replay: sp.GetRequiredService<IReplayStore>()));
         services.AddSingleton<IHostedService, CommandPollerService>();
+        EjAgentRegistration.Add(services, configuration, o);
         return true;
     }
 
