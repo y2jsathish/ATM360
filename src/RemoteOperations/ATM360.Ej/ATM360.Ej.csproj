@@ -5,6 +5,7 @@
     <Description>Phase 20: Electronic Journal collection core. Discovery under approved roots, checkpoints, rotation detection, complete-record tailing, PAN masking, durable offline spool, ordered upload with duplicate rejection, and an encrypted blob store. Transport and SQL are separate changes.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
     <ProjectReference Include="..\ATM360.RemoteOperations\ATM360.RemoteOperations.csproj" />
     <ProjectReference Include="..\ATM360.FileTransfer\ATM360.FileTransfer.csproj" />
   </ItemGroup>
