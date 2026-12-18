@@ -14,6 +14,9 @@ public static class Roles
     public const string Administrator = "Administrator";
     public const string Auditor = "Auditor";
 
+    /// <summary>Permission to read journal content (<c>Ej.Read</c>). Held only by an explicit grant: no other role includes it, Administrator included. Used together with Supervisor, never alone.</summary>
+    public const string EjReader = "EjReader";
+
     /// <summary>Administrator contains Supervisor contains Operator contains Viewer. Auditor is read-only, so it ranks with Viewer for the data this API serves.</summary>
     public static int Rank(string role) => role switch
     {
@@ -33,6 +36,7 @@ public static class Policies
     public const string Supervisor = "atm360.supervisor";
     public const string FleetAdministrator = "atm360.fleetadmin";
     public const string Agent = "atm360.agent";
+    public const string EjRead = "atm360.ej.read";
 
     public const string UserScheme = "Bearer";
     public const string AgentScheme = "AgentCertificate";
@@ -41,6 +45,25 @@ public static class Policies
 public sealed class MinimumRoleRequirement(int minimumRank) : IAuthorizationRequirement
 {
     public int MinimumRank { get; } = minimumRank;
+}
+
+public sealed class ExactRoleRequirement(string role) : IAuthorizationRequirement
+{
+    public string Role { get; } = role;
+}
+
+/// <summary>Succeeds only when the caller's token carries exactly this role. Rank does not matter and nothing inherits it.</summary>
+public sealed class ExactRoleHandler(IOptions<ApiOptions> options) : AuthorizationHandler<ExactRoleRequirement>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ExactRoleRequirement requirement)
+    {
+        if (context.User.FindAll(options.Value.Auth.RoleClaim).Any(c => string.Equals(c.Value, requirement.Role, StringComparison.Ordinal)))
+        {
+            context.Succeed(requirement);
+        }
+
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class MinimumRoleHandler(IOptions<ApiOptions> options) : AuthorizationHandler<MinimumRoleRequirement>

@@ -1,11 +1,12 @@
 @page "/ej"
 @attribute [Authorize(Policy = PortalPolicies.Supervisor)]
 @inherits PageBase
+@inject IJSRuntime Js
 
 <PageTitle>EJ collection · ATM360</PageTitle>
 <MudText Typo="Typo.h5" Class="mb-1">Electronic Journal collection</MudText>
 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
-    Status only. This page shows how much journal has been collected per ATM and source, and whether batches are missing. Journal content is encrypted on the server and is not shown or downloadable here. Card numbers are masked on the ATM before they are sent.
+    Status only. This page shows how much journal has been collected per ATM and source, and whether batches are missing. Journal content is encrypted on the server and is never shown on this page. Only people with the separate EJ reader permission can download it, with a reason, and every download is recorded. Card numbers are masked on the ATM before they are sent.
 </MudAlert>
 <MudStack Row="true" Class="mb-2">
     <MudTextField T="string" Label="Terminal ID" @bind-Value="_terminal" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px" />
@@ -16,25 +17,84 @@
 @if (Failure == ApiFailure.None || _rows.Count > 0)
 {
 <MudTable Items="_rows" Dense="true" Hover="true" Breakpoint="Breakpoint.None" T="EjSourceDto" Class="@(Failure != ApiFailure.None ? "stale" : null)">
-    <HeaderContent><MudTh>ATM</MudTh><MudTh>Source</MudTh><MudTh>Batches</MudTh><MudTh>Last sequence</MudTh><MudTh>Collected</MudTh><MudTh>Gaps</MudTh><MudTh>Last received</MudTh></HeaderContent>
+    <HeaderContent><MudTh>ATM</MudTh><MudTh>Source</MudTh><MudTh>Batches</MudTh><MudTh>Last sequence</MudTh><MudTh>Collected</MudTh><MudTh>Gaps</MudTh><MudTh>Last received</MudTh><MudTh></MudTh></HeaderContent>
     <RowTemplate>
         <MudTd>@context.TerminalId</MudTd>
         <MudTd>@context.RootId / @context.SourceFileName</MudTd>
         <MudTd>@context.Batches.ToString("N0")</MudTd>
         <MudTd>@context.LastSequence.ToString("N0")</MudTd>
-        <MudTd>@Size(context.Bytes)</MudTd>
+        <MudTd>@FormatSize(context.Bytes)</MudTd>
         <MudTd>@(context.GapBatches == 0 ? "none" : $"{context.GapBatches} (batches were dropped while the ATM was offline)")</MudTd>
         <MudTd>@context.LastReceivedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</MudTd>
+        <MudTd>
+            <AuthorizeView Policy="@PortalPolicies.EjRead" Context="ejAuth">
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => Select(context)">Download</MudButton>
+            </AuthorizeView>
+        </MudTd>
     </RowTemplate>
     <NoRecordsContent>No journal has been collected yet.</NoRecordsContent>
 </MudTable>
 }
 
+@if (_sel is not null)
+{
+    <MudPaper Class="pa-3 mt-3" Outlined="true">
+        <MudText Typo="Typo.subtitle1">Download journal: @_sel.TerminalId · @_sel.RootId / @_sel.SourceFileName</MudText>
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="my-2">
+            Your name, the reason and this range are recorded before the journal is released. If the record cannot be written, nothing is downloaded. The file holds customer-related data: keep it only as long as the case needs and do not copy it to shared places.
+        </MudAlert>
+        <MudStack Row="true" Class="mb-2">
+            <MudNumericField T="long" Label="From batch" @bind-Value="_from" Min="1" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px" />
+            <MudNumericField T="long" Label="To batch" @bind-Value="_to" Min="1" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px" />
+        </MudStack>
+        <MudTextField T="string" Label="Reason (case or ticket, 5 to 150 characters)" @bind-Value="_reason" MaxLength="150" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
+        <MudStack Row="true">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="DownloadAsync">Download</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
+        </MudStack>
+        @if (_message is not null) { <MudAlert Severity="@(_ok ? Severity.Success : Severity.Error)" Dense="true" Class="mt-2">@_message</MudAlert> }
+    </MudPaper>
+}
+
 @code {
+    private EjSourceDto? _sel;
+    private long _from = 1;
+    private long _to = 1;
+    private string? _reason;
+    private bool _busy;
+    private bool _ok;
+    private string? _message;
+
+    private void Select(EjSourceDto row)
+    {
+        _sel = row; _from = Math.Max(1, row.LastSequence - 99); _to = Math.Max(1, row.LastSequence); _reason = null; _message = null;
+    }
+
+    private void Cancel() { _sel = null; _reason = null; _message = null; }
+
+    private async Task DownloadAsync()
+    {
+        if (_sel is null) { return; }
+        var reason = _reason?.Trim() ?? string.Empty;
+        if (reason.Length < 5 || reason.Length > 150) { _ok = false; _message = "Give a reason of 5 to 150 characters."; return; }
+        if (_from < 1 || _to < _from) { _ok = false; _message = "The range must start at 1 or more and end at or after its start."; return; }
+        _busy = true; _message = null;
+        try
+        {
+            var r = await Api.DownloadEjAsync(new EjDownloadRequest(_sel.TerminalId, _sel.RootId, _sel.SourceFileName, _from, _to, reason), CancellationToken.None);
+            if (!r.Ok) { _ok = false; _message = r.Failure == ApiFailure.Forbidden ? "You do not have permission to download journal content." : r.Failure == ApiFailure.NotFound ? "No journal was found for that range, or the ATM is outside your scope." : r.Message; return; }
+            using var file = r.Value!;
+            using var reference = new DotNetStreamReference(file.Content, leaveOpen: true);
+            await Js.InvokeVoidAsync("atm360.downloadStream", file.FileName, reference);
+            _ok = true; _message = "Downloaded. The access has been recorded.";
+        }
+        finally { _busy = false; }
+    }
+
     private List<EjSourceDto> _rows = [];
     private string? _terminal;
 
-    private static string Size(long b) => b >= 1_048_576 ? $"{b / 1_048_576.0:0.0} MB" : $"{b / 1024.0:0.0} KB";
+    private static string FormatSize(long b) => b >= 1_048_576 ? $"{b / 1_048_576.0:0.0} MB" : $"{b / 1024.0:0.0} KB";
 
     protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
     {

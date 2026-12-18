@@ -56,7 +56,7 @@ if (remoteOps)
     NotifyingCommandStore.Wrap(services);   // Phase 17J: live command updates for the dashboard
 }
 
-var ejEnabled = remoteOps && services.AddAtm360Ej(builder.Configuration, builder.Configuration.GetConnectionString("Atm360"));   // Phase 20, off unless Ej:Enabled
+var ejEnabled = remoteOps && services.AddAtm360Ej(builder.Configuration, builder.Configuration.GetConnectionString("Atm360"), builder.Environment.IsDevelopment());   // Phase 20, off unless Ej:Enabled
 
 var transfersEnabled = remoteOps && services.AddAtm360FileTransfer(builder.Configuration, builder.Configuration.GetConnectionString("Atm360"));   // Phase 20, off unless FileTransfer:Enabled
 
@@ -121,6 +121,7 @@ if (apiOptions.Features.DashboardHub)
 }
 
 services.AddSingleton<IAuthorizationHandler, MinimumRoleHandler>();
+services.AddSingleton<IAuthorizationHandler, ExactRoleHandler>();
 // The alert engine runs inside the API process when Alerting:Enabled (leader-elected, so extra API nodes stand by). Its live-feed pushes need the hub.
 services.AddAtm360Alerting<IntegrationAlertSink>(builder.Configuration);
 // Phase 17N: outbound enterprise integrations (Teams, ServiceNow, Remedy, Splunk, Azure Monitor, Syslog, Email, Webhook), off unless RemoteOperations:Integrations:Enabled.
@@ -204,6 +205,7 @@ services.AddAuthorizationBuilder()
     .AddPolicy(Policies.Operator, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Operator))))
     .AddPolicy(Policies.Supervisor, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Supervisor))))
     .AddPolicy(Policies.FleetAdministrator, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Administrator))))
+    .AddPolicy(Policies.EjRead, p => p.AddAuthenticationSchemes(Policies.UserScheme).RequireAuthenticatedUser().AddRequirements(new MinimumRoleRequirement(Roles.Rank(Roles.Supervisor)), new ExactRoleRequirement(Roles.EjReader)))
     .AddPolicy(Policies.Agent, p => p.AddAuthenticationSchemes(Policies.AgentScheme).RequireAuthenticatedUser().RequireClaim(IngestEndpoints.TerminalClaim))
     .SetFallbackPolicy(new AuthorizationPolicyBuilder(Policies.UserScheme).RequireAuthenticatedUser().Build());
 
