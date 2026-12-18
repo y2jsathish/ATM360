@@ -1,0 +1,50 @@
+using Atm360.Api.Security;
+using Atm360.Ej;
+using Atm360.RemoteOperations;
+using Microsoft.AspNetCore.Http.Features;
+using System.Security.Claims;
+
+namespace Atm360.Api.Endpoints;
+
+public sealed class EjServerOptions
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>Directory for encrypted EJ blobs and the key files. Must be outside any web root.</summary>
+    public string StorePath { get; set; } = string.Empty;
+
+    public string KeyId { get; set; } = "ej-1";
+
+    public int MaxBatchMegabytes { get; set; } = 8;
+}
+
+/// <summary>Agent side of EJ collection (<c>/api/v1/ingest/ej/batches</c>). The terminal comes from the client certificate. Content is never logged.</summary>
+public static class EjEndpoints
+{
+    public static bool AddAtm360Ej(this IServiceCollection services, IConfiguration config)
+    {
+        var o = config.GetSection("Ej").Get<EjServerOptions>() ?? new EjServerOptions();
+        if (!o.Enabled) { return false; }
+        if (string.IsNullOrWhiteSpace(o.StorePath) || !Path.IsPathRooted(o.StorePath)) { throw new InvalidOperationException("Ej:StorePath must be an absolute directory when Ej:Enabled is true."); }
+        services.AddSingleton(o);
+        services.AddSingleton<IEjKeyProvider>(_ => new ProtectedFileKeyProvider(Path.Combine(o.StorePath, "keys"), new DpapiKeyProtector(), o.KeyId));
+        services.AddSingleton(sp => new EncryptedBlobStore(Path.Combine(o.StorePath, "blobs"), sp.GetRequiredService<IEjKeyProvider>()));
+        services.AddSingleton(sp => new EjIngest(sp.GetRequiredService<EncryptedBlobStore>(), sp.GetRequiredService<TimeProvider>()));
+        return true;
+    }
+
+    public static void MapEjAgentEndpoints(this IEndpointRouteBuilder api)
+    {
+        var g = api.MapGroup("/ingest/ej").WithTags("Agent EJ").RequireAuthorization(Policies.Agent).RequireRateLimiting("ingest");
+        g.MapPost("/batches", (EjBatch b, HttpContext h, EjIngest ingest, EjServerOptions o) =>
+        {
+            if (h.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } f) { f.MaxRequestBodySize = (o.MaxBatchMegabytes * 1024L * 1024 * 2) + 4096; }
+            var terminal = h.User.FindFirstValue(IngestEndpoints.TerminalClaim) ?? string.Empty;
+            if (terminal.Length == 0) { return ReadEndpoints.Problem(401, "No terminal identity."); }
+            if (b.Data is null || b.Data.Length == 0 || b.Data.Length > o.MaxBatchMegabytes * 1024L * 1024) { return ReadEndpoints.Problem(400, "Batch size is not acceptable."); }
+            if (b.Source is null || string.IsNullOrWhiteSpace(b.Source.RootId) || string.IsNullOrWhiteSpace(b.Source.Name)) { return ReadEndpoints.Problem(400, "Batch source is required."); }
+            var ack = ingest.Accept(terminal, b);
+            return ack.Outcome == EjAckOutcome.Corrupt ? ReadEndpoints.Problem(422, "The batch hash does not match.") : TypedResults.Ok(ack);
+        }).WithName("UploadEjBatch");
+    }
+}

@@ -441,3 +441,65 @@ public sealed class DirectChannel(EjIngest ingest, string terminalId) : IEjChann
         return Task.FromResult(ingest.Accept(terminalId, Tamper?.Invoke(batch) ?? batch));
     }
 }
+
+public class KeyCustodyTests
+{
+    private sealed class Xor : IKeyProtector
+    {
+        public byte[] Protect(byte[] d) => [.. d.Select(b => (byte)(b ^ 0x5A))];
+
+        public byte[]? Unprotect(byte[] d) => [.. d.Select(b => (byte)(b ^ 0x5A))];
+    }
+
+    private sealed class Refuse : IKeyProtector
+    {
+        public byte[] Protect(byte[] d) => d;
+
+        public byte[]? Unprotect(byte[] d) => null;
+    }
+
+    private static string Dir() => Path.Combine(Path.GetTempPath(), "ejk-" + Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public void A_key_is_created_once_stored_wrapped_and_stable_across_restarts()
+    {
+        var d = Dir();
+        try
+        {
+            var a = new ProtectedFileKeyProvider(d, new Xor(), "ej-1");
+            var k = a.GetKey("ej-1")!;
+            Assert.Equal(32, k.Length);
+            Assert.NotEqual(k, File.ReadAllBytes(Path.Combine(d, "ej-1.ejkey")));   // never on disk in the clear
+            Assert.Equal(k, new ProtectedFileKeyProvider(d, new Xor(), "ej-1").GetKey("ej-1"));
+        }
+        finally { Directory.Delete(d, true); }
+    }
+
+    [Fact]
+    public void A_key_that_cannot_be_unwrapped_is_absent_and_is_not_replaced()
+    {
+        var d = Dir();
+        try
+        {
+            _ = new ProtectedFileKeyProvider(d, new Xor(), "ej-1");
+            var before = File.ReadAllBytes(Path.Combine(d, "ej-1.ejkey"));
+            var p = new ProtectedFileKeyProvider(d, new Refuse(), "ej-1");
+            Assert.Null(p.GetKey("ej-1"));
+            Assert.Equal(before, File.ReadAllBytes(Path.Combine(d, "ej-1.ejkey")));
+        }
+        finally { Directory.Delete(d, true); }
+    }
+
+    [Theory]
+    [InlineData("../x")] [InlineData("a b")] [InlineData("")]
+    public void Key_ids_cannot_escape_the_key_directory(string id)
+    {
+        var d = Dir();
+        try
+        {
+            Assert.Null(new ProtectedFileKeyProvider(d, new Xor(), "ej-1").GetKey(id));
+            Assert.Throws<ArgumentException>(() => new ProtectedFileKeyProvider(d, new Xor(), id));
+        }
+        finally { Directory.Delete(d, true); }
+    }
+}
