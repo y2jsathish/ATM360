@@ -95,3 +95,51 @@ public class TransferSweepTests
         Assert.Equal(0, await log.SweepAbandonedAsync(T0.AddHours(1), T0.AddHours(3), default));   // a second sweep finds nothing
     }
 }
+
+public class PushLibraryTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "pl-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    private static MemoryStream S(string t) => new(System.Text.Encoding.UTF8.GetBytes(t));
+
+    [Fact]
+    public async Task A_file_is_added_listed_with_its_hash_and_never_overwritten()
+    {
+        var lib = new PushLibrary(_dir, 1024);
+        var a = await lib.AddAsync("patch.dat", S("hello"), default);
+        Assert.Equal(LibraryOutcome.Added, a.Outcome);
+        Assert.Equal(Hex.Sha256("hello"u8), a.File!.Sha256);
+        Assert.Equal(LibraryOutcome.Exists, (await lib.AddAsync("patch.dat", S("other"), default)).Outcome);
+        Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(_dir, "patch.dat")));
+        var list = await lib.ListAsync(default);
+        Assert.Single(list);
+        Assert.Equal(a.File.Sha256, list[0].Sha256);
+    }
+
+    [Theory]
+    [InlineData("run.exe")]
+    [InlineData("a.ps1")]
+    [InlineData("../x.txt")]
+    [InlineData("sub/x.txt")]
+    [InlineData("a\\b.txt")]
+    [InlineData("C:x.txt")]
+    [InlineData("")]
+    [InlineData("x.txt.upload")]
+    public async Task Executable_and_path_like_names_are_refused(string name)
+    {
+        var r = await new PushLibrary(_dir, 1024).AddAsync(name, S("x"), default);
+        Assert.Equal(LibraryOutcome.BadName, r.Outcome);
+    }
+
+    [Fact]
+    public async Task An_oversize_or_empty_upload_leaves_nothing_behind()
+    {
+        var lib = new PushLibrary(_dir, 10);
+        Assert.Equal(LibraryOutcome.TooLarge, (await lib.AddAsync("big.dat", S(new string('x', 50)), default)).Outcome);
+        Assert.Equal(LibraryOutcome.Empty, (await lib.AddAsync("none.dat", S(""), default)).Outcome);
+        Assert.Empty(Directory.GetFiles(_dir));
+        Assert.Empty(await lib.ListAsync(default));
+    }
+}

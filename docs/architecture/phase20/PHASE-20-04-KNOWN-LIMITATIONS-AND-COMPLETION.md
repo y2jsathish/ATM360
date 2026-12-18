@@ -9,7 +9,7 @@ Written from the repository state at the time of writing. Nothing here claims re
 | 1 Assessment | Done: `PHASE-20-01`, `PHASE-20-02` |
 | 2 Security framework | Done: risk class (derived, four values), narrow device-reset exemption, path policy, replay store, no-self-approval trigger in the schema script |
 | 3 Diagnostics | Code and unit tests done. Windows executables not run |
-| 4 File transfer | `file.pull` (ATM to server) and `file.push` (server library to ATM, Critical, two approvals, no overwrite, no executables, hash pinned at approval). HTTPS endpoints, `ops.FileTransfer` history and `GET /api/v1/operations/transfers` done. History page and abandoned-transfer sweeper done. No library upload screen |
+| 4 File transfer | `file.pull` (ATM to server) and `file.push` (server library to ATM, Critical, two approvals, no overwrite, no executables, hash pinned at approval). HTTPS endpoints, `ops.FileTransfer` history and `GET /api/v1/operations/transfers` done. History page, abandoned-transfer sweeper, push-library upload and received-file download done (Supervisor, audited) |
 | 5 EJ collection | Agent service and core done and tested. No real vendor journal |
 | 6 EJ streaming | Ingest endpoint, encrypted store, SQL batch index done. Not run on SQL Server |
 | 7 Service restart | Maintenance windows and running-dependent refusal added on the ATM. Windows dependent lookup not run on Windows |
@@ -31,7 +31,7 @@ Written from the repository state at the time of writing. Nothing here claims re
 
 ## 3. Known limitations
 
-- File transfer: a read-only history page exists (`/remote-ops/transfers`), but the `file.push` library must be filled by an administrator, and received `file.pull` files cannot be downloaded through the portal. Abandoned transfers are marked Failed after `FileTransfer:AbandonedAfterMinutes` (default 90).
+- File transfer: a read-only history page exists (`/remote-ops/transfers`), and a Supervisor can add files to the `file.push` library (no overwrite, no executables, size limit, audit `LibraryFileUploaded`) and download completed `file.pull` files in scope (audit `TransferDownloaded`). Neither is exercised against a real browser, large files or a real server in this session; the HTTP endpoints have no integration test, only the library class and the page. Abandoned transfers are marked Failed after `FileTransfer:AbandonedAfterMinutes` (default 90).
 - EJ: no search, file explorer, download, configuration or retention pages. There is no endpoint that returns journal content, deliberately, until the `Ej.Read` permission, reason capture and `ej.AccessAudit` writing are built and approved.
 - EJ retention, legal hold and purge are schema only. Nothing deletes anything.
 - Masking is a pattern-based PAN mask. It does not recognise other personal data in journals. A compliance review must decide before real customer data.

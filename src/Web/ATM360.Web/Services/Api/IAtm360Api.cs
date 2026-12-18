@@ -76,6 +76,12 @@ public interface IAtm360Api
     /// <summary>File transfer history (file.pull and file.push). A 404 means file transfer is off on the server.</summary>
     Task<ApiResult<IReadOnlyList<TransferDto>>> GetTransfersAsync(string? terminalId, CancellationToken ct);
 
+    Task<ApiResult<IReadOnlyList<LibraryFileDto>>> GetTransferLibraryAsync(CancellationToken ct);
+
+    Task<ApiResult<LibraryFileDto>> UploadLibraryFileAsync(string name, Stream content, long length, CancellationToken ct);
+
+    Task<ApiResult<ReceivedFile>> DownloadTransferAsync(Guid transferId, CancellationToken ct);
+
     /// <summary>Collected EJ sources: counts, last sequence, gaps and last received time. Metadata only. A 404 means EJ is off on the server.</summary>
     Task<ApiResult<IReadOnlyList<EjSourceDto>>> GetEjSourcesAsync(string? terminalId, CancellationToken ct);
 
@@ -90,4 +96,16 @@ public interface IAtm360Api
 
     /// <summary>GET /health/ready on the API host. Anonymous. Not-ready means the API cannot reach its database.</summary>
     Task<ApiResult<string>> GetReadinessAsync(CancellationToken ct);
+}
+
+/// <summary>A received file being streamed from the server. Dispose it to release the connection.</summary>
+public sealed class ReceivedFile(string fileName, Stream content, string? sha256, IDisposable owner) : IDisposable
+{
+    public string FileName { get; } = fileName;
+
+    public Stream Content { get; } = content;
+
+    public string? Sha256 { get; } = sha256;
+
+    public void Dispose() { Content.Dispose(); owner.Dispose(); }
 }

@@ -105,4 +105,45 @@ public class FileTransfersPageTests : PortalTestBase
         page.WaitForAssertion(() => Assert.Contains("not enabled", page.Markup));
         Assert.DoesNotContain("No file transfers yet", page.Markup);
     }
+
+    [Fact]
+    public void Only_a_completed_atm_to_server_transfer_offers_a_download()
+    {
+        var done = new TransferDto(Guid.NewGuid(), Guid.NewGuid(), "DN200V-LAB01", "AtmToServer", "Logs", "a.log", 10, 10, new string('a', 64), "Completed", 1, FakeApi.T0, FakeApi.T0, FakeApi.T0, null);
+        Api.Transfers = [done, done with { TransferId = Guid.NewGuid(), State = "Running" }, done with { TransferId = Guid.NewGuid(), Direction = "ServerToAtm" }];
+        var page = RenderPage<FileTransfers>();
+        page.WaitForAssertion(() => Assert.Contains("Logs / a.log", page.Markup));
+        Assert.Single(page.FindAll("button"), b => b.TextContent.Trim() == "Download");
+    }
+
+    [Fact]
+    public void The_push_library_shows_the_hash_an_approver_confirms()
+    {
+        Api.Library = [new("patch.dat", 2048, new string('c', 64), FakeApi.T0)];
+        var page = RenderPage<FileTransfers>();
+        page.WaitForAssertion(() => Assert.Contains("patch.dat", page.Markup));
+        Assert.Contains(new string('c', 64), page.Markup);
+        Assert.Contains("sends nothing to any ATM", page.Markup);
+    }
+
+    [Fact]
+    public void An_uploaded_file_is_sent_to_the_library_and_its_hash_reported()
+    {
+        var page = RenderPage<FileTransfers>();
+        page.WaitForAssertion(() => Assert.Contains("Push library", page.Markup));
+        page.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(Bunit.InputFileContent.CreateFromText("hello", "new.dat"));
+        page.WaitForAssertion(() => Assert.Contains("Added new.dat", page.Markup));
+        Assert.Equal(("new.dat", 5L), Api.LastUpload);
+    }
+
+    [Fact]
+    public void A_refused_upload_shows_the_reason_and_no_success()
+    {
+        Api.UploadFailure = ApiFailure.Conflict;
+        var page = RenderPage<FileTransfers>();
+        page.WaitForAssertion(() => Assert.Contains("Push library", page.Markup));
+        page.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(Bunit.InputFileContent.CreateFromText("hello", "dup.dat"));
+        page.WaitForAssertion(() => Assert.Contains("already exists", page.Markup));
+        Assert.DoesNotContain("Added dup.dat", page.Markup);
+    }
 }

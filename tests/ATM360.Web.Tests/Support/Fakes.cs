@@ -205,6 +205,30 @@ public sealed class FakeApi : IAtm360Api
     public Task<ApiResult<IReadOnlyList<TransferDto>>> GetTransfersAsync(string? terminalId, CancellationToken ct) =>
         Task.FromResult(TransferFailure != ApiFailure.None ? ApiResult<IReadOnlyList<TransferDto>>.Fail(TransferFailure, null, T0) : R<IReadOnlyList<TransferDto>>([.. Transfers.Where(t => terminalId is null || t.TerminalId == terminalId)]));
 
+    public List<LibraryFileDto> Library { get; set; } = [];
+
+    public (string Name, long Length)? LastUpload { get; private set; }
+
+    public ApiFailure UploadFailure { get; set; }
+
+    public byte[]? ReceivedBytes { get; set; }
+
+    public Task<ApiResult<IReadOnlyList<LibraryFileDto>>> GetTransferLibraryAsync(CancellationToken ct) => Task.FromResult(R<IReadOnlyList<LibraryFileDto>>([.. Library]));
+
+    public async Task<ApiResult<LibraryFileDto>> UploadLibraryFileAsync(string name, Stream content, long length, CancellationToken ct)
+    {
+        if (UploadFailure != ApiFailure.None) { return ApiResult<LibraryFileDto>.Fail(UploadFailure, "A library file with that name already exists.", T0); }
+        using var ms = new MemoryStream();
+        await content.CopyToAsync(ms, ct);
+        LastUpload = (name, ms.Length);
+        var f = new LibraryFileDto(name, ms.Length, new string('a', 64), T0);
+        Library.Add(f);
+        return R(f);
+    }
+
+    public Task<ApiResult<ReceivedFile>> DownloadTransferAsync(Guid transferId, CancellationToken ct) =>
+        Task.FromResult(ReceivedBytes is null ? ApiResult<ReceivedFile>.Fail(ApiFailure.NotFound, null, T0) : R(new ReceivedFile("report.txt", new MemoryStream(ReceivedBytes), new string('b', 64), new MemoryStream())));
+
     public List<EjSourceDto> EjSources { get; set; } = [];
 
     public ApiFailure EjFailure { get; set; }

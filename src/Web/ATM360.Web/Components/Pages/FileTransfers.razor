@@ -1,11 +1,12 @@
 @page "/remote-ops/transfers"
 @attribute [Authorize(Policy = PortalPolicies.Supervisor)]
 @inherits PageBase
+@inject IJSRuntime Js
 
 <PageTitle>File transfers · ATM360</PageTitle>
 <MudText Typo="Typo.h5" Class="mb-1">File transfers</MudText>
 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
-    History of file copies between ATMs and the server. Files are named by folder id and file name only; server paths are never shown. This page is read-only: copies are requested and approved on the Remote Operations pages. A transfer that makes no progress for a long time is marked Failed as abandoned.
+    History of file copies between ATMs and the server. Files are named by folder id and file name only; server paths are never shown. Copies are requested and approved on the Remote Operations pages. Completed ATM-to-server files can be downloaded here, and every download is audited. A transfer that makes no progress for a long time is marked Failed as abandoned.
 </MudAlert>
 <MudStack Row="true" Class="mb-2">
     <MudTextField T="string" Label="Terminal ID" @bind-Value="_terminal" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px" />
@@ -16,7 +17,7 @@
 @if (Failure == ApiFailure.None || _rows.Count > 0)
 {
     <MudTable Items="_rows" Dense="true" Hover="true" Breakpoint="Breakpoint.None" T="TransferDto" Class="@(Failure != ApiFailure.None ? "stale" : null)">
-        <HeaderContent><MudTh>ATM</MudTh><MudTh>Direction</MudTh><MudTh>File</MudTh><MudTh>Progress</MudTh><MudTh>State</MudTh><MudTh>Attempts</MudTh><MudTh>Started</MudTh><MudTh>Detail</MudTh></HeaderContent>
+        <HeaderContent><MudTh>ATM</MudTh><MudTh>Direction</MudTh><MudTh>File</MudTh><MudTh>Progress</MudTh><MudTh>State</MudTh><MudTh>Attempts</MudTh><MudTh>Started</MudTh><MudTh>Detail</MudTh><MudTh></MudTh></HeaderContent>
         <RowTemplate>
             <MudTd>@context.TerminalId</MudTd>
             <MudTd>@(context.Direction == "AtmToServer" ? "ATM to server" : "Server to ATM")</MudTd>
@@ -26,12 +27,40 @@
             <MudTd>@context.Attempts</MudTd>
             <MudTd>@context.StartedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd>
             <MudTd>@(context.Error ?? (context.Sha256 is { Length: > 12 } h ? "SHA-256 " + h[..12] + "…" : "-"))</MudTd>
+            <MudTd>
+                @if (context.Direction == "AtmToServer" && context.State == "Completed")
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => DownloadAsync(context)">Download</MudButton>
+                }
+            </MudTd>
         </RowTemplate>
         <NoRecordsContent>No file transfers yet.</NoRecordsContent>
     </MudTable>
 }
 
+<MudText Typo="Typo.h6" Class="mt-6 mb-1">Push library</MudText>
+<MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+    Files here can be sent to an ATM by an approved file push. Uploading a file sends nothing to any ATM. A name can be used once and is never overwritten, executable types are refused, and every upload is audited. The SHA-256 shown is the value an approver confirms.
+</MudAlert>
+<InputFile OnChange="UploadAsync" disabled="@_busy" />
+@if (_message is not null) { <MudAlert Severity="@(_messageOk ? Severity.Success : Severity.Error)" Dense="true" Class="mt-2">@_message</MudAlert> }
+<MudTable Items="_library" Dense="true" Breakpoint="Breakpoint.None" T="LibraryFileDto" Class="mt-2">
+    <HeaderContent><MudTh>Name</MudTh><MudTh>Size</MudTh><MudTh>SHA-256</MudTh><MudTh>Added</MudTh></HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.Name</MudTd>
+        <MudTd>@((context.SizeBytes / 1024.0).ToString("0.0")) KB</MudTd>
+        <MudTd><code>@context.Sha256</code></MudTd>
+        <MudTd>@context.ModifiedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>The push library is empty or file push is not set up on this server.</NoRecordsContent>
+</MudTable>
+
 @code {
+    private const long MaxUploadBytes = 200L * 1024 * 1024;
+    private List<LibraryFileDto> _library = [];
+    private bool _busy;
+    private string? _message;
+    private bool _messageOk;
     private List<TransferDto> _rows = [];
     private string? _terminal;
 
@@ -41,8 +70,35 @@
     {
         var r = await Api.GetTransfersAsync(_terminal, ct);
         if (r.Ok) { _rows = [.. r.Value!]; }
+        var lib = await Api.GetTransferLibraryAsync(ct);
+        if (lib.Ok) { _library = [.. lib.Value!]; }
         return r.Ok ? null : r;
     }
 
     private Task ApplyAsync() => ReloadAsync();
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        _busy = true; _message = null;
+        try
+        {
+            var f = e.File;
+            if (f.Size == 0 || f.Size > MaxUploadBytes) { _messageOk = false; _message = "The file is empty or over the size limit."; return; }
+            await using var s = f.OpenReadStream(MaxUploadBytes);
+            var r = await Api.UploadLibraryFileAsync(f.Name, s, f.Size, CancellationToken.None);
+            _messageOk = r.Ok;
+            _message = r.Ok ? $"Added {r.Value!.Name}. SHA-256 {r.Value.Sha256}" : (r.Detail ?? "The file was not added.");
+            if (r.Ok) { await ReloadAsync(); }
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DownloadAsync(TransferDto t)
+    {
+        var r = await Api.DownloadTransferAsync(t.TransferId, CancellationToken.None);
+        if (!r.Ok) { _messageOk = false; _message = "The file could not be downloaded. It may be gone or outside your scope."; return; }
+        using var file = r.Value!;
+        using var reference = new DotNetStreamReference(file.Content, leaveOpen: true);
+        await Js.InvokeVoidAsync("atm360.downloadStream", file.FileName, reference);
+    }
 }

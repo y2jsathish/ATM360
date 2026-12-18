@@ -122,6 +122,44 @@ public sealed class Atm360ApiClient(HttpClient http, TokenStore tokens, TimeProv
     public Task<ApiResult<IReadOnlyList<TransferDto>>> GetTransfersAsync(string? terminalId, CancellationToken ct) =>
         Get<IReadOnlyList<TransferDto>>(string.IsNullOrWhiteSpace(terminalId) ? "api/v1/operations/transfers" : $"api/v1/operations/transfers?terminalId={Uri.EscapeDataString(terminalId.Trim())}", ct);
 
+    public Task<ApiResult<IReadOnlyList<LibraryFileDto>>> GetTransferLibraryAsync(CancellationToken ct) => Get<IReadOnlyList<LibraryFileDto>>("api/v1/operations/transfer-library", ct);
+
+    public async Task<ApiResult<LibraryFileDto>> UploadLibraryFileAsync(string name, Stream content, long length, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Put, "api/v1/operations/transfer-library/" + Uri.EscapeDataString(name));
+        var body = new StreamContent(content);
+        body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        body.Headers.ContentLength = length;
+        req.Content = body;
+        return await Send<LibraryFileDto>(req, ct);
+    }
+
+    public async Task<ApiResult<ReceivedFile>> DownloadTransferAsync(Guid transferId, CancellationToken ct)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Get, $"api/v1/operations/transfers/{transferId}/download");
+        try
+        {
+            if (tokens.HasToken) { req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken); }
+            else if (tokens.Expired) { req.Dispose(); return ApiResult<ReceivedFile>.Fail(ApiFailure.Unauthorized, "Session token expired.", time.GetUtcNow()); }
+            var r = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!r.IsSuccessStatusCode)
+            {
+                var failure = ApiResult<ReceivedFile>.Fail(ApiResult<ReceivedFile>.Classify(r.StatusCode), null, time.GetUtcNow());
+                r.Dispose(); req.Dispose();
+                return failure;
+            }
+
+            var name = r.Content.Headers.ContentDisposition?.FileNameStar ?? r.Content.Headers.ContentDisposition?.FileName?.Trim('"') ?? transferId.ToString("N");
+            var sha = r.Headers.TryGetValues("X-File-Sha256", out var v) ? v.FirstOrDefault() : null;
+            var stream = await r.Content.ReadAsStreamAsync(ct);
+            return ApiResult<ReceivedFile>.Success(new ReceivedFile(name, stream, sha, new Both(r, req)), time.GetUtcNow());
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { req.Dispose(); return ApiResult<ReceivedFile>.Fail(ApiFailure.Cancelled, null, time.GetUtcNow()); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { req.Dispose(); return ApiResult<ReceivedFile>.Fail(ApiFailure.Unavailable, e.GetType().Name, time.GetUtcNow()); }
+    }
+
+    private sealed class Both(IDisposable a, IDisposable b) : IDisposable { public void Dispose() { a.Dispose(); b.Dispose(); } }
+
     public Task<ApiResult<IReadOnlyList<EjSourceDto>>> GetEjSourcesAsync(string? terminalId, CancellationToken ct) =>
         Get<IReadOnlyList<EjSourceDto>>(string.IsNullOrWhiteSpace(terminalId) ? "api/v1/ej/sources" : $"api/v1/ej/sources?terminalId={Uri.EscapeDataString(terminalId.Trim())}", ct);
 
