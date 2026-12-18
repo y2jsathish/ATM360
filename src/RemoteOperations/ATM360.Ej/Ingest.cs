@@ -97,6 +97,37 @@ public sealed class EncryptedBlobStore(string directory, IEjKeyProvider keys)
     public string PathFor(string blobId) => Path.Combine(directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(blobId))).ToLowerInvariant() + ".ejb");
 }
 
+/// <summary>Durable per-batch index (ej.Batch). Metadata only; the content is in the encrypted blob store.</summary>
+public interface IEjBatchIndex
+{
+    Task<long> LastSequenceAsync(string terminalId, EjSource source, CancellationToken ct);
+
+    /// <summary>False when that sequence is already stored (a duplicate), true when it was added. Unknown terminals throw.</summary>
+    Task<bool> TryAddAsync(EjStoredBatch batch, bool gapBefore, CancellationToken ct);
+}
+
+public sealed class InMemoryEjBatchIndex : IEjBatchIndex
+{
+    private readonly Dictionary<string, long> _last = [];
+    private readonly Lock _gate = new();
+
+    public Task<long> LastSequenceAsync(string terminalId, EjSource source, CancellationToken ct)
+    {
+        lock (_gate) { return Task.FromResult(_last.GetValueOrDefault(terminalId + "|" + source.Key)); }
+    }
+
+    public Task<bool> TryAddAsync(EjStoredBatch b, bool gapBefore, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            var k = b.TerminalId + "|" + b.Source.Key;
+            if (_last.GetValueOrDefault(k) >= b.Sequence) { return Task.FromResult(false); }
+            _last[k] = b.Sequence;
+            return Task.FromResult(true);
+        }
+    }
+}
+
 public sealed record EjStoredBatch(string TerminalId, EjSource Source, long Epoch, long Sequence, long StartOffset, long EndOffset, string Sha256, bool Masked, string BlobId, string KeyId, DateTimeOffset ReceivedUtc);
 
 /// <summary>
@@ -104,8 +135,33 @@ public sealed record EjStoredBatch(string TerminalId, EjSource Source, long Epoc
 /// being stored again; a jump is stored and flagged as a gap (the agent dropped batches while offline). Every batch is checked against its SHA-256 before it is
 /// encrypted and stored. Content goes only to the encrypted blob store; this class logs sizes and ids, never EJ text. SQL (ej.File, ej.Checkpoint) wraps this later.
 /// </summary>
-public sealed class EjIngest(EncryptedBlobStore blobs, TimeProvider time)
+public sealed class EjIngest(EncryptedBlobStore blobs, TimeProvider time, IEjBatchIndex? index = null)
 {
+    private readonly SemaphoreSlim _async = new(1, 1);
+
+    /// <summary>
+    /// Same rules as <see cref="Accept"/>, but the sequence state lives in the batch index (SQL) so it survives a restart and is shared by nodes. The unique key on
+    /// the index is the final duplicate guard: if two nodes race, the loser is told Duplicate. Without an index it falls back to the in-memory state.
+    /// </summary>
+    public async Task<EjAck> AcceptAsync(string terminalId, EjBatch b, CancellationToken ct)
+    {
+        if (index is null) { return Accept(terminalId, b); }
+        if (Hashing.Sha256(b.Data) != b.Sha256) { return new EjAck(EjAckOutcome.Corrupt, 0); }
+        await _async.WaitAsync(ct);
+        try
+        {
+            var last = await index.LastSequenceAsync(terminalId, b.Source, ct);
+            if (b.Sequence <= last) { return new EjAck(EjAckOutcome.Duplicate, last); }
+            var gap = last > 0 && b.Sequence != last + 1;
+            var blobId = $"{terminalId}/{b.Source.Key}/{b.Epoch}/{b.Sequence}";
+            blobs.Write(blobId, b.Data, out var keyId);
+            var stored = new EjStoredBatch(terminalId, b.Source, b.Epoch, b.Sequence, b.StartOffset, b.EndOffset, b.Sha256, b.Masked, blobId, keyId, time.GetUtcNow());
+            if (!await index.TryAddAsync(stored, gap, ct)) { return new EjAck(EjAckOutcome.Duplicate, await index.LastSequenceAsync(terminalId, b.Source, ct)); }
+            return new EjAck(EjAckOutcome.Accepted, b.Sequence, SlowDown, gap);
+        }
+        finally { _async.Release(); }
+    }
+
     /// <summary>Backpressure: when set, every acknowledgement asks the sender to wait this long. The host raises it when storage or the database falls behind.</summary>
     public TimeSpan SlowDown { get; set; }
 
