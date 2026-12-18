@@ -18,7 +18,7 @@ public static class RefNames
     public static readonly IReadOnlyDictionary<byte, string> AlertState = new Dictionary<byte, string> { [1] = "Open", [2] = "Acknowledged", [3] = "Suppressed", [4] = "Resolved", [5] = "Closed" };
     public static readonly IReadOnlyDictionary<byte, string> AlertAction = new Dictionary<byte, string>
     {
-        [1] = "Raised", [2] = "OccurrenceAdded", [3] = "Escalated", [4] = "Acknowledged", [5] = "Suppressed", [6] = "Unsuppressed", [7] = "Resolved", [8] = "Closed", [9] = "AutoResolved", [10] = "Reopened",
+        [1] = "Raised", [2] = "OccurrenceAdded", [3] = "Escalated", [4] = "Acknowledged", [5] = "Suppressed", [6] = "Unsuppressed", [7] = "Resolved", [8] = "Closed", [9] = "AutoResolved", [10] = "Reopened", [11] = "Assigned", [12] = "Unassigned", [13] = "Commented",
     };
 
     public static readonly IReadOnlyDictionary<byte, string> CassetteType = new Dictionary<byte, string> { [0] = "Unknown", [1] = "Dispense", [2] = "Recycle", [3] = "Deposit", [4] = "Reject", [5] = "Retract", [6] = "Coin" };

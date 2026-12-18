@@ -47,6 +47,14 @@ public interface IAtm360Api
     /// <summary>action is one of acknowledge, resolve, reopen, unsuppress. Suppress has its own call because it needs a window.</summary>
     Task<ApiResult<AlertDto>> ChangeAlertAsync(Guid id, string action, string? etag, string? note, CancellationToken ct);
 
+    /// <summary>assignee "@me" assigns to the signed-in user as the API knows them; null clears the assignment (G-05).</summary>
+    Task<ApiResult<AlertDto>> AssignAlertAsync(Guid id, string? assignee, string? etag, CancellationToken ct);
+
+    Task<ApiResult<IReadOnlyList<AlertCommentDto>>> ListAlertCommentsAsync(Guid id, CancellationToken ct);
+
+    /// <summary>kind is Comment (default) or ResolutionNote.</summary>
+    Task<ApiResult<AlertCommentDto>> AddAlertCommentAsync(Guid id, string body, string? kind, CancellationToken ct);
+
     /// <summary>With from and to the window is [from, to) in UTC and days is ignored by the server. Without them it is the trailing days ending now.</summary>
     Task<ApiResult<ReliabilityDto>> GetReliabilityAsync(int days, string groupBy, string? region, CancellationToken ct, DateTimeOffset? from = null, DateTimeOffset? to = null, string? vendor = null);
 

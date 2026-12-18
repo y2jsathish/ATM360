@@ -115,9 +115,43 @@ public sealed class FakeApi : IAtm360Api
 
     public Task<ApiResult<IReadOnlyList<CashAttentionDto>>> GetCashAttentionAsync(CancellationToken ct) => Task.FromResult(R<IReadOnlyList<CashAttentionDto>>([]));
 
-    public Task<ApiResult<PagedResult<AlertDto>>> ListAlertsAsync(AlertQuery q, CancellationToken ct) => Task.FromResult(R(new PagedResult<AlertDto>([], 0, 1, 50)));
+    public List<AlertDto> Alerts { get; set; } = [];
 
-    public Task<ApiResult<AlertDetailDto>> GetAlertAsync(Guid id, CancellationToken ct) => Task.FromResult(ApiResult<AlertDetailDto>.Fail(ApiFailure.NotFound, null, T0));
+    public List<AlertCommentDto> Comments { get; set; } = [];
+
+    public string? CommentsFailureDetail { get; set; }
+
+    public List<(Guid Id, string? Assignee, string? ETag)> AssignCalls { get; } = [];
+
+    public List<(string Body, string? Kind)> CommentCalls { get; } = [];
+
+    public Task<ApiResult<PagedResult<AlertDto>>> ListAlertsAsync(AlertQuery q, CancellationToken ct) => Task.FromResult(R(new PagedResult<AlertDto>(Alerts, Alerts.Count, 1, 50)));
+
+    public Task<ApiResult<AlertDetailDto>> GetAlertAsync(Guid id, CancellationToken ct)
+    {
+        var a = Alerts.FirstOrDefault(x => x.AlertId == id);
+        return Task.FromResult(a is null ? ApiResult<AlertDetailDto>.Fail(ApiFailure.NotFound, null, T0) : R(new AlertDetailDto(a, [])));
+    }
+
+    public Task<ApiResult<AlertDto>> AssignAlertAsync(Guid id, string? assignee, string? etag, CancellationToken ct)
+    {
+        AssignCalls.Add((id, assignee, etag));
+        var i = Alerts.FindIndex(x => x.AlertId == id);
+        if (i < 0) { return Task.FromResult(ApiResult<AlertDto>.Fail(ApiFailure.NotFound, null, T0)); }
+        Alerts[i] = Alerts[i] with { AssignedTo = assignee == "@me" ? "olivia" : assignee, ETag = "etag-after-assign" };
+        return Task.FromResult(R(Alerts[i]));
+    }
+
+    public Task<ApiResult<IReadOnlyList<AlertCommentDto>>> ListAlertCommentsAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult(CommentsFailureDetail is not null ? ApiResult<IReadOnlyList<AlertCommentDto>>.Fail(ApiFailure.Unavailable, CommentsFailureDetail, T0) : R<IReadOnlyList<AlertCommentDto>>(Comments));
+
+    public Task<ApiResult<AlertCommentDto>> AddAlertCommentAsync(Guid id, string body, string? kind, CancellationToken ct)
+    {
+        CommentCalls.Add((body, kind));
+        var c = new AlertCommentDto(Comments.Count + 1, T0, "olivia", kind ?? "Comment", body);
+        Comments.Add(c);
+        return Task.FromResult(R(c));
+    }
 
     public Task<ApiResult<AlertDto>> ChangeAlertAsync(Guid id, string action, string? etag, string? note, CancellationToken ct) => Task.FromResult(ApiResult<AlertDto>.Fail(ApiFailure.NotFound, null, T0));
 

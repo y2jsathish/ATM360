@@ -1320,6 +1320,96 @@
         }
       }
     },
+    "/api/v1/alerts/{alertId}/assignee": {
+      "put": {
+        "tags": [
+          "Alerts"
+        ],
+        "operationId": "AssignAlert",
+        "parameters": [
+          {
+            "name": "alertId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/alerts/{alertId}/comments": {
+      "get": {
+        "tags": [
+          "Alerts"
+        ],
+        "operationId": "ListAlertComments",
+        "parameters": [
+          {
+            "name": "alertId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Alerts"
+        ],
+        "operationId": "AddAlertComment",
+        "parameters": [
+          {
+            "name": "alertId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/alerts/{alertId}/reopen": {
       "post": {
         "tags": [
@@ -1492,6 +1582,24 @@
           }
         }
       },
+      "AddCommentRequest": {
+        "required": [
+          "body"
+        ],
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Kind is Comment (default) or ResolutionNote (only on a resolved alert)."
+      },
       "AmtDto": {
         "required": [
           "present",
@@ -1552,6 +1660,21 @@
             "format": "int32"
           }
         }
+      },
+      "AssignRequest": {
+        "required": [
+          "assignee"
+        ],
+        "type": "object",
+        "properties": {
+          "assignee": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Assignee is the user name to assign to, or null to clear the assignment (G-05)."
       },
       "BiosDto": {
         "required": [

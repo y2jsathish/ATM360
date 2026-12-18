@@ -60,6 +60,7 @@ var fleet = services.AddAtm360Fleet(builder.Configuration,
     builder.Configuration.GetConnectionString("Atm360") ?? throw new InvalidOperationException("ConnectionStrings:Atm360 is not configured."));   // Phase 18, off unless FleetManagement:Enabled
 
 services.AddScoped<AlertService>();
+services.AddScoped<AlertWorkflowService>();
 services.AddScoped<StatusProjector>();
 services.AddScoped<EventIngestService>();
 services.AddSingleton<EventValidator>();

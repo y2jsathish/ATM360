@@ -1,6 +1,6 @@
 # G-05 alert assignment and workflow: design for approval
 
-**Status: not implemented. This needs a database schema change and alert-engine review, so work on it is stopped until you approve.**
+**Status: approved and implemented in 0.3.0-dev. The database script is written but NOT applied to any database. See "As built" at the end for what differs from the proposal.**
 
 ## Goals
 Assignment and ownership, investigation comments, resolution notes, aging, escalation tracking, audit history. Existing transitions, ETags and concurrency control stay as they are.
@@ -36,5 +36,14 @@ Assignment changes and comments also write an `AlertHistory` row (new actions `A
 - **Rollback:** `DROP TABLE alr.AlertComments; ALTER TABLE alr.Alerts DROP COLUMN AssignedTo, AssignedUtc;` is safe because nothing else depends on them; the API change is optional properties, so an older portal keeps working.
 - **Test plan:** unit (validation, rank rules), SQL integration (ETag conflict, engine merge keeps assignee, scope isolation, history rows), portal component tests (assign, comment, stale ETag), a WPF contract regression (the WPF client ignores unknown properties).
 
-## Decision needed
-Approve the schema and API above, or amend them. Until then the portal keeps showing the existing alert fields only.
+## As built (0.3.0-dev)
+Done as proposed, with these deliberate differences:
+1. **No foreign key from `alr.AlertComments` to `alr.Alerts`.** The existing retention job deletes archived alerts; a foreign key would make that job fail. Comments of archived alerts therefore stay until a retention step for them is approved (not built).
+2. **The alert entity does not map the new columns.** Assignment is read and written with explicit SQL in new code only. Result: on a database where `33_AlertWorkflow.sql` has not run, the existing alert list, detail and commands keep working unchanged (assignee just shows as empty), and only the new assignment and comment routes answer 503 with a message naming the script. Apply the script before relying on the feature.
+3. Assignment is a conditional `UPDATE ... WHERE RowVer = @etag`, so a stale `If-Match` gives 412 and a lost race gives 409. Assigning is refused on resolved alerts (409).
+4. `PUT /alerts/{id}/assignee` accepts the literal `@me` so a client does not have to know which claim the API takes the user name from.
+5. History rows for comments say "Comment added", not the text: comments can hold personal data and the history is kept for years. Audit details hold kind and length only.
+6. Not built: escalation tracking beyond the existing `Escalated` history action, comment retention, editing or deleting comments (comments are append-only on purpose).
+
+Apply order: (1) apply `db/33_AlertWorkflow.sql` to a copy of the lab database, check it, then the lab database; (2) update the API; (3) update the portal. Rollback: `db/Rollback_33_AlertWorkflow.sql` (refuses while comments exist unless forced) and the previous API release.
+**Not executed against SQL Server:** the SQL script and the 4 endpoint tests were written but never run in this project's environment.

@@ -66,6 +66,8 @@ public enum CommandStatus
     Invalid,
     PreconditionFailed,
     Conflict,
+    Forbidden,
+    Unavailable,
 }
 
 public sealed record AlertCommandResult(CommandStatus Status, AlertDto? Alert = null, string? Error = null);
@@ -169,7 +171,7 @@ public sealed class AlertService(Atm360DbContext db, IOptions<ApiOptions> option
             return new AlertCommandResult(CommandStatus.Conflict, Error: "Another live alert of the same kind already exists for this device.");
         }
 
-        var dto = AlertMapper.ToDto(alert);
+        var dto = (await AlertEnricher.EnrichAsync(db, [AlertMapper.ToDto(alert, now)], logger, ct))[0];
         try
         {
             await notifier.AlertChangedAsync(alert.Atm.TerminalId, alert.Atm.Region, alert.Atm.Vendor.VendorType, dto, ct);
@@ -233,7 +235,7 @@ public static class AlertMapper
 {
     public static string ETag(byte[] rowVer) => Convert.ToBase64String(rowVer);
 
-    public static AlertDto ToDto(Alert a) => new(
+    public static AlertDto ToDto(Alert a, DateTime? now = null) => new(
         a.AlertUid,
         a.Atm.TerminalId,
         a.Device?.LogicalName,
@@ -250,7 +252,8 @@ public static class AlertMapper
         a.SuppressedUntilUtc,
         a.ResolvedUtc,
         a.ResolutionReason,
-        ETag(a.RowVer));
+        ETag(a.RowVer),
+        AgeMinutes: now is null ? null : (int)Math.Clamp(((a.ResolvedUtc ?? now.Value) - a.FirstSeenUtc).TotalMinutes, 0, int.MaxValue));
 }
 
 public static class AuditWriter

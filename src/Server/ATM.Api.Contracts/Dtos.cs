@@ -108,11 +108,22 @@ public sealed record AlertDto(
     DateTimeOffset? SuppressedUntilUtc,
     DateTimeOffset? ResolvedUtc,
     string? ResolutionReason,
-    string ETag);
+    string ETag,
+    string? AssignedTo = null,
+    DateTimeOffset? AssignedUtc = null,
+    int? AgeMinutes = null);
 
 public sealed record AlertDetailDto(AlertDto Alert, IReadOnlyList<AlertHistoryDto> History);
 
 public sealed record AcknowledgeRequest(string? Note);
+
+/// <summary>Assignee is the user name to assign to, or null to clear the assignment (G-05).</summary>
+public sealed record AssignRequest(string? Assignee);
+
+public sealed record AlertCommentDto(long CommentId, DateTimeOffset CreatedUtc, string Author, string Kind, string Body);
+
+/// <summary>Kind is Comment (default) or ResolutionNote (only on a resolved alert).</summary>
+public sealed record AddCommentRequest(string Body, string? Kind = null);
 
 public sealed record SuppressRequest(DateTimeOffset Until, string Reason);
 

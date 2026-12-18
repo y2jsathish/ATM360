@@ -38,6 +38,7 @@ sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 28_FleetHealth_Capacity.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 29_FleetReporting.sql
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 30_CashAcceptor_DeviceClass.sql   # existing databases only: adds ref.DeviceClass 8 (new installs already have it)
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 32_RemoteOps_EJ.sql   # Phase 20: file transfer, execution steps, EJ metadata. Rollback: Rollback_32_RemoteOps_EJ.sql. Not yet run on a SQL Server
+sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 33_AlertWorkflow.sql   # G-05: alert assignment (alr.Alerts.AssignedTo/AssignedUtc) and alr.AlertComments. Rollback: Rollback_33_AlertWorkflow.sql. Not yet run on a SQL Server
 sqlcmd -S <server> -b -I -v DatabaseName=ATM360 -i 99_Validate.sql
 ```
 
