@@ -413,6 +413,7 @@ public static class AgentOperationsRegistration
         services.AddSingleton<IHostedService, CommandPollerService>();
         EjAgentRegistration.Add(services, configuration, o);
         FilePullRegistration.Add(services, configuration);
+        DeviceResetRegistration.Add(services, configuration);
         return true;
     }
 
