@@ -5,7 +5,7 @@
 <PageTitle>Reports · ATM360</PageTitle>
 <MudText Typo="Typo.h5" Class="mb-2">Reports</MudText>
 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">Reports are trailing windows ending now (daily = 1 day, weekly = 7, monthly = 30), because the reliability API takes a day count, not an arbitrary start and end. Arbitrary date ranges need an API extension (gap G-07).</MudAlert>
-<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+<MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" AlignItems="AlignItems.Center" Class="mb-3">
     <MudSelect T="string" Label="Report" Value="_kind" ValueChanged="async v => { _kind = v; await ReloadAsync(); }" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px">
         <MudSelectItem T="string" Value='"Daily"'>Daily (1 day)</MudSelectItem><MudSelectItem T="string" Value='"Weekly"'>Weekly (7 days)</MudSelectItem><MudSelectItem T="string" Value='"Monthly"'>Monthly (30 days)</MudSelectItem><MudSelectItem T="string" Value='"Custom"'>Custom days</MudSelectItem>
     </MudSelect>

@@ -13,27 +13,17 @@
     <Authorized>
         <SessionGate>
             <MudLayout>
-                <MudAppBar Elevation="1" Dense="true">
+                <MudAppBar Elevation="0" Class="portal-appbar" Style="height:64px">
                     <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="() => _drawer = !_drawer" aria-label="Toggle navigation" />
-                    <MudText Typo="Typo.h6" Class="mr-4">ATM360</MudText>
+                    <div class="brand"><MudIcon Icon="@Icons.Material.Filled.AccountBalance" Size="Size.Medium" /><span>ATM360</span><small>Monitoring</small></div>
                     <MudTextField T="string" @bind-Value="_search" Placeholder="Search terminal ID, branch, city" Immediate="false" OnKeyDown="OnSearchKey" Adornment="Adornment.Start"
-                                  AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:300px" Class="mr-2" aria-label="Global ATM search" />
-                    <MudSelect T="string" Label="Vendor" Value="Ui.Vendor" ValueChanged="v => SetFilter(vendor: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:150px" Class="mr-2">
-                        @foreach (var v in Vendors) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
-                    </MudSelect>
-                    <MudSelect T="string" Label="Region" Value="Ui.Region" ValueChanged="v => SetFilter(region: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:150px" Class="mr-2">
-                        @foreach (var v in _regions) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
-                    </MudSelect>
-                    <MudSelect T="string" Label="Connectivity" Value="Ui.Connectivity" ValueChanged="v => SetFilter(connectivity: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:150px" Class="mr-2">
-                        @foreach (var v in new[] { "Connected", "Silent", "Disconnected" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
-                    </MudSelect>
-                    <MudSelect T="string" Label="Health" Value="Ui.Health" ValueChanged="v => SetFilter(health: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:150px">
-                        @foreach (var v in new[] { "Healthy", "Degraded", "Critical" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
-                    </MudSelect>
+                                  AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Class="appbar-search" aria-label="Global ATM search" />
                     <MudSpacer />
                     <LiveIndicator />
                     <MudTooltip Text="@($"{_critical} critical open alerts")">
-                        <MudIconButton Icon="@Icons.Material.Filled.Notifications" Color="@(_critical > 0 ? Color.Error : Color.Inherit)" Href="/alerts" aria-label="Alerts" />
+                        <MudBadge Content="_critical" Visible="@(_critical > 0)" Color="Color.Error" Overlap="true" Max="99">
+                            <MudIconButton Icon="@Icons.Material.Filled.Notifications" Color="Color.Inherit" Href="/alerts" aria-label="Alerts" />
+                        </MudBadge>
                     </MudTooltip>
                     <MudIconButton Icon="@(Ui.Dark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit" OnClick="() => Ui.SetDark(!Ui.Dark)" aria-label="Toggle theme" />
                     <MudMenu Icon="@Icons.Material.Filled.AccountCircle" Color="Color.Inherit" AriaLabel="User menu">
@@ -49,8 +39,25 @@
                 <MudDrawer @bind-Open="_drawer" Elevation="1" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always">
                     <NavMenu />
                 </MudDrawer>
-                <MudMainContent Class="pa-4">
-                    @Body
+                <MudMainContent>
+                    <div class="page-container">
+                        <div class="filter-strip" role="search" aria-label="Fleet filters">
+                            <span class="filter-label"><MudIcon Icon="@Icons.Material.Filled.FilterList" Size="Size.Small" /> Filters</span>
+                            <MudSelect T="string" Label="Vendor" Value="Ui.Vendor" ValueChanged="v => SetFilter(vendor: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="filter-field">
+                                @foreach (var v in Vendors) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+                            </MudSelect>
+                            <MudSelect T="string" Label="Region" Value="Ui.Region" ValueChanged="v => SetFilter(region: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="filter-field">
+                                @foreach (var v in _regions) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+                            </MudSelect>
+                            <MudSelect T="string" Label="Connectivity" Value="Ui.Connectivity" ValueChanged="v => SetFilter(connectivity: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="filter-field">
+                                @foreach (var v in new[] { "Connected", "Silent", "Disconnected" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+                            </MudSelect>
+                            <MudSelect T="string" Label="Health" Value="Ui.Health" ValueChanged="v => SetFilter(health: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="filter-field">
+                                @foreach (var v in new[] { "Healthy", "Degraded", "Critical" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+                            </MudSelect>
+                        </div>
+                        @Body
+                    </div>
                 </MudMainContent>
             </MudLayout>
         </SessionGate>
@@ -69,7 +76,27 @@
     private PeriodicRefresher? _refresher;
     private readonly MudTheme _theme = new()
     {
-        Typography = new Typography { Default = new DefaultTypography { FontFamily = ["Segoe UI", "Roboto", "Helvetica", "Arial", "sans-serif"] } },
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#2563EB", Secondary = "#0EA5A4", Tertiary = "#7C3AED", Info = "#0EA5E9", Success = "#16A34A", Warning = "#F59E0B", Error = "#DC2626",
+            Background = "#F1F5FB", Surface = "#FFFFFF", AppbarBackground = "#0F2A4D", AppbarText = "#FFFFFF", DrawerBackground = "#FFFFFF", DrawerText = "#1E293B",
+            TextPrimary = "#0F172A", TextSecondary = "#475569", LinesDefault = "#E2E8F0", TableLines = "#E2E8F0", TableStriped = "#F8FAFC", ActionDefault = "#64748B",
+        },
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#60A5FA", Secondary = "#2DD4BF", Tertiary = "#A78BFA", Info = "#38BDF8", Success = "#4ADE80", Warning = "#FBBF24", Error = "#F87171",
+            Background = "#0B1220", Surface = "#131C2F", AppbarBackground = "#0A1830", AppbarText = "#FFFFFF", DrawerBackground = "#0F1829", DrawerText = "#E2E8F0",
+            TextPrimary = "#E2E8F0", TextSecondary = "#94A3B8", LinesDefault = "#1F2A44", TableLines = "#1F2A44", TableStriped = "#101A2E", ActionDefault = "#94A3B8",
+        },
+        LayoutProperties = new LayoutProperties { DefaultBorderRadius = "10px", DrawerWidthLeft = "248px", AppbarHeight = "64px" },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography { FontFamily = ["Segoe UI Variable", "Segoe UI", "Roboto", "Helvetica", "Arial", "sans-serif"], FontSize = ".9rem", LineHeight = "1.45" },
+            H5 = new H5Typography { FontSize = "1.45rem", FontWeight = "700", LineHeight = "1.25" },
+            H6 = new H6Typography { FontSize = "1.1rem", FontWeight = "650", LineHeight = "1.3" },
+            Subtitle1 = new Subtitle1Typography { FontSize = "1rem", FontWeight = "600" },
+            Caption = new CaptionTypography { FontSize = ".76rem" },
+        },
     };
 
     private string context_name() => _user.Identity?.Name ?? _user.FindFirstValue("name") ?? "Signed in";

@@ -4,7 +4,7 @@
 
 <PageTitle>Analytics · ATM360</PageTitle>
 <MudText Typo="Typo.h5" Class="mb-2">Analytics</MudText>
-<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+<MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" AlignItems="AlignItems.Center" Class="mb-3">
     <MudSelect T="int" Label="Period" Value="_days" ValueChanged="async v => { _days = v; await ReloadAsync(); }" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px">
         @foreach (var d in new[] { 1, 7, 30, 90, 365 }) { <MudSelectItem T="int" Value="@d">Last @d day(s)</MudSelectItem> }
         <MudSelectItem T="int" Value="0">Custom range</MudSelectItem>

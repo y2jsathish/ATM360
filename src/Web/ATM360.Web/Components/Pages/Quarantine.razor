@@ -8,7 +8,7 @@
 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
     Read-only. These are events the API rejected during ingestion validation. Nothing here is replayed, released or deleted by the portal. The table stores metadata only (no event payload), so the original device name, event type and event time are not available; the reason code and the validation detail are the investigation trail.
 </MudAlert>
-<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+<MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" AlignItems="AlignItems.Center" Class="mb-3">
     <MudTextField T="string" Label="Terminal ID" @bind-Value="_terminal" OnKeyUp="OnKey" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px" />
     <MudSelect T="string" Label="Reason" @bind-Value="_reason" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:240px">
         @foreach (var r in _reasons) { <MudSelectItem T="string" Value="@r.Name">@r.Name (@r.Count.ToString("N0"))</MudSelectItem> }
