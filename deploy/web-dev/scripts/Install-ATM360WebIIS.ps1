@@ -23,6 +23,7 @@ param(
     [string]$InstallRoot = 'C:\ATM360',
     [int]$Port = 5003,
     [string]$CertSubject,
+    [string[]]$AdditionalHost,
     [string]$CaFile,
     [string]$DevTokenFile,
     [ValidateSet('DevToken', 'Entra')][string]$AuthMode = 'DevToken',
@@ -108,7 +109,7 @@ Do-Step "application pool $name (No Managed Code, ApplicationPoolIdentity, Alway
         'ASPNETCORE_ENVIRONMENT' = $(if ($AuthMode -eq 'DevToken') { 'Development' } else { 'Production' })
         'Portal__Api__BaseUrl' = $ApiBaseUrl
         'Portal__Auth__Mode' = $AuthMode
-        'AllowedHosts' = $HostName
+        'AllowedHosts' = (@($HostName) + @($AdditionalHost) | Where-Object { $_ }) -join ';'
     }
     if ($CaFile) { $pairs['Portal__Api__TrustedCaFile'] = (Resolve-Path $CaFile).Path }
     if ($AuthMode -eq 'DevToken') {
@@ -128,14 +129,19 @@ Do-Step "application pool $name (No Managed Code, ApplicationPoolIdentity, Alway
         Add-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $filter -Name '.' -Value @{ name = $k; value = $pairs[$k] }
     }
 }
+# With -AdditionalHost (e.g. an IP) the binding has no host header so any name reaches IIS; the app's AllowedHosts list still rejects every other name.
+$siteHost = $HostName; $sslFlags = 1
+if ($AdditionalHost) { $siteHost = ''; $sslFlags = 0 }
 Do-Step "site $name on https://${HostName}:$Port, physical path $current" {
     if (-not (Get-Website -Name $name -ErrorAction SilentlyContinue)) {
-        New-Website -Name $name -PhysicalPath $current -ApplicationPool $name -Port $Port -HostHeader $HostName -Ssl -Force | Out-Null
+        New-Website -Name $name -PhysicalPath $current -ApplicationPool $name -Port $Port -HostHeader $siteHost -Ssl -Force | Out-Null
         Remove-WebBinding -Name $name -Protocol http -ErrorAction SilentlyContinue
         Get-WebBinding -Name $name | Out-Null
     }
     else { Set-ItemProperty "IIS:\Sites\$name" -Name physicalPath -Value $current }
-    if (-not (Get-WebBinding -Name $name -Protocol https)) { New-WebBinding -Name $name -Protocol https -Port $Port -HostHeader $HostName -SslFlags 1 }
+    $want = if ($siteHost) { "*:${Port}:$siteHost" } else { "*:${Port}:" }
+    Get-WebBinding -Name $name -Protocol https | Where-Object { $_.bindingInformation -ne $want } | Remove-WebBinding
+    if (-not (Get-WebBinding -Name $name -Protocol https)) { New-WebBinding -Name $name -Protocol https -Port $Port -HostHeader $siteHost -SslFlags $sslFlags }
     $b = Get-WebBinding -Name $name -Protocol https | Select-Object -First 1
     $b.AddSslCertificate($cert.Thumbprint, 'My')
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'logs') | Out-Null
