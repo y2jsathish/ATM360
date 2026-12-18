@@ -1,0 +1,14 @@
+<MudNavMenu>
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">Overview</MudNavLink>
+    <MudNavLink Href="/fleet" Icon="@Icons.Material.Filled.AccountBalance">Fleet Monitoring</MudNavLink>
+    <MudNavLink Href="/devices" Icon="@Icons.Material.Filled.Memory">Hardware Devices</MudNavLink>
+    <MudNavLink Href="/cash" Icon="@Icons.Material.Filled.Payments">Cash Monitoring</MudNavLink>
+    <MudNavLink Href="/alerts" Icon="@Icons.Material.Filled.NotificationImportant">Alerts</MudNavLink>
+    <MudNavLink Href="/events" Icon="@Icons.Material.Filled.Event">Events</MudNavLink>
+    <MudNavLink Href="/analytics" Icon="@Icons.Material.Filled.Insights">Analytics</MudNavLink>
+    <MudNavLink Href="/reports" Icon="@Icons.Material.Filled.Assessment">Reports</MudNavLink>
+    <AuthorizeView Policy="@PortalPolicies.Administrator">
+        <MudNavLink Href="/admin" Icon="@Icons.Material.Filled.AdminPanelSettings">Administration</MudNavLink>
+    </AuthorizeView>
+    <MudNavLink Href="/system" Icon="@Icons.Material.Filled.MonitorHeart">System Health</MudNavLink>
+</MudNavMenu>

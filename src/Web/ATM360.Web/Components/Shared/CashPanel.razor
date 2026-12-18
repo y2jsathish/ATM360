@@ -1,0 +1,54 @@
+@* Cash for one ATM. Every block says where its data came from. Nothing is drawn for data that was never received. *@
+<MudText Typo="Typo.subtitle1">Cash dispenser / recycler units <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Live hardware report</MudChip></MudText>
+@{
+    var cassettes = Detail.Devices.SelectMany(d => d.Cassettes.Select(c => (Device: d.LogicalName, Cassette: c))).ToList();
+}
+@if (cassettes.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">Not available. No dispenser or recycler cash-unit data has been received for this ATM.</MudAlert>
+}
+else
+{
+    <MudTable Items="cassettes" Dense="true" Breakpoint="Breakpoint.None" T="(string Device, CassetteDto Cassette)">
+        <HeaderContent><MudTh>Device</MudTh><MudTh>Unit</MudTh><MudTh>Type</MudTh><MudTh>Currency</MudTh><MudTh>Denomination</MudTh><MudTh>Count</MudTh><MudTh>Capacity</MudTh><MudTh>Fill</MudTh><MudTh>State</MudTh><MudTh>Observed</MudTh></HeaderContent>
+        <RowTemplate><MudTd>@context.Device</MudTd><MudTd>@context.Cassette.UnitNumber</MudTd><MudTd>@context.Cassette.CassetteType</MudTd><MudTd>@(context.Cassette.Currency ?? "n/a")</MudTd><MudTd>@(context.Cassette.FaceValue?.ToString() ?? "n/a")</MudTd>
+            <MudTd>@context.Cassette.NoteCount</MudTd><MudTd>@context.Cassette.Capacity</MudTd>
+            <MudTd>@if (context.Cassette.PercentFull is { } p) { <MudProgressLinear Value="(double)p" Color="@(context.Cassette.CashState is "Low" or "Empty" ? Color.Error : Color.Primary)" Style="min-width:80px" /> <span>@p.ToString("0")%</span> } else { <span>n/a</span> }</MudTd>
+            <MudTd><StatusChip Value="@context.Cassette.CashState" />@(context.Cassette.DataQualityFlag ? " (data-quality flag)" : "")</MudTd><MudTd>@context.Cassette.ObservedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd></RowTemplate>
+    </MudTable>
+}
+
+<MudText Typo="Typo.subtitle1" Class="mt-4">Cash acceptor (CIM) units</MudText>
+@if (UnitsResult is not ApiFailure.None)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true">Could not load CIM cash units (@UnitsResult).</MudAlert>
+}
+else if (Units is null or { Count: 0 })
+{
+    <MudAlert Severity="Severity.Info" Dense="true">Not available. No CIM cash-unit snapshot has been received from this ATM. Agent 0.3.x does not publish CIM cash units yet, so nothing is shown rather than a placeholder.</MudAlert>
+}
+else
+{
+    <MudTable Items="Units" Dense="true" Breakpoint="Breakpoint.None" T="CashAcceptorUnitView">
+        <HeaderContent><MudTh>Device</MudTh><MudTh>Unit</MudTh><MudTh>Physical id</MudTh><MudTh>Type</MudTh><MudTh>Currency</MudTh><MudTh>Denomination</MudTh><MudTh>Count</MudTh><MudTh>Capacity</MudTh><MudTh>State</MudTh><MudTh>Observed</MudTh></HeaderContent>
+        <RowTemplate><MudTd>@context.Device</MudTd><MudTd>@context.LogicalUnitNumber</MudTd><MudTd>@context.PhysicalUnitId</MudTd><MudTd>@context.UnitType</MudTd><MudTd>@(context.Currency ?? "n/a")</MudTd><MudTd>@(context.Denomination?.ToString() ?? "n/a")</MudTd>
+            <MudTd>@(context.Count?.ToString() ?? "n/a")</MudTd><MudTd>@(context.Capacity?.ToString() ?? "n/a")</MudTd><MudTd><StatusChip Value="@context.CashState" /></MudTd><MudTd>@context.ObservedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd></RowTemplate>
+    </MudTable>
+    <MudText Typo="Typo.caption">Source: agent snapshot via /ingest/cash-units. The API does not mark replay or test snapshots, so this view cannot tell them apart from live ones.</MudText>
+}
+
+@if (Forecast is { } f && f.Cassettes.Count > 0)
+{
+    <MudText Typo="Typo.subtitle1" Class="mt-4">Forecast <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Calculated from history</MudChip></MudText>
+    <MudTable Items="f.Cassettes" Dense="true" Breakpoint="Breakpoint.None" T="CassetteForecastDto">
+        <HeaderContent><MudTh>Device</MudTh><MudTh>Unit</MudTh><MudTh>Status</MudTh><MudTh>Confidence</MudTh><MudTh>Low at</MudTh><MudTh>Empty at</MudTh><MudTh>Basis</MudTh></HeaderContent>
+        <RowTemplate><MudTd>@context.Device</MudTd><MudTd>@context.UnitNumber</MudTd><MudTd>@context.Status</MudTd><MudTd>@context.Confidence</MudTd><MudTd>@(context.LowAt?.ToLocalTime().ToString("MM-dd HH:mm") ?? "no estimate")</MudTd><MudTd>@(context.EmptyAt?.ToLocalTime().ToString("MM-dd HH:mm") ?? "no estimate")</MudTd><MudTd>@context.Basis</MudTd></RowTemplate>
+    </MudTable>
+}
+
+@code {
+    [Parameter, EditorRequired] public AtmDetailDto Detail { get; set; } = default!;
+    [Parameter] public IReadOnlyList<CashAcceptorUnitView>? Units { get; set; }
+    [Parameter] public ApiFailure UnitsResult { get; set; }
+    [Parameter] public AtmForecastDto? Forecast { get; set; }
+}

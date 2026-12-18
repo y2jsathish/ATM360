@@ -1,0 +1,63 @@
+@page "/analytics"
+@inherits PageBase
+
+<PageTitle>Analytics · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-2">Analytics</MudText>
+<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudSelect T="int" Label="Period" Value="_days" ValueChanged="async v => { _days = v; await ReloadAsync(); }" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px">
+        @foreach (var d in new[] { 1, 7, 30, 90, 365 }) { <MudSelectItem T="int" Value="@d">Last @d day(s)</MudSelectItem> }
+    </MudSelect>
+    <MudSelect T="string" Label="Group by" Value="_group" ValueChanged="async v => { _group = v; await ReloadAsync(); }" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px">
+        @foreach (var g in new[] { "vendor", "region", "atm", "none" }) { <MudSelectItem T="string" Value="@g">@g</MudSelectItem> }
+    </MudSelect>
+</MudStack>
+<ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+@if (_rel is { } r)
+{
+    <MudPaper Class="pa-3 mb-3">
+        <MudText Typo="Typo.subtitle1">Fleet availability and reliability, @r.FromUtc.ToLocalTime():yyyy-MM-dd HH:mm to @r.ToUtc.ToLocalTime():yyyy-MM-dd HH:mm</MudText>
+        <MudGrid>
+            <MudItem xs="6" md="2"><MudText Typo="Typo.caption">Availability</MudText><div class="kpi-value">@(r.Overall.AvailabilityPercent?.ToString("0.00") ?? "n/a")%</div></MudItem>
+            <MudItem xs="6" md="2"><MudText Typo="Typo.caption">Failures</MudText><div class="kpi-value">@r.Overall.Failures</div></MudItem>
+            <MudItem xs="6" md="2"><MudText Typo="Typo.caption">Still open</MudText><div class="kpi-value">@r.Overall.OpenFailures</div></MudItem>
+            <MudItem xs="6" md="2"><MudText Typo="Typo.caption">MTBF (h)</MudText><div class="kpi-value">@(r.Overall.MtbfHours?.ToString("0.0") ?? "n/a")</div></MudItem>
+            <MudItem xs="6" md="2"><MudText Typo="Typo.caption">MTTR (min)</MudText><div class="kpi-value">@(r.Overall.MttrMinutes?.ToString("0.0") ?? "n/a")</div></MudItem>
+            <MudItem xs="6" md="2"><MudText Typo="Typo.caption">Downtime (min)</MudText><div class="kpi-value">@r.Overall.DowntimeMinutes.ToString("N0")</div></MudItem>
+        </MudGrid>
+        <MudText Typo="Typo.caption">@r.Notes</MudText>
+    </MudPaper>
+    @if (r.Groups.Count > 0)
+    {
+        <MudTable Items="r.Groups" Dense="true" Breakpoint="Breakpoint.None" T="ReliabilityGroupDto"><HeaderContent><MudTh>@_group</MudTh><MudTh>ATMs</MudTh><MudTh>Availability %</MudTh><MudTh>Failures</MudTh><MudTh>Open</MudTh><MudTh>MTBF h</MudTh><MudTh>MTTR min</MudTh><MudTh>P90 repair min</MudTh><MudTh>Downtime min</MudTh></HeaderContent>
+            <RowTemplate><MudTd>@context.Group</MudTd><MudTd>@context.Atms</MudTd><MudTd>@(context.AvailabilityPercent?.ToString("0.00") ?? "n/a")</MudTd><MudTd>@context.Failures</MudTd><MudTd>@context.OpenFailures</MudTd><MudTd>@(context.MtbfHours?.ToString("0.0") ?? "n/a")</MudTd><MudTd>@(context.MttrMinutes?.ToString("0.0") ?? "n/a")</MudTd><MudTd>@(context.P90RepairMinutes?.ToString("0.0") ?? "n/a")</MudTd><MudTd>@context.DowntimeMinutes.ToString("N0")</MudTd></RowTemplate></MudTable>
+    }
+}
+<MudText Typo="Typo.h6" Class="mt-4">Hardware fault frequency (recurring faults, 3 or more)</MudText>
+@if (_rec is { } f)
+{
+    <MudTable Items="f.Items" Dense="true" Breakpoint="Breakpoint.None" T="RecurringFaultDto"><HeaderContent><MudTh>ATM</MudTh><MudTh>Device</MudTh><MudTh>Fault</MudTh><MudTh>Count</MudTh><MudTh>Median gap h</MudTh><MudTh>Mean repair min</MudTh><MudTh>Trend</MudTh></HeaderContent>
+        <RowTemplate><MudTd><MudLink Href="@($"/atms/{context.TerminalId}")">@context.TerminalId</MudLink></MudTd><MudTd>@context.Device</MudTd><MudTd>@context.AlertType</MudTd><MudTd>@context.Count</MudTd><MudTd>@context.MedianGapHours.ToString("0.0")</MudTd><MudTd>@context.MeanRepairMinutes.ToString("0.0")</MudTd><MudTd>@context.Trend</MudTd></RowTemplate>
+        <NoRecordsContent><MudText Class="pa-2">None in the period.</MudText></NoRecordsContent></MudTable>
+    @if (f.Truncated) { <MudText Typo="Typo.caption">List truncated by the API.</MudText> }
+}
+<MudAlert Severity="Severity.Info" Dense="true" Class="mt-4">
+    Not yet available from the API: connectivity trend and alert trend time series, vendor-vs-region time comparison, cash-status trend (gaps G-01, G-02, G-07). Metric definitions: docs/web/METRICS.md. No SLA target is defined by this portal.
+</MudAlert>
+
+@code {
+    private int _days = 30;
+    private string _group = "vendor";
+    private ReliabilityDto? _rel;
+    private RecurringFaultsDto? _rec;
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var r = Api.GetReliabilityAsync(_days, _group, Ui.Region, ct);
+        var f = Api.GetRecurringFaultsAsync(_days, 3, Ui.Region, 50, ct);
+        await Task.WhenAll(r, f);
+        if (r.Result.Ok) { _rel = r.Result.Value; }
+        if (f.Result.Ok) { _rec = f.Result.Value; }
+        return FirstFailure(r.Result, f.Result);
+    }
+}

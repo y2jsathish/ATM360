@@ -1,0 +1,47 @@
+@implements IAsyncDisposable
+@inject ServerSessionCache Sessions
+@inject TokenStore Tokens
+@inject ILiveFeed Live
+@inject ILogger<SessionGate> Log
+@inject PortalOptions Options
+@inject UiState Ui
+
+@if (_ready)
+{
+    @ChildContent
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private bool _ready;
+    private readonly CancellationTokenSource _cts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthState!).User;
+        if (Sessions.TryGet(user.FindFirstValue(AuthSetup.SessionClaim), out var token, out var exp))
+        {
+            Tokens.Set(token, exp);
+        }
+
+        Ui.Init(Options.Refresh.DefaultSeconds);
+        _ready = true;
+        if (Tokens.HasToken)
+        {
+            // Live updates are an addition to REST, never a requirement; a failure here leaves the pages on polling.
+            _ = Live.StartAsync(_cts.Token);
+        }
+        else
+        {
+            Log.LogWarning("Circuit started without a usable API token; the user must sign in again.");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _cts.CancelAsync();
+        _cts.Dispose();
+        await Live.DisposeAsync();
+    }
+}

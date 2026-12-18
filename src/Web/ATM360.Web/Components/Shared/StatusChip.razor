@@ -1,0 +1,16 @@
+<MudChip T="string" Size="Size.Small" Color="@ColorFor(Value)" Variant="Variant.Filled" Class="@Class">@(string.IsNullOrEmpty(Value) ? "Unknown" : Value)</MudChip>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Colour is never the only signal: the state name is always printed in the chip.</summary>
+    public static Color ColorFor(string? v) => v switch
+    {
+        "Connected" or "Healthy" or "InService" or "Online" or "Ok" or "Clear" or "Resolved" or "Closed" => Color.Success,
+        "Silent" or "Degraded" or "Low" or "Warning" or "Minor" or "Acknowledged" or "Suppressed" or "Raised" or "Busy" or "Latched" or "Maintenance" => Color.Warning,
+        "Disconnected" or "Critical" or "Major" or "OutOfService" or "Offline" or "HardwareError" or "Empty" or "Open" or "FraudAttempt" or "PotentialFraud" or "Inoperative" or "Missing" or "Full" => Color.Error,
+        "Info" => Color.Info,
+        _ => Color.Default,
+    };
+}

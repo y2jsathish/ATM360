@@ -1,0 +1,99 @@
+@page "/cash"
+@inherits PageBase
+
+<PageTitle>Cash · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-2">Cash monitoring</MudText>
+<ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+    Read-only. Each block states its source: <b>live hardware report</b> (last snapshot from the agent), <b>historical</b> (stored history) or <b>calculated</b> (forecast). Where the agent never sent data the page says <b>Not available</b>; it shows no placeholder values. Replay and test data cannot be told apart from live data by the cash APIs (gap G-08).
+</MudAlert>
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+
+<MudText Typo="Typo.h6">Cash units needing attention <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Live hardware report · dispensers and recyclers</MudChip></MudText>
+<MudGrid Class="my-1">
+    <MudItem xs="6" md="3"><MudPaper Class="pa-2">Empty: <b>@_attention.Count(a => a.CashState == "Empty")</b></MudPaper></MudItem>
+    <MudItem xs="6" md="3"><MudPaper Class="pa-2">Low: <b>@_attention.Count(a => a.CashState == "Low")</b></MudPaper></MudItem>
+    <MudItem xs="6" md="3"><MudPaper Class="pa-2">Other states: <b>@_attention.Count(a => a.CashState is not ("Empty" or "Low"))</b></MudPaper></MudItem>
+    <MudItem xs="6" md="3"><MudPaper Class="pa-2">Data-quality flagged: <b>@_attention.Count(a => a.DataQualityFlag)</b></MudPaper></MudItem>
+</MudGrid>
+<MudTable Items="Filtered" Dense="true" Hover="true" Breakpoint="Breakpoint.None" T="CashAttentionDto" Virtualize="true" Height="320px" FixedHeader="true">
+    <HeaderContent><MudTh>ATM</MudTh><MudTh>Region</MudTh><MudTh>Device</MudTh><MudTh>Unit</MudTh><MudTh>Type</MudTh><MudTh>Currency</MudTh><MudTh>Denomination</MudTh><MudTh>Count / capacity</MudTh><MudTh>Fill</MudTh><MudTh>State</MudTh><MudTh>Observed</MudTh></HeaderContent>
+    <RowTemplate><MudTd><MudLink Href="@($"/atms/{context.TerminalId}")">@context.TerminalId</MudLink></MudTd><MudTd>@context.Region</MudTd><MudTd>@context.Device</MudTd><MudTd>@context.UnitNumber</MudTd><MudTd>@context.CassetteType</MudTd><MudTd>@(context.Currency ?? "n/a")</MudTd><MudTd>@(context.FaceValue?.ToString() ?? "n/a")</MudTd>
+        <MudTd>@context.NoteCount / @context.Capacity</MudTd><MudTd>@(context.PercentFull is { } p ? p.ToString("0") + "%" : "n/a")</MudTd><MudTd><StatusChip Value="@context.CashState" />@(context.DataQualityFlag ? " ⚑" : "")</MudTd><MudTd>@context.ObservedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd></RowTemplate>
+    <NoRecordsContent><MudText Class="pa-2">No cash unit needs attention, or none has reported. (The API lists up to 500, worst first.)</MudText></NoRecordsContent>
+</MudTable>
+
+<MudText Typo="Typo.h6" Class="mt-4">Expected low or empty within 72 hours <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Calculated from history</MudChip></MudText>
+@if (_outlook is { } o)
+{
+    <MudText Typo="Typo.caption">@o.CassettesEvaluated evaluated · @o.CassettesWithoutForecast without enough history for a forecast@(o.Truncated ? " · list truncated" : "")</MudText>
+    <MudTable Items="o.Items" Dense="true" Breakpoint="Breakpoint.None" T="CashOutlookItemDto"><HeaderContent><MudTh>ATM</MudTh><MudTh>Device</MudTh><MudTh>Unit</MudTh><MudTh>Status</MudTh><MudTh>Confidence</MudTh><MudTh>Low at</MudTh><MudTh>Empty at</MudTh></HeaderContent>
+        <RowTemplate><MudTd><MudLink Href="@($"/atms/{context.TerminalId}")">@context.TerminalId</MudLink></MudTd><MudTd>@context.Device</MudTd><MudTd>@context.UnitNumber</MudTd><MudTd>@context.Status</MudTd><MudTd>@context.Confidence</MudTd><MudTd>@(context.LowAt?.ToLocalTime().ToString("MM-dd HH:mm") ?? "no estimate")</MudTd><MudTd>@(context.EmptyAt?.ToLocalTime().ToString("MM-dd HH:mm") ?? "no estimate")</MudTd></RowTemplate>
+        <NoRecordsContent><MudText Class="pa-2">None forecast within the horizon.</MudText></NoRecordsContent></MudTable>
+}
+
+<MudText Typo="Typo.h6" Class="mt-4">Cash acceptor (CIM) and history for one ATM</MudText>
+<MudAutocomplete T="string" Label="Terminal ID" Value="_terminal" ValueChanged="OnTerminal" SearchFunc="SuggestAsync" CoerceText="false" CoerceValue="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:260px" />
+@if (_cim is not null || _cimFailure != ApiFailure.None)
+{
+    @if (_cimFailure != ApiFailure.None) { <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">Could not load CIM units (@_cimFailure).</MudAlert> }
+    else if (_cim!.Count == 0) { <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">Not available. @_terminal has not sent a CIM cash-unit snapshot (Agent 0.3.x does not publish them yet).</MudAlert> }
+    else
+    {
+        <MudTable Items="_cim" Dense="true" Breakpoint="Breakpoint.None" T="CashAcceptorUnitView" Class="mt-2"><HeaderContent><MudTh>Device</MudTh><MudTh>Unit</MudTh><MudTh>Type</MudTh><MudTh>Currency</MudTh><MudTh>Denomination</MudTh><MudTh>Count</MudTh><MudTh>Capacity</MudTh><MudTh>State</MudTh><MudTh>Observed</MudTh></HeaderContent>
+            <RowTemplate><MudTd>@context.Device</MudTd><MudTd>@context.LogicalUnitNumber</MudTd><MudTd>@context.UnitType</MudTd><MudTd>@(context.Currency ?? "n/a")</MudTd><MudTd>@(context.Denomination?.ToString() ?? "n/a")</MudTd><MudTd>@(context.Count?.ToString() ?? "n/a")</MudTd><MudTd>@(context.Capacity?.ToString() ?? "n/a")</MudTd><MudTd><StatusChip Value="@context.CashState" /></MudTd><MudTd>@context.ObservedUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd></RowTemplate></MudTable>
+    }
+}
+@if (_history.Count > 0)
+{
+    <MudText Typo="Typo.subtitle1" Class="mt-3">Note count per cassette, last 7 days <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Historical</MudChip></MudText>
+    @foreach (var g in _history.GroupBy(h => h.CassetteId))
+    {
+        <MudText Typo="Typo.caption">Cassette id @g.Key (capacity @g.Last().Capacity)</MudText>
+        <LineChart Points="g.OrderBy(h => h.ObservedUtc).Select(h => (h.ObservedUtc, (double)h.NoteCount)).ToList()" YMax="@Math.Max(1, g.Max(h => h.Capacity))" Title="@($"Cassette {g.Key} notes")" />
+    }
+}
+else if (_cim is not null)
+{
+    <MudText Typo="Typo.caption" Class="mt-2">No dispenser/recycler cash history for this ATM in the last 7 days.</MudText>
+}
+
+@code {
+    private List<CashAttentionDto> _attention = [];
+    private CashOutlookDto? _outlook;
+    private string? _terminal;
+    private IReadOnlyList<CashAcceptorUnitView>? _cim;
+    private ApiFailure _cimFailure;
+    private List<CashPointDto> _history = [];
+
+    private IReadOnlyList<CashAttentionDto> Filtered => string.IsNullOrEmpty(Ui.Region) ? _attention : [.. _attention.Where(a => a.Region == Ui.Region)];
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var a = Api.GetCashAttentionAsync(ct);
+        var o = Api.GetCashOutlookAsync(72, Ui.Region, 50, ct);
+        await Task.WhenAll(a, o);
+        if (a.Result.Ok) { _attention = [.. a.Result.Value!]; }
+        if (o.Result.Ok) { _outlook = o.Result.Value; }
+        return FirstFailure(a.Result);
+    }
+
+    private async Task<IEnumerable<string>> SuggestAsync(string text, CancellationToken ct)
+    {
+        var r = await Api.ListAtmsAsync(new AtmQuery(Search: text, PageSize: 10), ct);
+        return r.Ok ? r.Value!.Items.Select(x => x.TerminalId) : [];
+    }
+
+    private async Task OnTerminal(string? t)
+    {
+        _terminal = t; _cim = null; _history = []; _cimFailure = ApiFailure.None;
+        if (string.IsNullOrWhiteSpace(t)) { return; }
+        var now = Time.GetUtcNow();
+        var c = Api.GetCashAcceptorUnitsAsync(t, CancellationToken.None);
+        var h = Api.GetCashHistoryAsync(t, now.AddDays(-7), now, CancellationToken.None);
+        await Task.WhenAll(c, h);
+        _cimFailure = c.Result.Failure;
+        _cim = c.Result.Ok ? c.Result.Value : null;
+        if (h.Result.Ok) { _history = [.. h.Result.Value!]; }
+    }
+}

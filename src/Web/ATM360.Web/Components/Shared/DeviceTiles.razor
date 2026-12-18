@@ -1,0 +1,59 @@
+@inject TimeProvider Time
+@inject PortalOptions Options
+
+<MudGrid>
+    @foreach (var d in Devices.OrderBy(x => DeviceClassInfo.Xfs(x.DeviceClass)))
+    {
+        var related = Alerts.Where(a => string.Equals(a.Device, d.LogicalName, StringComparison.OrdinalIgnoreCase)).ToList();
+        <MudItem xs="12" sm="6" md="4" lg="3">
+            <MudPaper Class="pa-3" Outlined="true">
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                    <MudText Typo="Typo.subtitle1"><b>@DeviceClassInfo.Xfs(d.DeviceClass)</b> <span class="mono">@d.LogicalName</span></MudText>
+                    <StatusChip Value="@(d.Status?.State ?? "Unknown")" />
+                </MudStack>
+                <MudText Typo="Typo.caption">@DeviceClassInfo.Title(d.DeviceClass)@(d.Model is null ? "" : " · " + d.Model)</MudText>
+                <MudStack Row="true" Class="mt-2" AlignItems="AlignItems.Center">
+                    <MudText Typo="Typo.body2">Alarm:</MudText>
+                    <StatusChip Value="@(d.Status?.Alarm ?? "Unknown")" />
+                </MudStack>
+                @if (d.Status is { } s)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-1">@DeviceClassInfo.Condition(s.State, s.Alarm, s.ObservedUtc, Time.GetUtcNow(), TimeSpan.FromSeconds(Options.Refresh.StaleAfterSeconds * 10))</MudText>
+                    <MudText Typo="Typo.caption">Last update @s.ObservedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</MudText>
+                    @if (!string.IsNullOrEmpty(s.VendorDetail)) { <MudText Typo="Typo.caption" Class="d-block">Vendor detail: @s.VendorDetail</MudText> }
+                    @if (s.RawXfsStatusCode is { } raw) { <MudText Typo="Typo.caption" Class="d-block">Raw XFS status: @raw</MudText> }
+                    @if (s.TamperActive == true) { <MudChip T="string" Size="Size.Small" Color="Color.Error">Tamper active</MudChip> }
+                    @if (s.AnyDoorOpen == true) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">Door open</MudChip> }
+                    @if (s.SafeOpen == true) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">Safe open</MudChip> }
+                    @if (s.PaperState is not null) { <MudText Typo="Typo.caption" Class="d-block">Paper: @s.PaperState</MudText> }
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="mt-1">No status received for this device.</MudText>
+                }
+                @if (related.Count > 0)
+                {
+                    <MudText Typo="Typo.caption" Class="mt-1 d-block">Related alerts: @related.Count (@string.Join(", ", related.Select(a => a.Severity).Distinct()))</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+    }
+    @foreach (var missing in Missing)
+    {
+        <MudItem xs="12" sm="6" md="4" lg="3">
+            <MudPaper Class="pa-3" Outlined="true">
+                <MudText Typo="Typo.subtitle1"><b>@missing</b></MudText>
+                <StatusChip Value="Unknown" />
+                <MudText Typo="Typo.body2" Class="mt-1">Not reported by this terminal.</MudText>
+            </MudPaper>
+        </MudItem>
+    }
+</MudGrid>
+
+@code {
+    [Parameter] public IReadOnlyList<DeviceDto> Devices { get; set; } = [];
+    [Parameter] public IReadOnlyList<AlertDto> Alerts { get; set; } = [];
+    /// <summary>Expected XFS class codes for this terminal model (e.g. the DN200V five). Empty means do not flag any.</summary>
+    [Parameter] public IReadOnlyList<string> Expected { get; set; } = [];
+    private IEnumerable<string> Missing => Expected.Where(e => !Devices.Any(d => DeviceClassInfo.Xfs(d.DeviceClass) == e));
+}

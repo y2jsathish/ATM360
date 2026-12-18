@@ -1,0 +1,22 @@
+<MudTable Items="Events" Dense="true" Hover="true" Breakpoint="Breakpoint.None" T="EventDto" Virtualize="true" FixedHeader="true" Height="@Height">
+    <HeaderContent><MudTh>Time</MudTh>@if (ShowTerminal) { <MudTh>ATM</MudTh> }<MudTh>Device</MudTh><MudTh>Class</MudTh><MudTh>Type</MudTh><MudTh>Severity</MudTh><MudTh>State</MudTh><MudTh>Correlation</MudTh><MudTh></MudTh></HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.OccurredUtc.ToLocalTime().ToString("MM-dd HH:mm:ss")</MudTd>
+        @if (ShowTerminal) { <MudTd>@context.TerminalId</MudTd> }
+        <MudTd>@context.Device</MudTd>
+        <MudTd>@context.EventClass</MudTd>
+        <MudTd>@context.EventType</MudTd>
+        <MudTd><StatusChip Value="@context.Severity" /></MudTd>
+        <MudTd>@context.DeviceState</MudTd>
+        <MudTd><span class="mono">@context.CorrelationKey</span></MudTd>
+        <MudTd>@if (context.Replayed) { <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">Replay</MudChip> }
+            @if (!string.IsNullOrEmpty(context.Attributes)) { <MudTooltip Text="@context.Attributes"><MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" /></MudTooltip> }</MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText Class="pa-2">No events in this window.</MudText></NoRecordsContent>
+</MudTable>
+
+@code {
+    [Parameter] public IReadOnlyList<EventDto> Events { get; set; } = [];
+    [Parameter] public bool ShowTerminal { get; set; }
+    [Parameter] public string Height { get; set; } = "420px";
+}

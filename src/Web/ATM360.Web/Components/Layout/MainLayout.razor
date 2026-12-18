@@ -1,0 +1,126 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject UiState Ui
+@inject IAtm360Api Api
+@inject NavigationManager Nav
+
+<MudThemeProvider Theme="_theme" IsDarkMode="Ui.Dark" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<AuthorizeView>
+    <Authorized>
+        <SessionGate>
+            <MudLayout>
+                <MudAppBar Elevation="1" Dense="true">
+                    <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="() => _drawer = !_drawer" aria-label="Toggle navigation" />
+                    <MudText Typo="Typo.h6" Class="mr-4">ATM360</MudText>
+                    <MudTextField T="string" @bind-Value="_search" Placeholder="Search terminal ID, branch, city" Immediate="false" OnKeyDown="OnSearchKey" Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:300px" Class="mr-2" aria-label="Global ATM search" />
+                    <MudSelect T="string" Label="Vendor" Value="Ui.Vendor" ValueChanged="v => SetFilter(vendor: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:150px" Class="mr-2">
+                        @foreach (var v in Vendors) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+                    </MudSelect>
+                    <MudSelect T="string" Label="Region" Value="Ui.Region" ValueChanged="v => SetFilter(region: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:150px" Class="mr-2">
+                        @foreach (var v in _regions) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+                    </MudSelect>
+                    <MudSelect T="string" Label="Connectivity" Value="Ui.Connectivity" ValueChanged="v => SetFilter(connectivity: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:150px" Class="mr-2">
+                        @foreach (var v in new[] { "Connected", "Silent", "Disconnected" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+                    </MudSelect>
+                    <MudSelect T="string" Label="Health" Value="Ui.Health" ValueChanged="v => SetFilter(health: v)" Dense="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:150px">
+                        @foreach (var v in new[] { "Healthy", "Degraded", "Critical" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+                    </MudSelect>
+                    <MudSpacer />
+                    <LiveIndicator />
+                    <MudTooltip Text="@($"{_critical} critical open alerts")">
+                        <MudIconButton Icon="@Icons.Material.Filled.Notifications" Color="@(_critical > 0 ? Color.Error : Color.Inherit)" Href="/alerts" aria-label="Alerts" />
+                    </MudTooltip>
+                    <MudIconButton Icon="@(Ui.Dark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit" OnClick="() => Ui.SetDark(!Ui.Dark)" aria-label="Toggle theme" />
+                    <MudMenu Icon="@Icons.Material.Filled.AccountCircle" Color="Color.Inherit" AriaLabel="User menu">
+                        <MudText Class="px-4 py-2">@context_name()</MudText>
+                        <MudText Typo="Typo.caption" Class="px-4">@context_roles()</MudText>
+                        <MudDivider />
+                        <form method="post" action="/auth/logout" class="px-4 py-2">
+                            <AntiforgeryToken />
+                            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" Size="Size.Small">Sign out</MudButton>
+                        </form>
+                    </MudMenu>
+                </MudAppBar>
+                <MudDrawer @bind-Open="_drawer" Elevation="1" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always">
+                    <NavMenu />
+                </MudDrawer>
+                <MudMainContent Class="pa-4">
+                    @Body
+                </MudMainContent>
+            </MudLayout>
+        </SessionGate>
+    </Authorized>
+    <NotAuthorized><RedirectToLogin /></NotAuthorized>
+</AuthorizeView>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+    private static readonly string[] Vendors = ["DieboldNixdorf", "NCR", "Hyosung", "GRG", "OKI"];
+    private bool _drawer = true;
+    private string? _search;
+    private int _critical;
+    private List<string> _regions = [];
+    private ClaimsPrincipal _user = new();
+    private PeriodicRefresher? _refresher;
+    private readonly MudTheme _theme = new()
+    {
+        Typography = new Typography { Default = new DefaultTypography { FontFamily = ["Segoe UI", "Roboto", "Helvetica", "Arial", "sans-serif"] } },
+    };
+
+    private string context_name() => _user.Identity?.Name ?? _user.FindFirstValue("name") ?? "Signed in";
+    private string context_roles() => string.Join(", ", _user.FindAll(PortalRoles.RoleClaim).Select(c => PortalRoles.BusinessName(c.Value)).DefaultIfEmpty("No role claim"));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthState!).User;
+        Ui.Changed += OnUi;
+        _refresher = new PeriodicRefresher(LoadChrome);
+        _refresher.Start(60);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadChrome(CancellationToken.None);
+        }
+    }
+
+    private async Task LoadChrome(CancellationToken ct)
+    {
+        var r = await Api.GetFleetSummaryAsync(ct);
+        if (r.Ok)
+        {
+            _critical = r.Value!.CriticalOpenAlerts;
+            _regions = [.. r.Value.ByRegion.Select(x => x.Name)];
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void OnUi() => InvokeAsync(StateHasChanged);
+
+    private void SetFilter(string? vendor = null, string? region = null, string? connectivity = null, string? health = null)
+    {
+        Ui.SetFilters(vendor ?? Ui.Vendor, region ?? Ui.Region, connectivity ?? Ui.Connectivity, health ?? Ui.Health, Ui.Search);
+    }
+
+    private void OnSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            Ui.SetFilters(Ui.Vendor, Ui.Region, Ui.Connectivity, Ui.Health, _search);
+            Nav.NavigateTo("/fleet");
+        }
+    }
+
+    public void Dispose()
+    {
+        Ui.Changed -= OnUi;
+        _ = _refresher?.DisposeAsync();
+    }
+}

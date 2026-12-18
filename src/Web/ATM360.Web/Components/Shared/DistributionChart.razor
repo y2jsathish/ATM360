@@ -1,0 +1,35 @@
+@* Accessible horizontal bar chart: label, bar and exact count are always printed, so colour is never the only signal. *@
+<div role="img" aria-label="@Title">
+    @if (Items.Count == 0 || Items.Sum(i => i.Count) == 0)
+    {
+        <MudText Typo="Typo.body2">No data.</MudText>
+    }
+    else
+    {
+        var max = Math.Max(1, Items.Max(i => i.Count));
+        var total = Items.Sum(i => i.Count);
+        @foreach (var i in Items)
+        {
+            <div class="d-flex align-center mb-1">
+                <div style="width:120px" class="text-truncate" title="@i.Name">@i.Name</div>
+                <div style="flex:1;background:var(--mud-palette-background-gray);height:14px;border-radius:3px;overflow:hidden">
+                    <div style="width:@((100.0 * i.Count / max).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%;height:100%;background:@ColorFor(i.Name)"></div>
+                </div>
+                <div style="width:90px;text-align:right" class="mono">@i.Count.ToString("N0") (@((100.0 * i.Count / total).ToString("0")) %)</div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<FleetCount> Items { get; set; } = [];
+    [Parameter] public string Title { get; set; } = "";
+
+    private static string ColorFor(string n) => n switch
+    {
+        "Connected" or "Healthy" or "InService" => "var(--mud-palette-success)",
+        "Silent" or "Degraded" or "Warning" or "Minor" => "var(--mud-palette-warning)",
+        "Disconnected" or "Critical" or "Major" or "OutOfService" => "var(--mud-palette-error)",
+        _ => "var(--mud-palette-primary)",
+    };
+}

@@ -1,0 +1,141 @@
+@page "/alerts"
+@inherits PageBase
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+@inject ILogger<Alerts> Log
+
+<PageTitle>Alerts · ATM360</PageTitle>
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2" Wrap="Wrap.Wrap">
+    <MudText Typo="Typo.h5">Alerts</MudText>
+    <MudSpacer />
+    <MudSelect T="string" Label="State" Value="_state" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px" ValueChanged="v => { _state = v; _page = 1; _ = ReloadAsync(); }">
+        @foreach (var v in new[] { "Live", "Open", "Acknowledged", "Suppressed", "Resolved", "Closed", "All" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+    </MudSelect>
+    <MudSelect T="string" Label="Min severity" Value="_minSeverity" Clearable="true" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px" ValueChanged="v => { _minSeverity = v; _page = 1; _ = ReloadAsync(); }">
+        @foreach (var v in new[] { "Info", "Warning", "Minor", "Major", "Critical" }) { <MudSelectItem T="string" Value="@v">@v</MudSelectItem> }
+    </MudSelect>
+    <MudTextField T="string" Label="ATM" Value="_terminal" Immediate="false" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px" ValueChanged="v => { _terminal = v; _page = 1; _ = ReloadAsync(); }" />
+    <MudTextField T="string" Label="Device (this page)" @bind-Value="_device" Immediate="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px" />
+</MudStack>
+<ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+<MudPaper Class="@(Failure != ApiFailure.None ? "stale" : null)">
+    <AlertTable Alerts="Shown" OnSelect="OpenAsync" />
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="pa-2">
+        <MudText Typo="Typo.caption">@_total alerts · live updates @(Live.State == LiveState.Connected ? "on" : "off")</MudText>
+        <MudPagination Count="Math.Max(1, (int)Math.Ceiling(_total / (double)PageSize))" Selected="_page" SelectedChanged="async p => { _page = p; await ReloadAsync(); }" />
+    </MudStack>
+</MudPaper>
+<MudText Typo="Typo.caption">Assignment to an operator and free-text comments are not supported by the alert API (gap G-05); acknowledge and resolve notes are kept in the audit history.</MudText>
+
+<MudDialog @bind-Visible="_dialog" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }">
+    <TitleContent>Alert @_sel?.Alert.AlertType</TitleContent>
+    <DialogContent>
+        @if (_sel is { } s)
+        {
+            <MudText><StatusChip Value="@s.Alert.Severity" /> <StatusChip Value="@s.Alert.State" /> <b>@s.Alert.Title</b></MudText>
+            <MudText Typo="Typo.body2">ATM <MudLink Href="@($"/atms/{s.Alert.TerminalId}")">@s.Alert.TerminalId</MudLink> · device @(s.Alert.Device ?? "n/a") · @s.Alert.OccurrenceCount occurrence(s) · first @s.Alert.FirstSeenUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss · last @s.Alert.LastSeenUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss</MudText>
+            @if (s.Alert.AcknowledgedBy is not null) { <MudText Typo="Typo.body2">Acknowledged by @s.Alert.AcknowledgedBy at @s.Alert.AcknowledgedUtc?.ToLocalTime().ToString("MM-dd HH:mm")</MudText> }
+            @if (s.Alert.SuppressedUntilUtc is not null) { <MudText Typo="Typo.body2">Suppressed until @s.Alert.SuppressedUntilUtc?.ToLocalTime().ToString("MM-dd HH:mm")</MudText> }
+            @if (s.Alert.ResolutionReason is not null) { <MudText Typo="Typo.body2">Resolution: @s.Alert.ResolutionReason</MudText> }
+            <MudText Typo="Typo.subtitle2" Class="mt-3">Audit history</MudText>
+            <MudTable Items="s.History" Dense="true" Breakpoint="Breakpoint.None"><HeaderContent><MudTh>When</MudTh><MudTh>Action</MudTh><MudTh>By</MudTh><MudTh>Change</MudTh><MudTh>Notes</MudTh></HeaderContent>
+                <RowTemplate><MudTd>@context.AtUtc.ToLocalTime().ToString("MM-dd HH:mm:ss")</MudTd><MudTd>@context.Action</MudTd><MudTd>@context.Actor</MudTd><MudTd>@context.FromState → @context.ToState</MudTd><MudTd>@context.Notes</MudTd></RowTemplate></MudTable>
+            <AuthorizeView Policy="@PortalPolicies.Operator">
+                <MudTextField T="string" Label="Note (required to resolve)" @bind-Value="_note" Lines="2" Class="mt-3" MaxLength="500" />
+            </AuthorizeView>
+            @if (_actionError is not null) { <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">@_actionError</MudAlert> }
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (_sel is { } a)
+        {
+            <AuthorizeView Policy="@PortalPolicies.Operator">
+                @if (a.Alert.State == "Open") { <MudButton Color="Color.Primary" OnClick='() => ActAsync("acknowledge")' Disabled="_busy">Acknowledge</MudButton> }
+                @if (a.Alert.State is "Open" or "Acknowledged" or "Suppressed") { <MudButton Color="Color.Success" OnClick='() => ActAsync("resolve")' Disabled="_busy || string.IsNullOrWhiteSpace(_note)">Resolve</MudButton> }
+            </AuthorizeView>
+            <AuthorizeView Policy="@PortalPolicies.Supervisor">
+                @if (a.Alert.State == "Suppressed") { <MudButton OnClick='() => ActAsync("unsuppress")' Disabled="_busy">Unsuppress</MudButton> }
+                @if (a.Alert.State is "Resolved" or "Closed") { <MudButton OnClick='() => ActAsync("reopen")' Disabled="_busy">Reopen</MudButton> }
+            </AuthorizeView>
+        }
+        <MudButton OnClick="() => _dialog = false">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")] public Guid? Id { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+    private const int PageSize = 50;
+    private string _state = "Live";
+    private string? _minSeverity, _terminal, _device, _note, _actionError;
+    private List<AlertDto> _alerts = [];
+    private int _total, _page = 1;
+    private bool _dialog, _busy;
+    private AlertDetailDto? _sel;
+
+    private IReadOnlyList<AlertDto> Shown => string.IsNullOrWhiteSpace(_device) ? _alerts : [.. _alerts.Where(a => a.Device?.Contains(_device, StringComparison.OrdinalIgnoreCase) == true)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Live.AlertChanged += OnAlert;
+        await base.OnInitializedAsync();
+        if (Id is { } id) { await OpenByIdAsync(id); }
+    }
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var r = await Api.ListAlertsAsync(new AlertQuery(_state, _minSeverity, _terminal, Ui.Region, _page, PageSize), ct);
+        if (r.Ok) { _alerts = [.. r.Value!.Items]; _total = r.Value.Total; }
+        return r.Ok ? null : r;
+    }
+
+    private void OnAlert(AlertDto a)
+    {
+        var i = _alerts.FindIndex(x => x.AlertId == a.AlertId);
+        if (i >= 0) { _alerts[i] = a; }
+        else if (_page == 1 && (_state is "Live" or "All" || _state == a.State) && (_terminal is null || string.Equals(_terminal, a.TerminalId, StringComparison.OrdinalIgnoreCase))) { _alerts.Insert(0, a); _total++; }
+        if (_state == "Live" && a.State is "Resolved" or "Closed") { _alerts.RemoveAll(x => x.AlertId == a.AlertId); }
+        if (_sel is not null && _sel.Alert.AlertId == a.AlertId) { _sel = _sel with { Alert = a }; }
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OpenAsync(AlertDto a) => await OpenByIdAsync(a.AlertId);
+
+    private async Task OpenByIdAsync(Guid id)
+    {
+        var r = await Api.GetAlertAsync(id, CancellationToken.None);
+        if (!r.Ok) { Snackbar.Add(r.Message, Severity.Error); return; }
+        _sel = r.Value; _note = null; _actionError = null; _dialog = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ActAsync(string action)
+    {
+        if (_sel is null) { return; }
+        _busy = true; _actionError = null;
+        var r = await Api.ChangeAlertAsync(_sel.Alert.AlertId, action, _sel.Alert.ETag, _note, CancellationToken.None);
+        if (r.Ok)
+        {
+            // The API is the authority on alert state transitions; this log line is only the portal-side trace. The API writes its own audit row with the real actor.
+            var user = (await AuthState!).User.Identity?.Name;
+            Log.LogInformation("AUDIT alert {Action} alert={AlertId} atm={Terminal} user={User}", action, _sel.Alert.AlertId, _sel.Alert.TerminalId, user);
+            await OpenByIdAsync(_sel.Alert.AlertId);
+            await ReloadAsync();
+            Snackbar.Add($"Alert {action} succeeded.", Severity.Success);
+        }
+        else
+        {
+            _actionError = r.Failure == ApiFailure.Conflict ? "The alert changed since you opened it. Reloaded; try again." : r.Message;
+            if (r.Failure == ApiFailure.Conflict) { await OpenByIdAsync(_sel.Alert.AlertId); }
+        }
+
+        _busy = false;
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        Live.AlertChanged -= OnAlert;
+        return base.DisposeAsync();
+    }
+}

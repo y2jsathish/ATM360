@@ -1,0 +1,15 @@
+<MudTable Items="Alerts" Dense="true" Hover="true" Breakpoint="Breakpoint.None" T="AlertDto" OnRowClick="e => OnSelect.InvokeAsync(e.Item)" RowClass="cursor-pointer">
+    <HeaderContent><MudTh>Severity</MudTh><MudTh>State</MudTh><MudTh>ATM</MudTh><MudTh>Device</MudTh><MudTh>Description</MudTh><MudTh>First</MudTh><MudTh>Last</MudTh><MudTh>Count</MudTh><MudTh>Acknowledged by</MudTh></HeaderContent>
+    <RowTemplate>
+        <MudTd><StatusChip Value="@context.Severity" /></MudTd><MudTd><StatusChip Value="@context.State" /></MudTd>
+        <MudTd><MudLink Href="@($"/atms/{context.TerminalId}")">@context.TerminalId</MudLink></MudTd><MudTd>@context.Device</MudTd><MudTd>@context.Title</MudTd>
+        <MudTd>@context.FirstSeenUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd><MudTd>@context.LastSeenUtc.ToLocalTime().ToString("MM-dd HH:mm:ss")</MudTd>
+        <MudTd>@context.OccurrenceCount</MudTd><MudTd>@(context.AcknowledgedBy ?? "")</MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText Class="pa-2">No alerts.</MudText></NoRecordsContent>
+</MudTable>
+
+@code {
+    [Parameter] public IReadOnlyList<AlertDto> Alerts { get; set; } = [];
+    [Parameter] public EventCallback<AlertDto> OnSelect { get; set; }
+}

@@ -1,0 +1,101 @@
+@page "/"
+@inherits PageBase
+
+<PageTitle>Overview · ATM360</PageTitle>
+<MudText Typo="Typo.h5" Class="mb-2">Fleet overview</MudText>
+<ApiBanner Failure="Failure" Message="@FailureMessage" Last="LastGoodUtc" />
+@if (Stale && Failure == ApiFailure.None) { <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">Data is older than @Options.Refresh.StaleAfterSeconds s.</MudAlert> }
+@if (!Loaded) { <MudProgressLinear Indeterminate="true" /> }
+@if (_s is { } s)
+{
+    <MudGrid Class="@(Failure != ApiFailure.None ? "stale" : null)">
+        @Kpi("Total ATMs", s.TotalAtms, Color.Default)
+        @Kpi("Connected", Count(s.ByConnectivity, "Connected"), Color.Success)
+        @Kpi("Silent", Count(s.ByConnectivity, "Silent"), Color.Warning)
+        @Kpi("Disconnected", Count(s.ByConnectivity, "Disconnected"), Color.Error)
+        @Kpi("Healthy", Count(s.ByHealth, "Healthy"), Color.Success)
+        @Kpi("Degraded", Count(s.ByHealth, "Degraded"), Color.Warning)
+        @Kpi("Critical health", Count(s.ByHealth, "Critical"), Color.Error)
+        @Kpi("Open alerts", s.OpenAlerts, Color.Warning)
+        @Kpi("Critical alerts", s.CriticalOpenAlerts, Color.Error)
+        @Kpi("Needing attention*", Count(s.ByConnectivity, "Silent") + Count(s.ByConnectivity, "Disconnected"), Color.Error)
+    </MudGrid>
+    <MudText Typo="Typo.caption">* Silent plus Disconnected. Unknown connectivity: @Count(s.ByConnectivity, "Unknown"). In maintenance: @s.InMaintenance. Generated @s.GeneratedUtc.ToLocalTime().ToString("HH:mm:ss").</MudText>
+
+    <MudGrid Class="mt-2">
+        <MudItem xs="12" md="6" lg="3"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Connectivity</MudText><DistributionChart Items="s.ByConnectivity" Title="Connectivity" /></MudPaper></MudItem>
+        <MudItem xs="12" md="6" lg="3"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Health</MudText><DistributionChart Items="s.ByHealth" Title="Health" /></MudPaper></MudItem>
+        <MudItem xs="12" md="6" lg="3"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Vendor</MudText><DistributionChart Items="s.ByVendor" Title="Vendor" /></MudPaper></MudItem>
+        <MudItem xs="12" md="6" lg="3"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Alert severity (open alerts, latest @_alertSample)</MudText>
+            <DistributionChart Items="_severity" Title="Alert severity" /></MudPaper></MudItem>
+        <MudItem xs="12"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">ATMs by region</MudText>
+            <DistributionChart Items="s.ByRegion" Title="ATMs by region" /></MudPaper></MudItem>
+        <MudItem xs="12" md="6"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Connectivity and fault trends</MudText>
+            <MudAlert Severity="Severity.Info" Dense="true">Not available. The API has no fleet-wide connectivity or hardware-fault time series, and the portal does not compute one itself. Proposed extension: see docs/web/API-GAPS.md (G-01, G-02).</MudAlert></MudPaper></MudItem>
+        <MudItem xs="12" md="6"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Top affected device categories (recurring faults, 30 days)</MudText>
+            @if (_devices.Count == 0) { <MudText Typo="Typo.body2">No recurring faults in the period.</MudText> }
+            else { <MudTable Items="_devices" Dense="true" Hover="true"><HeaderContent><MudTh>Device</MudTh><MudTh>Faults</MudTh></HeaderContent><RowTemplate><MudTd>@context.Name</MudTd><MudTd>@context.Count</MudTd></RowTemplate></MudTable> }</MudPaper></MudItem>
+        <MudItem xs="12" md="6"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Recent alerts</MudText>
+            <MudTable Items="_alerts" Dense="true" Hover="true" Breakpoint="Breakpoint.None"><HeaderContent><MudTh>Severity</MudTh><MudTh>ATM</MudTh><MudTh>Title</MudTh><MudTh>Last seen</MudTh></HeaderContent>
+                <RowTemplate><MudTd><StatusChip Value="@context.Severity" /></MudTd><MudTd><MudLink Href="@($"/atms/{context.TerminalId}")">@context.TerminalId</MudLink></MudTd><MudTd>@context.Title</MudTd><MudTd>@context.LastSeenUtc.ToLocalTime().ToString("HH:mm:ss")</MudTd></RowTemplate>
+                <NoRecordsContent>No live alerts.</NoRecordsContent></MudTable></MudPaper></MudItem>
+        <MudItem xs="12" md="6"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">Disconnected ATMs (latest 10 of @_disconnectedTotal, newest first on this page)</MudText>
+            <MudTable Items="_disc" Dense="true" Hover="true" Breakpoint="Breakpoint.None"><HeaderContent><MudTh>ATM</MudTh><MudTh>Region</MudTh><MudTh>Disconnected since</MudTh><MudTh>Last heartbeat</MudTh></HeaderContent>
+                <RowTemplate><MudTd><MudLink Href="@($"/atms/{context.TerminalId}")">@context.TerminalId</MudLink></MudTd><MudTd>@context.Region</MudTd><MudTd>@context.StatusSinceUtc.ToLocalTime().ToString("MM-dd HH:mm")</MudTd><MudTd>@(context.LastSeenUtc?.ToLocalTime().ToString("MM-dd HH:mm:ss") ?? "never")</MudTd></RowTemplate>
+                <NoRecordsContent>None.</NoRecordsContent></MudTable></MudPaper></MudItem>
+        <MudItem xs="12"><MudPaper Class="pa-3"><MudText Typo="Typo.subtitle1">ATMs with repeated faults (3 or more in 30 days)</MudText>
+            <MudTable Items="_recurring" Dense="true" Hover="true" Breakpoint="Breakpoint.None"><HeaderContent><MudTh>ATM</MudTh><MudTh>Device</MudTh><MudTh>Fault</MudTh><MudTh>Count</MudTh><MudTh>Trend</MudTh><MudTh>Last</MudTh></HeaderContent>
+                <RowTemplate><MudTd><MudLink Href="@($"/atms/{context.TerminalId}")">@context.TerminalId</MudLink></MudTd><MudTd>@context.Device</MudTd><MudTd>@context.AlertType</MudTd><MudTd>@context.Count</MudTd><MudTd>@context.Trend</MudTd><MudTd>@context.LastAt.ToLocalTime().ToString("MM-dd HH:mm")</MudTd></RowTemplate>
+                <NoRecordsContent>None.</NoRecordsContent></MudTable></MudPaper></MudItem>
+    </MudGrid>
+}
+
+@code {
+    private FleetSummaryDto? _s;
+    private List<AlertDto> _alerts = [];
+    private List<AtmSummaryDto> _disc = [];
+    private int _disconnectedTotal;
+    private List<RecurringFaultDto> _recurring = [];
+    private List<FleetCount> _devices = [];
+    private List<FleetCount> _severity = [];
+    private int _alertSample;
+
+    private RenderFragment Kpi(string label, int value, Color color) => @<MudItem xs="6" sm="4" md="3" lg="2"><MudPaper Class="pa-3"><MudText Typo="Typo.caption">@label</MudText><div class="kpi-value"><MudText Color="color" Class="kpi-value">@value.ToString("N0")</MudText></div></MudPaper></MudItem>;
+    private static int Count(IReadOnlyList<FleetCount> l, string n) => l.FirstOrDefault(x => x.Name == n)?.Count ?? 0;
+
+    protected override async Task<IApiResult?> LoadAsync(CancellationToken ct)
+    {
+        var sum = Api.GetFleetSummaryAsync(ct);
+        var al = Api.ListAlertsAsync(new AlertQuery(PageSize: 200, Region: Ui.Region), ct);
+        var disc = Api.ListAtmsAsync(new AtmQuery(Region: Ui.Region, Vendor: Ui.Vendor, Connectivity: "Disconnected", PageSize: 50), ct);
+        var rec = Api.GetRecurringFaultsAsync(30, 3, Ui.Region, 25, ct);
+        await Task.WhenAll(sum, al, disc, rec);
+        var fail = FirstFailure(sum.Result, al.Result, disc.Result, rec.Result);
+        if (sum.Result.Ok)
+        {
+            _s = sum.Result.Value;
+        }
+
+        if (al.Result.Ok)
+        {
+            var items = al.Result.Value!.Items;
+            _alerts = [.. items.OrderByDescending(a => a.LastSeenUtc).Take(8)];
+            _alertSample = items.Count;
+            _severity = [.. items.GroupBy(a => a.Severity).Select(g => new FleetCount(g.Key, g.Count()))];
+        }
+
+        if (disc.Result.Ok)
+        {
+            _disconnectedTotal = disc.Result.Value!.Total;
+            _disc = [.. disc.Result.Value.Items.OrderByDescending(a => a.StatusSinceUtc).Take(10)];
+        }
+
+        if (rec.Result.Ok)
+        {
+            _recurring = [.. rec.Result.Value!.Items.Take(10)];
+            _devices = [.. rec.Result.Value.Items.GroupBy(i => i.Device ?? "(no device)").Select(g => new FleetCount(g.Key, g.Sum(i => i.Count))).OrderByDescending(x => x.Count).Take(8)];
+        }
+
+        return fail;
+    }
+}
