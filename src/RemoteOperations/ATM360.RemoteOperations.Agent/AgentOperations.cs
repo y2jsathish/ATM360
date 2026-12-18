@@ -55,6 +55,9 @@ public sealed class AgentOperationsOptions
 
     public int MaxBundleMegabytes { get; set; } = 100;
 
+    /// <summary>Folder for the agent's small state files (replay ids, boot identity). Empty keeps replay ids in memory only, which is the pre-Phase 20 behaviour; set it on every ATM so a restart or reboot does not forget what was already run.</summary>
+    public string StateDirectory { get; set; } = string.Empty;
+
     public IReadOnlyList<string> Validate(TransportOptions transport)
     {
         var e = new List<string>();
@@ -393,8 +396,17 @@ public static class AgentOperationsRegistration
             .. ServiceHandlers.Create(sp.GetRequiredService<ServiceManager>()),
             .. AppHandlers.Create(sp.GetRequiredService<AppManager>()),
         ]));
+        services.AddSingleton<IReplayStore>(sp => o.StateDirectory.Length == 0
+            ? new InMemoryReplayStore()
+            : new FileReplayStore(Path.Combine(o.StateDirectory, "replay.log"), sp.GetRequiredService<TimeProvider>()));
+        if (o.StateDirectory.Length > 0)
+        {
+            // Resolved now, not on first use, so the boot identity is recorded at every agent start.
+            services.AddSingleton(BootTracker.Resolve(Path.Combine(o.StateDirectory, "boot.json"), DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(Environment.TickCount64)));
+        }
+
         services.AddSingleton(sp => new AgentCommandExecutor(transport.TerminalId, sp.GetRequiredService<CommandCatalogue>(), sp.GetRequiredService<CommandHandlerRegistry>(),
-            sp.GetRequiredService<SigningKeyRing>(), sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<SigningKeyRing>(), sp.GetRequiredService<TimeProvider>(), replay: sp.GetRequiredService<IReplayStore>()));
         services.AddSingleton<IHostedService, CommandPollerService>();
         return true;
     }
