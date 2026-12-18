@@ -25,3 +25,6 @@ public sealed record LibraryFileDto(string Name, long SizeBytes, string Sha256, 
 
 /// <summary>Request for journal content. The reason is recorded in the access audit. A range is by batch sequence, at most 5000 batches.</summary>
 public sealed record EjDownloadRequest(string TerminalId, string RootId, string SourceFileName, long FromSequence, long ToSequence, string Reason);
+
+/// <summary>Result of checking the EJ access audit chain. Rows is how many were checked; BadSeq is the first sequence that failed.</summary>
+public sealed record EjAccessVerifyDto(bool Ok, int Rows, long? BadSeq, string? Problem);
