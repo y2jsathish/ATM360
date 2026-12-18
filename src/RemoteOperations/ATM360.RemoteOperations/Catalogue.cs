@@ -26,7 +26,7 @@ public sealed class CommandCatalogue
                 var pg = ProhibitionGuard.CheckText(p.Name);
                 if (!pg.Blocked && p.Allowed is not null)
                 {
-                    pg = p.Allowed.Select(ProhibitionGuard.CheckText).FirstOrDefault(x => x.Blocked) ?? GuardResult.Clear;
+                    pg = p.Allowed.Where(v => !ProhibitionGuard.IsExemptResetClass(d.Type, p.Name, v)).Select(ProhibitionGuard.CheckText).FirstOrDefault(x => x.Blocked) ?? GuardResult.Clear;
                 }
 
                 if (pg.Blocked)
