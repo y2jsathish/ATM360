@@ -26,6 +26,12 @@ public sealed class EjServerOptions
     public string AccessAuditKeyFile { get; set; } = string.Empty;
 }
 
+/// <summary>The key that seals the EJ access chain. Held so the verify endpoint can recompute hashes; never returned or logged.</summary>
+public sealed class EjAccessKey(byte[] bytes)
+{
+    public byte[] Bytes { get; } = bytes;
+}
+
 /// <summary>Agent side of EJ collection (<c>/api/v1/ingest/ej/batches</c>). The terminal comes from the client certificate. Content is never logged.</summary>
 public static class EjEndpoints
 {
@@ -39,6 +45,7 @@ public static class EjEndpoints
         services.AddSingleton(sp => new EncryptedBlobStore(Path.Combine(o.StorePath, "blobs"), sp.GetRequiredService<IEjKeyProvider>()));
         if (o.MaxDownloadMegabytes is < 1 or > 200) { throw new InvalidOperationException("Ej:MaxDownloadMegabytes must be 1 to 200."); }
         var auditKey = LoadAccessKey(o, isDevelopment);
+        services.AddSingleton(new EjAccessKey(auditKey));
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
             services.AddSingleton<IEjBatchIndex>(new SqlEjBatchIndex(connectionString));
@@ -83,6 +90,14 @@ public static class EjEndpoints
             var rows = await catalog.ListSourcesAsync(t, take ?? 100, ct);
             return TypedResults.Ok(rows.Select(r => new Atm360.Api.Contracts.EjSourceDto(r.TerminalId, r.RootId, r.SourceFileName, r.Batches, r.LastSequence, r.Bytes, r.GapBatches, r.LastReceivedUtc)));
         }).WithName("ListEjSources");
+
+        // Checks the EJ access chain end to end. Metadata only: it returns whether the chain holds and the first bad sequence, never any row.
+        g.MapGet("/access-audit/verify", async (IEjAccessSink sink, EjAccessKey key, CancellationToken ct) =>
+        {
+            var rows = await sink.ReadAllAsync(ct);
+            var check = EjAccessChain.Verify(rows, key.Bytes);
+            return TypedResults.Ok(new Atm360.Api.Contracts.EjAccessVerifyDto(check.Ok, rows.Count, check.BadSeq, check.Problem));
+        }).WithName("VerifyEjAccessAudit");
 
         // Journal content. Needs the exact EjReader role, a reason, and a terminal in the caller's scope. The access is written to the audit chain before any content is opened;
         // if it cannot be written, nothing is returned. The response is a plain text attachment that is never cached. Content is not logged anywhere.

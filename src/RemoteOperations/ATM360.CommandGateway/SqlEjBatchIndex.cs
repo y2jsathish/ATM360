@@ -155,4 +155,22 @@ public sealed class SqlEjAccessSink(string connectionString) : IEjAccessSink
         await cmd.ExecuteNonQueryAsync(ct);
         return appended.Value is true;
     }
+
+    public async Task<IReadOnlyList<EjAccessRow>> ReadAllAsync(CancellationToken ct)
+    {
+        await using var c = new SqlConnection(connectionString);
+        await c.OpenAsync(ct);
+        await using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT Seq, AtUtc, Actor, Action, AtmId, Reason, SourceIp, PreviousHash, RowHash FROM ej.AccessAudit ORDER BY Seq";
+        var list = new List<EjAccessRow>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            list.Add(new EjAccessRow(r.GetInt64(0), new DateTimeOffset(DateTime.SpecifyKind(r.GetDateTime(1), DateTimeKind.Utc)),
+                new EjAccessEntry(r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetInt32(4), r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6)),
+                r.GetString(7).Trim(), r.GetString(8).Trim()));
+        }
+
+        return list;
+    }
 }
