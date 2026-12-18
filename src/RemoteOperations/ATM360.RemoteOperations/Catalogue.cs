@@ -111,6 +111,8 @@ public sealed class CommandCatalogue
         [
             new("deviceClass", ParamKind.Choice, true, ProhibitionGuard.ResetDeviceClasses),
         ]),
+        // Phase 20: simulation only. The agent checks the reboot preconditions and the loop guard, then reports what it would have done. It never restarts anything.
+        new("os.reboot", "Restart the ATM (SIMULATION ONLY, nothing is restarted)", RiskLevel.Level3, TimeSpan.FromMinutes(5), false, []),
         new("file.push", "Copy one approved file from the server library to the ATM", RiskLevel.Level3, TimeSpan.FromMinutes(30), false,
         [
             new("name", ParamKind.FileName, true),
