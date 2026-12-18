@@ -106,6 +106,14 @@ public interface IEjBatchIndex
     Task<bool> TryAddAsync(EjStoredBatch batch, bool gapBefore, CancellationToken ct);
 }
 
+/// <summary>One collected journal source as the portal sees it. Counts and times only; never content, never a path.</summary>
+public sealed record EjSourceSummary(string TerminalId, string RootId, string SourceFileName, long Batches, long LastSequence, long Bytes, long GapBatches, DateTimeOffset LastReceivedUtc);
+
+public interface IEjCatalog
+{
+    Task<IReadOnlyList<EjSourceSummary>> ListSourcesAsync(string? terminalId, int take, CancellationToken ct);
+}
+
 public sealed class InMemoryEjBatchIndex : IEjBatchIndex
 {
     private readonly Dictionary<string, long> _last = [];
