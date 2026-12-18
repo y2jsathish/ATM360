@@ -16,8 +16,8 @@ Written from the repository state at the time of writing. Nothing here claims re
 | 8 Hardware reset | Preconditions and simulation done. `device.reset` is in the catalogue as SIMULATION ONLY (High risk, class IDC, CDM, CIM, PTR or SIU, off until enabled on the server and `RemoteOperations:Agent:DeviceReset:Enabled` on the ATM). There is no real adapter and no real mode |
 | 9 Reboot | State machine and boot-id evidence done. Not wired, no real restart |
 | 10 Web portal | Remote Operations, Operation History, approval queue filter, EJ collection status. EJ content download done (API and a download panel on `/ej`, shown only to Supervisors who also hold `EjReader`). EJ search, explorer, configuration and retention pages not built |
-| 11 Security and performance testing | Unit-level security tests exist. No penetration test, no load test |
-| 12 Controlled DEV deployment | Guide written (`PHASE-20-03`). Not executed |
+| 11 Security and performance testing | Unit-level and HTTP-level security tests exist (roles, scope, reason, audit failure, tampered content, traversal names). No penetration test, no load test |
+| 12 Controlled DEV deployment | Guide written (`PHASE-20-03`), lab test pack and helper exe written (`lab-pack/`). Not executed |
 
 ## 2. Never verified
 
@@ -31,20 +31,20 @@ Written from the repository state at the time of writing. Nothing here claims re
 
 ## 3. Known limitations
 
-- File transfer: a read-only history page exists (`/remote-ops/transfers`), and a Supervisor can add files to the `file.push` library (no overwrite, no executables, size limit, audit `LibraryFileUploaded`) and download completed `file.pull` files in scope (audit `TransferDownloaded`). Neither is exercised against a real browser, large files or a real server in this session; the HTTP endpoints have no integration test, only the library class and the page. Abandoned transfers are marked Failed after `FileTransfer:AbandonedAfterMinutes` (default 90).
+- File transfer: a read-only history page exists (`/remote-ops/transfers`), and a Supervisor can add files to the `file.push` library (no overwrite, no executables, size limit, audit `LibraryFileUploaded`) and download completed `file.pull` files in scope (audit `TransferDownloaded`). Both have HTTP-level tests, but neither has been tried in a real browser, with large files or against a real server, only the library class and the page. Abandoned transfers are marked Failed after `FileTransfer:AbandonedAfterMinutes` (default 90).
 - EJ content download: `POST /api/v1/ej/download` returns stored journal for one terminal and source over a range of batch sequences (at most 5000 batches and `Ej:MaxDownloadMegabytes`, default 20). It needs the Supervisor role and the separate `EjReader` role (Administrator does not include it), a terminal in the caller's scope, and a reason of 5 to 150 characters. The access is written to the `ej.AccessAudit` hash chain (key from `Ej:AccessAuditKeyFile`, 32+ bytes, required outside Development) before any content is decrypted; if it cannot be written, nothing is released. Every batch is checked against its ingest SHA-256 and one bad batch fails the whole read. The reason, actor, ATM and file range are recorded, never journal text. `ej.AccessAudit` is written through `ej.usp_AppendAccessAudit`; that SQL, and the head read, have not been run on SQL Server. `GET /api/v1/ej/access-audit/verify` (Supervisor) recomputes the chain and returns ok, the row count and the first bad sequence, never a row. Not built: search, a file explorer, configuration and retention pages, and an endpoint that verifies the access chain.
 - EJ retention, legal hold and purge are schema only. Nothing deletes anything.
 - Masking is a pattern-based PAN mask. It does not recognise other personal data in journals. A compliance review must decide before real customer data.
 - One key id is active at a time. Rotation is possible (old keys stay readable by id) but there is no rotation tool.
 - The EJ ingest serialises batches per API node; throughput under many ATMs was not measured.
 - Backpressure exists in the ingest (`SlowDown`) but nothing sets it from storage or database load yet.
-- Reboot, hardware reset and the file transfer commands are intentionally absent from the catalogue.
+- Reboot and hardware reset are intentionally absent from the catalogue. `file.pull` and `file.push` are in it and are off until named in `RemoteOperations:EnabledCommandTypes`.
 
 ## 4. Decisions still needed from you
 
 1. Compliance approval and a retention period for real EJ data.
 2. Diebold Nixdorf specialist: journal folder, file pattern, record marker and reset procedure for DN200V.
-3. Who may read EJ content (`Ej.Read`), and the required reason text.
+3. Decided for the DEV lab: Supervisor plus the separate `EjReader` grant, reason of 5 to 150 characters. Compliance still has to confirm this before real customer data.
 4. Production key custody (the DEV choice is machine DPAPI).
 5. Approval of a lab test plan for reset and reboot before any wiring.
 
