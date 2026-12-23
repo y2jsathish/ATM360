@@ -95,6 +95,52 @@ public class FileJournalTests : IDisposable
     }
 
     [Fact]
+    public async Task A_start_waits_for_a_segment_the_previous_process_still_holds_and_then_succeeds()
+    {
+        using var h = new Harness();
+        using (var j = new FileEventJournal(Opts()))
+        {
+            j.Append(h.Ev(sec: 1));
+        }
+
+        var file = Directory.GetFiles(_dir).Single();
+        var holder = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(700);
+            holder.Dispose();
+        });
+
+        using var j2 = new FileEventJournal(Opts());
+        await release;
+        Assert.Equal(1, j2.LastSequence);
+        Assert.Equal(2, j2.Append(h.Ev(sec: 2)).Sequence);
+    }
+
+    [Fact]
+    public void A_segment_that_stays_locked_fails_after_the_wait_with_the_original_error()
+    {
+        using var h = new Harness();
+        using (var j = new FileEventJournal(Opts()))
+        {
+            j.Append(h.Ev(sec: 1));
+        }
+
+        var file = Directory.GetFiles(_dir).Single();
+        var oldWindow = FileEventJournal.LockRetryWindow;
+        FileEventJournal.LockRetryWindow = TimeSpan.FromMilliseconds(400);
+        try
+        {
+            using var holder = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Assert.Throws<IOException>(() => new FileEventJournal(Opts()));
+        }
+        finally
+        {
+            FileEventJournal.LockRetryWindow = oldWindow;
+        }
+    }
+
+    [Fact]
     public void Restart_continues_the_sequence_and_keeps_the_events()
     {
         using var h = new Harness();
