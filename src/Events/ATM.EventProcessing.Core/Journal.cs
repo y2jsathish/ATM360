@@ -304,7 +304,7 @@ public sealed class FileEventJournal : IEventJournal
         _active?.Flush(flushToDisk: true);
         _active?.Dispose();
         var path = Path.Combine(_dir, $"events-{firstSequence:D20}.jsonl");
-        _active = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, FileOptions.None);
+        _active = OpenForAppend(path);
         _segments.Add(new Segment(path, firstSequence));
     }
 
@@ -328,9 +328,50 @@ public sealed class FileEventJournal : IEventJournal
         if (_segments.Count > 0)
         {
             var tail = _segments[^1];
-            _active = new FileStream(tail.Path, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, FileOptions.None);
+            _active = OpenForAppend(tail.Path);
         }
     }
+
+    /// <summary>How long a start waits for a segment still held by the previous agent process, and how often it retries.</summary>
+    internal static TimeSpan LockRetryWindow { get; set; } = TimeSpan.FromSeconds(20);
+
+    internal static TimeSpan LockRetryInterval { get; set; } = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
+    /// Opens a segment during start-up recovery. A service that is started again within seconds of being stopped can find a file
+    /// still held by the previous process (observed on the DN200V lab ATM), so a locked file is retried for a bounded time before the
+    /// original error is thrown. Missing files and bad paths are not retried.
+    /// </summary>
+    private FileStream OpenSegment(string path, FileMode mode, FileAccess access, FileShare share)
+    {
+        var deadline = Environment.TickCount64 + (long)LockRetryWindow.TotalMilliseconds;
+        var waited = false;
+        while (true)
+        {
+            try
+            {
+                var fs = new FileStream(path, mode, access, share, 4096, FileOptions.None);
+                if (waited)
+                {
+                    _logger?.LogInformation("Journal segment {Path} became available after waiting for the previous process to release it.", path);
+                }
+
+                return fs;
+            }
+            catch (IOException ex) when (ex is not (FileNotFoundException or DirectoryNotFoundException or PathTooLongException) && Environment.TickCount64 < deadline)
+            {
+                if (!waited)
+                {
+                    _logger?.LogWarning("Journal segment {Path} is in use by another process; waiting up to {Seconds:0} s for it to be released.", path, LockRetryWindow.TotalSeconds);
+                    waited = true;
+                }
+
+                Thread.Sleep(LockRetryInterval);
+            }
+        }
+    }
+
+    private FileStream OpenForAppend(string path) => OpenSegment(path, FileMode.Append, FileAccess.Write, FileShare.Read);
 
     private Segment? ScanSegment(string path, bool repairTail)
     {
@@ -343,7 +384,7 @@ public sealed class FileEventJournal : IEventJournal
 
         var seg = new Segment(path, firstSeq);
         long goodEnd = 0;
-        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        using (var fs = OpenSegment(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
             var buffer = new List<byte>(512);
             long pos = 0;
@@ -377,7 +418,7 @@ public sealed class FileEventJournal : IEventJournal
             if (repairTail)
             {
                 _logger?.LogWarning("Journal segment {Path} had a torn or corrupt tail ({Bytes} bytes). Truncating.", path, length - goodEnd);
-                using var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+                using var fs = OpenSegment(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
                 fs.SetLength(goodEnd);
             }
             else
