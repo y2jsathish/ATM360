@@ -167,7 +167,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_EjFile_Collected' AND 
 GO
 
 /* ---- Per-file read position, so collection resumes and rotation is detected ---- */
-IF OBJECT_ID('ej.Checkpoint') IS NULL
+IF OBJECT_ID('ej.[Checkpoint]') IS NULL
 CREATE TABLE ej.[Checkpoint]
 (
     AtmId           INT           NOT NULL,

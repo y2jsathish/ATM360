@@ -18,7 +18,7 @@ IF @Force = 0 AND EXISTS (SELECT 1 FROM @t WHERE c > 0)
 
 IF OBJECT_ID('ej.usp_AppendAccessAudit') IS NOT NULL DROP PROCEDURE ej.usp_AppendAccessAudit;
 IF OBJECT_ID('ej.AccessAudit') IS NOT NULL DROP TABLE ej.AccessAudit;
-IF OBJECT_ID('ej.Checkpoint') IS NOT NULL DROP TABLE ej.[Checkpoint];
+IF OBJECT_ID('ej.[Checkpoint]') IS NOT NULL DROP TABLE ej.[Checkpoint];
 IF OBJECT_ID('ej.[File]') IS NOT NULL DROP TABLE ej.[File];
 IF OBJECT_ID('ej.PolicyRoot') IS NOT NULL DROP TABLE ej.PolicyRoot;
 IF OBJECT_ID('ej.Policy') IS NOT NULL DROP TABLE ej.Policy;
