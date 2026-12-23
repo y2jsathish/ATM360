@@ -167,8 +167,8 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_EjFile_Collected' AND 
 GO
 
 /* ---- Per-file read position, so collection resumes and rotation is detected ---- */
-IF OBJECT_ID('ej.Checkpoint') IS NULL
-CREATE TABLE ej.Checkpoint
+IF OBJECT_ID('ej.[Checkpoint]') IS NULL
+CREATE TABLE ej.[Checkpoint]
 (
     AtmId           INT           NOT NULL,
     RootId          VARCHAR(50)   NOT NULL,
@@ -234,7 +234,7 @@ GRANT SELECT ON ej.[File] TO ej_reader;
 GRANT SELECT ON ej.Policy TO ej_reader;
 GRANT SELECT ON ej.PolicyRoot TO ej_reader;
 GRANT SELECT, INSERT, UPDATE ON ej.[File] TO ej_writer;
-GRANT SELECT, INSERT, UPDATE ON ej.Checkpoint TO ej_writer;
+GRANT SELECT, INSERT, UPDATE ON ej.[Checkpoint] TO ej_writer;
 GRANT SELECT, INSERT, UPDATE ON ej.Policy TO ej_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ej.PolicyRoot TO ej_writer;
 GRANT SELECT ON ej.AccessAudit TO ej_writer;
